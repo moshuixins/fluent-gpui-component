@@ -3,17 +3,25 @@
 //! Fluent 2 的视觉层。每个组件由 `fluent-base` 提供行为,这里只叠加 Fluent
 //! 的外观规则(变体、尺寸、状态色、焦点环)。
 
+pub mod badge;
 pub mod button;
+pub mod card;
+pub mod divider;
 pub mod alert_dialog;
 pub mod dialog;
 pub mod menu;
 pub mod popover;
 pub mod progress;
 pub mod radio_group;
+pub mod text;
 pub mod text_input;
 pub mod toggles;
 
+pub use badge::{Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize};
 pub use button::{Appearance, Button, ButtonColor, ButtonShape};
+pub use card::{Card, CardAppearance, CardOrientation, CardSize};
+pub use divider::{Divider, DividerAppearance, Orientation};
+pub use text::{Text, TextAlign, TextFont, TextSize, TextWeight};
 pub use alert_dialog::AlertDialog;
 pub use dialog::Dialog;
 pub use menu::{Menu, MenuItem};

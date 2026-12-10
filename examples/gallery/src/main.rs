@@ -10,7 +10,8 @@ use fluent_base::{
 };
 use fluent_components::{
     Button, Checkbox, Checked, Dialog, LabelPosition, Menu, Popover, Progress, Radio, Switch,
-    RadioGroup, TextInput,
+    Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Card, CardAppearance, Divider,
+    RadioGroup, Text, TextSize, TextWeight, TextInput,
 };
 use fluent_tokens::{BrandRamp, TextRole, Theme};
 use gpui::{
@@ -297,6 +298,7 @@ impl Render for Gallery {
             })
             .child(self.appearances(&theme))
             .child(self.selection(&theme, cx))
+            .child(display(&theme))
             .child(overlays(&theme))
             .child(self.inputs(&theme))
             .when(self.dialog_open, |this| {
@@ -397,6 +399,64 @@ fn main() {
         cx.activate(true);
     });
 }
+
+fn display(theme: &Theme) -> impl IntoElement {
+    let text_row = row(vec![
+        Text::new("Display").size(TextSize::S600).weight(TextWeight::Semibold).into_any_element(),
+        Text::new("Title").size(TextSize::S500).weight(TextWeight::Semibold).into_any_element(),
+        Text::new("Subtitle").size(TextSize::S400).weight(TextWeight::Medium).into_any_element(),
+        Text::new("Body").size(TextSize::S300).into_any_element(),
+        Text::new("Caption").size(TextSize::S200).into_any_element(),
+        Text::new("mono").font(fluent_components::TextFont::Monospace).into_any_element(),
+    ]);
+
+    let badges = row(vec![
+        Badge::new("Brand").into_any_element(),
+        Badge::new("Danger").color(BadgeColor::Danger).into_any_element(),
+        Badge::new("Success").color(BadgeColor::Success).appearance(BadgeAppearance::Tint).into_any_element(),
+        Badge::new("Warning").color(BadgeColor::Warning).appearance(BadgeAppearance::Tint).into_any_element(),
+        Badge::new("Outline").appearance(BadgeAppearance::Outline).into_any_element(),
+        Badge::new("Ghost").appearance(BadgeAppearance::Ghost).color(BadgeColor::Danger).into_any_element(),
+        Badge::new("Rounded").shape(BadgeShape::Rounded).into_any_element(),
+        Badge::new("Square").shape(BadgeShape::Square).color(BadgeColor::Subtle).into_any_element(),
+        Badge::new("Large").size(BadgeSize::Large).into_any_element(),
+        Badge::dot(BadgeColor::Danger).into_any_element(),
+    ]);
+
+    let cards = row(vec![
+        Card::new()
+            .size(fluent_components::CardSize::Small)
+            .child(Text::new("Filled").weight(TextWeight::Semibold))
+            .into_any_element(),
+        Card::new()
+            .appearance(CardAppearance::Outline)
+            .child(Text::new("Outline").weight(TextWeight::Semibold))
+            .into_any_element(),
+        Card::new()
+            .appearance(CardAppearance::Subtle)
+            .child(Text::new("Subtle").weight(TextWeight::Semibold))
+            .into_any_element(),
+        Card::new()
+            .floating()
+            .child(Text::new("Floating").weight(TextWeight::Semibold))
+            .into_any_element(),
+    ]);
+
+    column(
+        vec![
+            section_title("Typography", theme).into_any_element(),
+            text_row.into_any_element(),
+            Divider::new().into_any_element(),
+            section_title("Badge", theme).into_any_element(),
+            badges.into_any_element(),
+            Divider::new().content(Text::new("with content").size(TextSize::S200)).into_any_element(),
+            section_title("Card", theme).into_any_element(),
+            cards.into_any_element(),
+        ],
+        12.0,
+    )
+}
+
 fn overlays(theme: &Theme) -> impl IntoElement {
     let trigger = Popover::new("demo-popover")
             // 默认展开,便于静态截图与视觉核对;点击外部即可关闭。
