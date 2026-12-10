@@ -11,7 +11,8 @@ use fluent_base::{
 use fluent_components::{
     Button, Checkbox, Checked, Dialog, LabelPosition, Menu, Popover, Progress, Radio, Switch,
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Card, CardAppearance, Divider,
-    Field, RadioGroup, Text, TextSize, TextWeight, TextInput, Textarea, ValidationState,
+    Field, RadioGroup, Skeleton, SkeletonShape, Spinner, Text, TextSize, TextWeight, TextInput,
+    Textarea, ValidationState,
 };
 use fluent_tokens::{BrandRamp, TextRole, Theme};
 use gpui::{
@@ -251,6 +252,9 @@ impl Gallery {
                         })
                         .child(Progress::new(0.8).label("Syncing"))
                         .into_any_element(),
+                    Spinner::new().label("Loading").into_any_element(),
+                    Skeleton::new().width(140.0).height(16.0).into_any_element(),
+                    Skeleton::new().shape(SkeletonShape::Circle).height(32.0).into_any_element(),
                 ])
                 .into_any_element(),
             ],
