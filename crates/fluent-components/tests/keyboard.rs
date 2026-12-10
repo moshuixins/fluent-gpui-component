@@ -188,7 +188,7 @@ impl Render for RadioHarness {
 
 fn run_radio_group(keys: &[&str]) -> Vec<gpui::SharedString> {
     let mut app = TestApp::new();
-    app.update(|cx| init(cx));
+    app.update(init);
 
     let changes = Rc::new(RefCell::new(Vec::new()));
     let mut window = app.open_window({
@@ -204,8 +204,7 @@ fn run_radio_group(keys: &[&str]) -> Vec<gpui::SharedString> {
     }
     app.run_until_parked();
 
-    let out = changes.borrow().clone();
-    out
+    changes.borrow().clone()
 }
 
 #[test]
