@@ -4,14 +4,14 @@
 //! 是否能通过回调写回并触发重绘。
 
 use fluent_base::{
-    ActiveTheme, ColorExt, ControlSize, InputState, StyleBuilderExt, border_refinement,
+    ActiveTheme, ColorExt, ControlSize, InputState, StyleBuilderExt, TextareaState, border_refinement,
     corners_refinement, gap_refinement, init_with_system, padding_refinement, set_brand, set_theme,
     toggle_scheme,
 };
 use fluent_components::{
     Button, Checkbox, Checked, Dialog, LabelPosition, Menu, Popover, Progress, Radio, Switch,
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Card, CardAppearance, Divider,
-    RadioGroup, Text, TextSize, TextWeight, TextInput,
+    RadioGroup, Text, TextSize, TextWeight, TextInput, Textarea,
 };
 use fluent_tokens::{BrandRamp, TextRole, Theme};
 use gpui::{
@@ -28,6 +28,7 @@ struct Gallery {
     radio_value: gpui::SharedString,
     /// 三个示例输入框的可编辑状态。
     inputs: Vec<Entity<InputState>>,
+    textarea: Entity<TextareaState>,
 }
 
 fn text_block(text: &str, role: TextRole, color: gpui::Hsla, theme: &Theme) -> impl IntoElement {
@@ -213,6 +214,13 @@ impl Gallery {
                 row(vec![
                     div()
                         .style_with(|s| {
+                            s.size.width = Some(px(320.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(Textarea::new("textarea-demo", self.textarea.clone()).rows(3))
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
                             s.size.width = Some(px(240.0).into());
                             s.min_size.width = Some(px(0.0).into());
                         })
@@ -380,12 +388,14 @@ fn main() {
                     cx.new(|cx| InputState::new(window, cx).default_value("invalid")),
                 ];
                 let dialog_open = std::env::args().any(|arg| arg == "--dialog");
+                let textarea = cx.new(|cx| TextareaState::new(window, cx));
                 let gallery = cx.new(move |_| Gallery {
                     dialog_open,
                     checked: Checked::Checked,
                     switch_on: true,
                     radio_value: "b".into(),
                     inputs,
+                    textarea,
                 });
                 // 实验:先不包 Root。gpui-base 的 TextSelectionLayer 在 Root 里,
                 // 它可能拦截了输入框的鼠标事件。去掉后 Tab 遍历会失效,
