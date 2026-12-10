@@ -1,11 +1,14 @@
 //! Fluent 2 验证码输入。
 //!
-//! `gpui_base::OtpInput` 只是容器(焦点 + 键盘处理),每个格子由调用方绘制 ——
-//! 所以这里按 Fluent 的样式画 N 个等宽格子:
+//! **Fluent 2 本身没有 OTP 组件**(React v9 与 WinUI 3 都没有),所以这里没有
+//! 上游可对照,按通用输入框规则自定:
 //!
-//! - 48×40、4px 圆角、1px `colorNeutralStroke1` 描边;
+//! `gpui_base::OtpInput` 只是容器(焦点 + 键盘处理),每个格子由调用方绘制 ——
+//! 所以这里画 N 个等宽格子:
+//!
+//! - 40×48、4px 圆角、1px `colorNeutralStroke1` 描边;
 //! - 当前输入格用 2px 品牌色描边(与输入框的聚焦规则一致);
-//! - 已填字符用 Body1、字号加大居中。
+//! - 已填字符用 Body2、居中。
 
 use fluent_base::{
     ActiveTheme, BaseOtpInput, ColorExt, OtpState, StyleBuilderExt, border_refinement,

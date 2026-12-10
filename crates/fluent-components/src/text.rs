@@ -11,7 +11,9 @@
 //! | 装饰 | `italic` / `underline` / `strikethrough` / `truncate` / `block` |
 //!
 //! `size` 对应 Fluent 的 `fontSizeBase*` 档位(10/12/14/16/20/24),行高取同档
-//! 的 `lineHeightBase*`。
+//! 的 `lineHeightBase*`(14/16/20/22/28/32),与官方 `typographyStyles` 逐档一致;
+//! 字重与字族也按官方 token。唯一退化:gpui 没有 text-justify,`align="justify"`
+//! 按 start 处理。
 
 use fluent_base::{ActiveTheme, ColorExt};
 use fluent_tokens::typography::{family, FONT_SIZE_BASE_100, FONT_SIZE_BASE_200, FONT_SIZE_BASE_300, FONT_SIZE_BASE_400, FONT_SIZE_BASE_500, FONT_SIZE_BASE_600};
