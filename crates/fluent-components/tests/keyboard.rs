@@ -6,11 +6,13 @@
 //! 2. 聚焦后的 Checkbox / Switch 能用 Space 切换;
 //! 3. 禁用控件不会被 Tab 命中,也不能用键盘切换。
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
-use fluent_components::{Checked, Checkbox, Switch};
+use fluent_components::{Checked, Checkbox, Radio, RadioGroup, Switch};
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
     ParentElement, Render, Styled, TestApp, TestAppWindow, Window, div, px,
@@ -158,4 +160,81 @@ fn disabled_control_cannot_be_activated_by_keyboard() {
 #[test]
 fn repeated_activation_accumulates() {
     assert_eq!(run(Kind::Checkbox, false, &["tab", "space", "space", "space"]), 3);
+}
+
+// ---------------------------------------------------------------------------
+// RadioGroup:方向键切换
+// ---------------------------------------------------------------------------
+
+/// 受控单选组:记录组上报的每一次新值。
+struct RadioHarness {
+    changes: Rc<RefCell<Vec<gpui::SharedString>>>,
+}
+
+impl Render for RadioHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let changes = self.changes.clone();
+        div().size_full().child(
+            RadioGroup::new("group")
+                .value("a")
+                .on_change(move |value, _cx| {
+                    changes.borrow_mut().push(value);
+                })
+                .child(Radio::new("a").value("a").label("A"))
+                .child(Radio::new("b").value("b").label("B")),
+        )
+    }
+}
+
+fn run_radio_group(keys: &[&str]) -> Vec<gpui::SharedString> {
+    let mut app = TestApp::new();
+    app.update(|cx| init(cx));
+
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let mut window = app.open_window({
+        let changes = changes.clone();
+        move |window, cx| {
+            let harness = cx.new(|_| RadioHarness { changes });
+            Root::new(harness, window, cx)
+        }
+    });
+
+    for key in keys {
+        tap(&mut window, key);
+    }
+    app.run_until_parked();
+
+    let out = changes.borrow().clone();
+    out
+}
+
+#[test]
+fn arrow_key_moves_selection_within_group() {
+    // Tab 进入组(焦点落在选中项),下方向键切到下一个。
+    let changes = run_radio_group(&["tab", "down"]);
+    assert_eq!(changes, vec![gpui::SharedString::from("b")]);
+}
+
+#[test]
+fn arrow_key_up_moves_selection_backwards() {
+    // 从 a 向上会回绕到 b(单选组的环状语义)。
+    let changes = run_radio_group(&["tab", "up"]);
+    assert!(
+        changes.contains(&gpui::SharedString::from("b")),
+        "expected wrap-around to b, got {changes:?}"
+    );
+}
+
+#[test]
+fn arrows_without_entering_group_do_nothing() {
+    // 组外的方向键不应改变选择。
+    let changes = run_radio_group(&["down"]);
+    assert!(changes.is_empty(), "unexpected changes: {changes:?}");
+}
+
+#[test]
+fn space_alone_does_not_change_selection() {
+    // Space 在已选中项上不应产生新值。
+    let changes = run_radio_group(&["tab", "space"]);
+    assert!(changes.is_empty(), "unexpected changes: {changes:?}");
 }
