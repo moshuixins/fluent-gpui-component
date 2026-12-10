@@ -388,6 +388,8 @@ impl RenderOnce for Switch {
 pub struct Radio {
     id: ElementId,
     checked: bool,
+    /// 组内标识。配合 [`crate::RadioGroup::value`] 的受控模式使用。
+    value: Option<SharedString>,
     disabled: bool,
     label: Option<SharedString>,
     label_position: LabelPosition,
@@ -399,6 +401,7 @@ impl Radio {
         Self {
             id: id.into(),
             checked: false,
+            value: None,
             disabled: false,
             label: None,
             label_position: LabelPosition::After,
@@ -409,6 +412,20 @@ impl Radio {
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
         self
+    }
+
+    /// 组内标识。配合 [`crate::RadioGroup::value`] 的受控模式使用。
+    pub fn value(mut self, value: impl Into<SharedString>) -> Self {
+        self.value = Some(value.into());
+        self
+    }
+
+    pub(crate) fn value_ref(&self) -> Option<&SharedString> {
+        self.value.as_ref()
+    }
+
+    pub(crate) fn is_checked(&self) -> bool {
+        self.checked
     }
 
     pub fn disabled(mut self, disabled: bool) -> Self {

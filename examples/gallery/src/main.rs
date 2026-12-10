@@ -23,7 +23,8 @@ struct Gallery {
     dialog_open: bool,
     checked: Checked,
     switch_on: bool,
-    radio: usize,
+    /// 受控单选组的当前值。
+    radio_value: gpui::SharedString,
     /// 三个示例输入框的可编辑状态。
     inputs: Vec<Entity<InputState>>,
 }
@@ -113,9 +114,6 @@ impl Gallery {
     fn selection(&mut self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let entity_check = cx.entity();
         let entity_switch = cx.entity();
-        let entity_a = cx.entity();
-        let entity_b = cx.entity();
-
         let check = Checkbox::new("checkbox-1")
             .label("Checkbox")
             .checked(self.checked)
@@ -136,25 +134,18 @@ impl Gallery {
                 });
             });
 
-        let radio_a = Radio::new("radio-a")
-            .label("Option A")
-            .checked(self.radio == 0)
-            .on_change(move |_, cx| {
-                entity_a.update(cx, |this, cx| {
-                    this.radio = 0;
+        // 受控:组持 value,单个 Radio 只声明自己的 value。
+        let entity_radio = cx.entity();
+        let radio_group = RadioGroup::new("radio-group-vertical")
+            .value(self.radio_value.clone())
+            .on_change(move |value, cx| {
+                entity_radio.update(cx, |this, cx| {
+                    this.radio_value = value;
                     cx.notify();
                 });
-            });
-
-        let radio_b = Radio::new("radio-b")
-            .label("Option B")
-            .checked(self.radio == 1)
-            .on_change(move |_, cx| {
-                entity_b.update(cx, |this, cx| {
-                    this.radio = 1;
-                    cx.notify();
-                });
-            });
+            })
+            .child(Radio::new("radio-a").value("a").label("Option A"))
+            .child(Radio::new("radio-b").value("b").label("Option B"));
 
         column(
             vec![
@@ -179,24 +170,11 @@ impl Gallery {
                 ])
                 .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。
-                RadioGroup::new("radio-group-vertical")
-                    .child(radio_a)
-                    .child(radio_b)
-                    .into_any_element(),
+                radio_group.into_any_element(),
                 RadioGroup::new("radio-group-horizontal")
                     .horizontal()
-                    .child(
-                        Radio::new("h-a")
-                            .label("Horizontal A")
-                            .checked(false)
-                            .into_any_element(),
-                    )
-                    .child(
-                        Radio::new("h-b")
-                            .label("Horizontal B")
-                            .checked(true)
-                            .into_any_element(),
-                    )
+                    .child(Radio::new("h-a").label("Horizontal A").checked(false))
+                    .child(Radio::new("h-b").label("Horizontal B").checked(true))
                     .into_any_element(),
             ],
             10.0,
@@ -389,7 +367,7 @@ fn main() {
                     dialog_open,
                     checked: Checked::Checked,
                     switch_on: true,
-                    radio: 1,
+                    radio_value: "b".into(),
                     inputs,
                 });
                 cx.new(|cx| Root::new(gallery, window, cx))
