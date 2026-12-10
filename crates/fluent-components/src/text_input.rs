@@ -121,6 +121,9 @@ impl RenderOnce for TextInput {
             .focused(focused)
             .disabled(self.disabled)
             .flex()
+            .font_family(theme.font_family)
+            .text_size(px(size.text_role().style().size()))
+            .line_height(px(size.text_role().style().line_height()))
             .style_with(move |s| {
                 s.background = Some(bg.hsla().into());
                 s.border_widths = border_refinement(1.0);

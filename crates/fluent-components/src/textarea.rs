@@ -16,7 +16,7 @@ use fluent_base::{
     ActiveTheme, BaseTextarea, ColorExt, ControlSize, InputBase, InputEditorStyle,
     StyleBuilderExt, TextareaState, border_refinement, corners_refinement, padding_refinement,
 };
-use fluent_tokens::{Radius, TextRole};
+use fluent_tokens::Radius;
 use gpui::{
     App, Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, RenderOnce,
     SharedString,
@@ -74,9 +74,12 @@ impl RenderOnce for Textarea {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let radius = theme.radius(Radius::Medium);
-        let metrics = TextRole::Body1.style();
         let vertical_padding = 8.0;
-        let height = self.rows as f32 * metrics.line_height() + vertical_padding * 2.0;
+        let border = 1.0;
+        // gpui-base 的输入引擎没有对外暴露行高设置,内部行高比 Body1 的 20px 高
+        // (实测 76px 只放下 2 行,即每行约 30px)。按这个值算才与实际渲染一致。
+        let line_height = 30.0;
+        let height = self.rows as f32 * line_height + (vertical_padding + border) * 2.0;
 
         let (bg, border, fg) = if self.disabled {
             (
@@ -131,9 +134,11 @@ impl RenderOnce for Textarea {
             .when(!self.disabled, |this| {
                 this.on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
                     if !window.default_prevented() {
-                        if !state_for_click.read(cx).focus_handle(cx).is_focused(window) {
-                            state_for_click.update(cx, |state, cx| state.focus(window, cx));
-                        }
+                        state_for_click.update(cx, |state, cx| {
+                            if !state.focus_handle(cx).is_focused(window) {
+                                state.focus(window, cx);
+                            }
+                        });
                         window.prevent_default();
                     }
                 })
