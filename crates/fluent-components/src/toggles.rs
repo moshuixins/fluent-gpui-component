@@ -70,14 +70,9 @@ pub enum LabelPosition {
 type ChangeHandler = Box<dyn Fn(bool, &mut App) + 'static>;
 type CheckedHandler = Box<dyn Fn(Checked, &mut App) + 'static>;
 
-fn label_element(label: Option<SharedString>, theme: &Theme, disabled: bool) -> Option<AnyElement> {
+fn label_element(label: Option<SharedString>, color: fluent_tokens::Color, theme: &Theme) -> Option<AnyElement> {
     let label = label?;
     let style = TextRole::Body1.style();
-    let color = if disabled {
-        theme.colors.neutral_foreground_disabled
-    } else {
-        theme.colors.neutral_foreground_1
-    };
     Some(
         div()
             .font_family(theme.font_family)
@@ -96,9 +91,9 @@ fn compose(
     label: Option<SharedString>,
     position: LabelPosition,
     theme: &Theme,
-    disabled: bool,
+    color: fluent_tokens::Color,
 ) -> AnyElement {
-    let text = label_element(label, theme, disabled);
+    let text = label_element(label, color, theme);
     let mut row = div()
         .flex()
         .flex_row()
@@ -173,15 +168,24 @@ impl RenderOnce for Checkbox {
         let theme = *cx.theme();
         let checked = self.checked;
         let disabled = self.disabled;
-        let filled = checked.is_checked();
 
+        // Fluent 的三种状态配色:
+        // checked  — 品牌色填充 + 反色勾;
+        // mixed    — **透明底** + 品牌色边框 + 品牌色减号;
+        // unchecked— 浅底 + 可访问描边。
         let (box_bg, box_border, mark) = if disabled {
             (
                 theme.colors.neutral_background_disabled,
                 theme.colors.neutral_stroke_disabled,
                 theme.colors.neutral_foreground_disabled,
             )
-        } else if filled {
+        } else if checked == Checked::Mixed {
+            (
+                Color::TRANSPARENT,
+                theme.colors.brand_background,
+                theme.colors.brand_foreground_1,
+            )
+        } else if checked == Checked::Checked {
             (
                 theme.colors.brand_background,
                 theme.colors.brand_background,
@@ -250,7 +254,15 @@ impl RenderOnce for Checkbox {
             .child(indicator)
             .into_any_element();
 
-        compose(control, label, position, &theme, disabled)
+        // Fluent 的复选框标签随状态变深浅:未选中 foreground3,选中或半选 foreground1。
+        let label_color = if disabled {
+            theme.colors.neutral_foreground_disabled
+        } else if checked.is_checked() {
+            theme.colors.neutral_foreground_1
+        } else {
+            theme.colors.neutral_foreground_3
+        };
+        compose(control, label, position, &theme, label_color)
     }
 }
 
@@ -326,10 +338,11 @@ impl RenderOnce for Switch {
             Color::WHITE
         };
 
+        // Fluent:轨道 40x20,thumb = 轨道高 - 2 = 18,两侧各留 1px。
         let track_w = 40.0;
         let track_h = 20.0;
-        let thumb_size = 14.0;
-        let inset = 3.0;
+        let thumb_size = track_h - 2.0;
+        let inset = 1.0;
         let radius = theme.radius(Radius::Circular);
         let handler = self.on_change;
         let label = self.label.clone();
@@ -375,7 +388,15 @@ impl RenderOnce for Switch {
             .child(indicator)
             .into_any_element();
 
-        compose(control, label, position, &theme, disabled)
+        // 与 Checkbox 一致:未选中标签用 foreground3,选中用 foreground1。
+        let label_color = if disabled {
+            theme.colors.neutral_foreground_disabled
+        } else if checked {
+            theme.colors.neutral_foreground_1
+        } else {
+            theme.colors.neutral_foreground_3
+        };
+        compose(control, label, position, &theme, label_color)
     }
 }
 
@@ -468,8 +489,9 @@ impl RenderOnce for Radio {
             theme.colors.brand_background
         };
 
+        // Fluent:indicator 16px、边框始终 1px,内部圆点是 16 * 0.625 = 10px。
         let size = 16.0;
-        let dot_size = 8.0;
+        let dot_size = size * 0.625;
         let radius = theme.radius(Radius::Circular);
         let handler = self.on_change;
         let label = self.label.clone();
@@ -482,7 +504,7 @@ impl RenderOnce for Radio {
             .justify_center()
             .style_with(move |s| {
                 s.background = Some(bg.hsla().into());
-                s.border_widths = border_refinement(if checked { 2.0 } else { 1.0 });
+                s.border_widths = border_refinement(1.0);
                 s.border_color = Some(border.hsla());
                 s.corner_radii = corners_refinement(radius);
                 s.size.width = Some(px(size).into());
@@ -512,6 +534,14 @@ impl RenderOnce for Radio {
             .child(indicator)
             .into_any_element();
 
-        compose(control, label, position, &theme, disabled)
+        // 与 Checkbox 一致:未选中标签用 foreground3,选中用 foreground1。
+        let label_color = if disabled {
+            theme.colors.neutral_foreground_disabled
+        } else if checked {
+            theme.colors.neutral_foreground_1
+        } else {
+            theme.colors.neutral_foreground_3
+        };
+        compose(control, label, position, &theme, label_color)
     }
 }

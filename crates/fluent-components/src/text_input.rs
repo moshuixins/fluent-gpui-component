@@ -140,7 +140,7 @@ impl Render for TextInput {
                 s.border_widths = border_refinement(1.0);
                 s.border_color = Some(border.hsla());
                 s.corner_radii = corners_refinement(radius);
-                s.padding = padding_refinement(0.0, size.padding_horizontal());
+                s.padding = padding_refinement(0.0, size.input_padding_horizontal());
                 s.size.height = Some(px(size.height()).into());
                 s.size.width = Some(gpui::relative(1.0).into());
             })

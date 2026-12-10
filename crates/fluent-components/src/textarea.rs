@@ -29,7 +29,7 @@ pub struct Textarea {
     /// 外层容器 id。同一窗口内必须唯一。
     id: SharedString,
     state: Entity<TextareaState>,
-    rows: usize,
+    rows: Option<usize>,
     disabled: bool,
     invalid: bool,
     size: ControlSize,
@@ -40,16 +40,16 @@ impl Textarea {
         Self {
             id: id.into(),
             state,
-            rows: 3,
+            rows: None,
             disabled: false,
             invalid: false,
             size: ControlSize::Medium,
         }
     }
 
-    /// 初始可见行数。
+    /// 显式按行数定高。不设置时用 Fluent 的 minHeight(40/52/64 按尺寸)。
     pub fn rows(mut self, rows: usize) -> Self {
-        self.rows = rows.max(1);
+        self.rows = Some(rows.max(1));
         self
     }
 
@@ -74,12 +74,21 @@ impl RenderOnce for Textarea {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let radius = theme.radius(Radius::Medium);
-        let vertical_padding = 8.0;
+        // Fluent 的 Textarea 不是按行数定高,而是按尺寸给 minHeight:
+        // small 40 / medium 52 / large 64;垂直 padding 4/6/8,
+        // 水平 padding = 输入框 padding + 2。
+        let (vertical_padding, min_height) = match self.size {
+            ControlSize::Small => (4.0, 40.0),
+            ControlSize::Medium => (6.0, 52.0),
+            ControlSize::Large => (8.0, 64.0),
+        };
         let border = 1.0;
-        // gpui-base 的输入引擎没有对外暴露行高设置,内部行高比 Body1 的 20px 高
-        // (实测 76px 只放下 2 行,即每行约 30px)。按这个值算才与实际渲染一致。
+        // 显式 rows 时按实测行高(约 30px)覆盖。
         let line_height = 30.0;
-        let height = self.rows as f32 * line_height + (vertical_padding + border) * 2.0;
+        let height = self
+            .rows
+            .map(|rows| rows as f32 * line_height + (vertical_padding + border) * 2.0)
+            .unwrap_or(min_height);
 
         let (bg, border, fg) = if self.disabled {
             (
@@ -127,7 +136,10 @@ impl RenderOnce for Textarea {
                 s.border_widths = border_refinement(1.0);
                 s.border_color = Some(border.hsla());
                 s.corner_radii = corners_refinement(radius);
-                s.padding = padding_refinement(vertical_padding, self.size.padding_horizontal());
+                s.padding = padding_refinement(
+                    vertical_padding,
+                    self.size.input_padding_horizontal() + 2.0,
+                );
                 s.size.height = Some(px(height).into());
                 s.size.width = Some(gpui::relative(1.0).into());
             })
