@@ -1,22 +1,24 @@
-//! Fluent 文本输入框。
+//! Fluent 2 文本输入框。
 //!
 //! 编辑内核复用 `gpui-base`(rope、光标、选区、鼠标定位、IME、撤销),这里负责
 //! Fluent 的外观。
 //!
-//! ### 选区为什么是自绘的
+//! ### 底部强调线(这是 Fluent 2 的关键特征)
 //!
-//! gpui-base 的输入元素内部使用**固定 element id**,在同一窗口里放**多个**
-//! 输入框时,只有第一个实例的选区会被绘制出来(第二个起 `layout_selections`
-//! 返回空)。这是它的绘制缺陷 —— 我们试过三种外层 id 隔离方式(EntityId、字符串
-//! 名、混合),都不能修复。
+//! Fluent 的 TextField 不是"聚焦时整圈换色",而是:
 //!
-//! 所以这里接管选区绘制:
+//! - 未聚焦:四边 1px `colorNeutralStroke1`,**底边**用更深的
+//!   `colorNeutralStrokeAccessible`;
+//! - 聚焦:**底边加粗到 2px 并转为品牌色** `colorBrandStroke1`,其余三边不变。
 //!
-//! 1. 把 `InputEditorStyle::selection` 设为透明,关闭上游绘制;
-//! 2. 读 `selected_range()`(字节偏移),用 `TextSystem` 算出起止 x;
-//! 3. 在输入区之上叠一个品牌色低透明矩形。
+//! gpui 的 `border_color` 只有单色,做不了"只有底边不同",所以底边单独用一个
+//! 绝对定位的覆盖条来画。
 //!
-//! 这条路径每个实例独立,不依赖 element state,因此多输入框一致成立。
+//! ### 为什么是 Entity 而不是 RenderOnce
+//!
+//! 强调线要跟随焦点变化。焦点是 `InputState` 内部状态,`RenderOnce` 的父级不会
+//! 因为输入框获得焦点而重绘,所以这里用 `observe(&state)` 让组件在状态变化时
+//! 自行重绘。
 
 use fluent_base::{
     ActiveTheme, BaseInput, ColorExt, ControlSize, InputBase, InputEditorStyle, InputState,
@@ -24,29 +26,36 @@ use fluent_base::{
 };
 use fluent_tokens::Radius;
 use gpui::{
-    App, Entity, InteractiveElement, IntoElement, ParentElement, RenderOnce, Focusable as _,
-    SharedString, Styled, Window, prelude::FluentBuilder as _, px,
+    Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
+    Styled, Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
 
 /// Fluent 输入框。
-#[derive(IntoElement)]
 pub struct TextInput {
-    /// 外层容器 id。**同一窗口内必须唯一** —— 它同时是输入元素的 id 命名空间边界。
+    /// 外层容器 id。**同一窗口内必须唯一** —— 它是输入元素的 id 命名空间边界。
     id: SharedString,
     state: Entity<InputState>,
     disabled: bool,
     invalid: bool,
     size: ControlSize,
+    /// 状态变化时让自身重绘(焦点、内容、选区)。
+    _observed: Subscription,
 }
 
 impl TextInput {
-    pub fn new(id: impl Into<SharedString>, state: Entity<InputState>) -> Self {
+    pub fn new(
+        id: impl Into<SharedString>,
+        state: Entity<InputState>,
+        cx: &mut gpui::Context<Self>,
+    ) -> Self {
+        let observed = cx.observe(&state, |_, _, cx| cx.notify());
         Self {
             id: id.into(),
             state,
             disabled: false,
             invalid: false,
             size: ControlSize::Medium,
+            _observed: observed,
         }
     }
 
@@ -67,8 +76,8 @@ impl TextInput {
     }
 }
 
-impl RenderOnce for TextInput {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+impl Render for TextInput {
+    fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let size = self.size;
         let radius = theme.radius(Radius::Medium);
@@ -82,7 +91,6 @@ impl RenderOnce for TextInput {
         } else if self.invalid {
             (
                 theme.colors.neutral_background_1,
-                // 与 Fluent 一致:无效态用较强的红,而不是浅底色。
                 theme.colors.danger_foreground,
                 theme.colors.neutral_foreground_1,
             )
@@ -94,36 +102,39 @@ impl RenderOnce for TextInput {
             )
         };
 
-        // 投影编辑器样式。`InputEditorStyle::default()` 每个颜色都是完全透明,
-        // 设计层必须显式给值,否则选区高亮会被画成透明。
         self.state.update(cx, |state, _| {
             state.set_editor_style(InputEditorStyle {
                 foreground: fg.hsla(),
                 muted_foreground: theme.colors.neutral_foreground_4.hsla(),
                 background: bg.hsla(),
                 border: border.hsla(),
-                // Fluent 的选区:品牌色低透明覆盖,文字仍可读。
                 selection: theme.colors.brand_background.alpha(0.35).hsla(),
                 caret: fg.hsla(),
                 ..Default::default()
             });
         });
 
-        let focus_handle = self.state.read(cx).focus_handle(cx).clone();
-        let focused = focus_handle.is_focused(window);
+        let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
+
+        // 底部强调线:未聚焦为可访问描边色(1px),聚焦为品牌色(2px)。
+        let (underline_color, underline_height) = if self.disabled {
+            (theme.colors.neutral_stroke_disabled, 1.0)
+        } else if self.invalid {
+            (theme.colors.danger_foreground, if focused { 2.0 } else { 1.0 })
+        } else if focused {
+            (theme.colors.brand_stroke_1, 2.0)
+        } else {
+            (theme.colors.neutral_stroke_accessible, 1.0)
+        };
+
         let state_for_click = self.state.clone();
 
-        // 官方组装:InputBase 是带唯一 id 的外框,内部才是编辑引擎。
-        // 外框 id 用 (name, entity_id) 保证多输入框各自独立 —— 这正是之前
-        // 第二个输入框选区不绘制的原因:少了这层框架。
         InputBase::new(gpui::ElementId::Name(self.id.clone()))
             .semantic_owner(self.state.entity_id())
             .focused(focused)
             .disabled(self.disabled)
+            .relative()
             .flex()
-            .font_family(theme.font_family)
-            .text_size(px(size.text_role().style().size()))
-            .line_height(px(size.text_role().style().line_height()))
             .style_with(move |s| {
                 s.background = Some(bg.hsla().into());
                 s.border_widths = border_refinement(1.0);
@@ -133,21 +144,31 @@ impl RenderOnce for TextInput {
                 s.size.height = Some(px(size.height()).into());
                 s.size.width = Some(gpui::relative(1.0).into());
             })
-            // 点击外框(含 padding 区域)时把焦点交给内部编辑状态。
             .when(!self.disabled, |this| {
                 this.on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
                     if !window.default_prevented() {
-                        if !state_for_click
-                            .read(cx)
-                            .focus_handle(cx)
-                            .is_focused(window)
-                        {
-                            state_for_click.update(cx, |state, cx| state.focus(window, cx));
-                        }
+                        state_for_click.update(cx, |state, cx| {
+                            if !state.focus_handle(cx).is_focused(window) {
+                                state.focus(window, cx);
+                            }
+                        });
                         window.prevent_default();
                     }
                 })
             })
-            .child(BaseInput::new(&self.state))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .child(BaseInput::new(&self.state)),
+            )
+            // 强调线贴在底边内侧,盖住外框的 1px 底边。
+            .child(div().absolute().style_with(move |s| {
+                s.inset.left = Some(px(0.0).into());
+                s.inset.right = Some(px(0.0).into());
+                s.inset.bottom = Some(px(0.0).into());
+                s.size.height = Some(px(underline_height).into());
+                s.background = Some(underline_color.hsla().into());
+            }))
     }
 }

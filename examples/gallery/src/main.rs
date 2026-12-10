@@ -28,8 +28,8 @@ struct Gallery {
     switch_on: bool,
     /// 受控单选组的当前值。
     radio_value: gpui::SharedString,
-    /// 三个示例输入框的可编辑状态。
-    inputs: Vec<Entity<InputState>>,
+    /// 三个输入框组件(Entity:它们要随焦点自行重绘)。
+    text_inputs: Vec<Entity<TextInput>>,
     textarea: Entity<TextareaState>,
     number: Entity<InputState>,
     otp: Entity<OtpState>,
@@ -212,7 +212,7 @@ impl Gallery {
                                 .label("Email")
                                 .required(true)
                                 .hint("我们不会公开你的邮箱")
-                                .child(TextInput::new("input-value", self.inputs[1].clone())),
+                                .child(self.text_inputs[1].clone()),
                         )
                         .into_any_element(),
                     div()
@@ -226,10 +226,7 @@ impl Gallery {
                                 .required(true)
                                 .validation_state(ValidationState::Error)
                                 .validation_message("密码至少 8 位")
-                                .child(
-                                    TextInput::new("input-invalid", self.inputs[2].clone())
-                                        .invalid(true),
-                                ),
+                                .child(self.text_inputs[2].clone()),
                         )
                         .into_any_element(),
                 ])
@@ -423,13 +420,22 @@ fn main() {
                     init_with_system(cx);
                 }
                 // gpui-base 的 InputState 需要窗口上下文;内容用 default_value 预填。
-                let inputs = vec![
+                // 输入状态与输入组件分开建:组件是 Entity,要随焦点自行重绘。
+                let input_states = [
                     cx.new(|cx| InputState::new(window, cx).placeholder("Placeholder")),
                     cx.new(|cx| InputState::new(window, cx).default_value("Fluent 2")),
                     cx.new(|cx| InputState::new(window, cx).default_value("invalid")),
                 ];
                 let dialog_open = std::env::args().any(|arg| arg == "--dialog");
                 let textarea = cx.new(|cx| TextareaState::new(window, cx));
+                let text_inputs = vec![
+                    cx.new(|cx| TextInput::new("input-empty", input_states[0].clone(), cx)),
+                    cx.new(|cx| TextInput::new("input-value", input_states[1].clone(), cx)),
+                    cx.new(|cx| {
+                        TextInput::new("input-invalid", input_states[2].clone(), cx).invalid(true)
+                    }),
+                ];
+                let _ = &text_inputs;
                 let number = cx.new(|cx| InputState::new(window, cx).default_value("42"));
                 let otp = cx.new(|cx| OtpState::new(6, window, cx));
                 let gallery = cx.new(move |_| Gallery {
@@ -437,7 +443,7 @@ fn main() {
                     checked: Checked::Checked,
                     switch_on: true,
                     radio_value: "b".into(),
-                    inputs,
+                    text_inputs,
                     textarea,
                     number,
                     otp,
