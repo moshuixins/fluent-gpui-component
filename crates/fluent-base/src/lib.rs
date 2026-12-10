@@ -28,6 +28,8 @@ pub use gpui_base::CheckboxState;
 pub use gpui_base::input::{InputBase, InputEditorStyle, InputState, TextareaState};
 pub use gpui_base::Textarea as BaseTextarea;
 pub use gpui_base::NumberInput as BaseNumberInput;
+pub use gpui_base::Tabs as BaseTabs;
+pub use gpui_base::Tab as BaseTab;
 pub use gpui_base::{NumberInputEvent, NumberStep, StepAction};
 pub use gpui_base::OtpInput as BaseOtpInput;
 pub use gpui_base::{OtpEvent, OtpState};

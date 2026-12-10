@@ -12,8 +12,8 @@ use fluent_base::{
 use fluent_components::{
     Button, Checkbox, Checked, Dialog, LabelPosition, Menu, Popover, Progress, Radio, Switch,
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Card, CardAppearance, Divider,
-    Field, NumberInput, OtpInput, RadioGroup, Skeleton, SkeletonShape, Spinner, Text, TextSize,
-    TextWeight, TextInput, Textarea, ValidationState,
+    Field, NumberInput, OtpInput, RadioGroup, Skeleton, SkeletonShape, Spinner, Tabs, Text,
+    TextSize, TextWeight, TextInput, Textarea, ValidationState,
 };
 use fluent_tokens::{BrandRamp, TextRole, Theme};
 use gpui::{
@@ -33,6 +33,7 @@ struct Gallery {
     textarea: Entity<TextareaState>,
     number: Entity<InputState>,
     otp: Entity<OtpState>,
+    tab_index: usize,
 }
 
 fn text_block(text: &str, role: TextRole, color: gpui::Hsla, theme: &Theme) -> impl IntoElement {
@@ -333,6 +334,7 @@ impl Render for Gallery {
             })
             .child(self.appearances(&theme))
             .child(self.selection(&theme, cx))
+            .child(tabs_section(&theme, self.tab_index, cx.entity()))
             .child(display(&theme))
             .child(self.overlays(&theme, cx))
             .child(self.inputs(&theme))
@@ -439,6 +441,7 @@ fn main() {
                     textarea,
                     number,
                     otp,
+                    tab_index: 1,
                 });
                 // 实验:先不包 Root。gpui-base 的 TextSelectionLayer 在 Root 里,
                 // 它可能拦截了输入框的鼠标事件。去掉后 Tab 遍历会失效,
@@ -449,6 +452,27 @@ fn main() {
         .detach();
         cx.activate(true);
     });
+}
+
+fn tabs_section(theme: &Theme, selected: usize, entity: gpui::Entity<Gallery>) -> impl IntoElement {
+    column(
+        vec![
+            section_title("Tabs", theme).into_any_element(),
+            Tabs::new("demo-tabs")
+                .selected(selected)
+                .on_change(move |index, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.tab_index = index;
+                        cx.notify();
+                    });
+                })
+                .tab("General")
+                .tab("Privacy")
+                .tab("Advanced")
+                .into_any_element(),
+        ],
+        10.0,
+    )
 }
 
 fn display(theme: &Theme) -> impl IntoElement {
