@@ -68,22 +68,24 @@ pub enum BadgeSize {
 impl BadgeSize {
     fn height(self) -> f32 {
         match self {
+            // Fluent 的尺寸表:6 / 10 / 16 / 20(默认)/ 24 / 32。
             BadgeSize::Tiny => 6.0,
-            BadgeSize::ExtraSmall => 16.0,
-            BadgeSize::Small => 20.0,
-            BadgeSize::Medium => 24.0,
-            BadgeSize::Large => 32.0,
-            BadgeSize::ExtraLarge => 40.0,
+            BadgeSize::ExtraSmall => 10.0,
+            BadgeSize::Small => 16.0,
+            BadgeSize::Medium => 20.0,
+            BadgeSize::Large => 24.0,
+            BadgeSize::ExtraLarge => 32.0,
         }
     }
 
     fn padding(self) -> f32 {
         match self {
-            BadgeSize::Tiny | BadgeSize::ExtraSmall => 4.0,
-            BadgeSize::Small => 6.0,
-            BadgeSize::Medium => 8.0,
-            BadgeSize::Large => 12.0,
-            BadgeSize::ExtraLarge => 14.0,
+            // Fluent:水平 padding = spacingHorizontal 档 + textPadding(2)。
+            BadgeSize::Tiny | BadgeSize::ExtraSmall => 0.0,
+            BadgeSize::Small => 2.0 + 2.0,
+            BadgeSize::Medium => 4.0 + 2.0,
+            BadgeSize::Large => 4.0 + 2.0,
+            BadgeSize::ExtraLarge => 6.0 + 2.0,
         }
     }
 

@@ -1,23 +1,32 @@
-//! Fluent 2 数字输入。
+//! Fluent 2 数字输入(SpinButton)。
 //!
 //! 数字解析、步进、掩码、上下键都由 gpui-base 的 `NumberInput` 负责(它内部
-//! 复用同一个输入引擎),这里只做 Fluent 外观:
+//! 复用同一个输入引擎),这里只做 Fluent 外观。
 //!
-//! - 外框仍是 `InputBase`(唯一 id、焦点、禁用);
-//! - 增减按钮通过它的装饰器改成本库的 Fluent 小按钮。
+//! 与 React v9 的 `SpinButton`(`useSpinButtonStyles`)对齐:
+//!
+//! - 高度 small 24 / medium 32,左内边距 8 / 10,右侧步进列宽 24px(无右内边距);
+//! - 描边 1px `colorNeutralStroke1`,底边 `colorNeutralStrokeAccessible`;
+//! - 聚焦时底边 2px `colorCompoundBrandStroke`;invalid 未聚焦时描边
+//!   `colorPaletteRedBorder2`;
+//! - 步进按钮各占一半高、宽 24,文字 `colorNeutralForeground3`,
+//!   hover `Foreground3Hover` + `SubtleBackgroundHover`,
+//!   按下 `Foreground3Pressed` + `SubtleBackgroundPressed`。
+//!
+//! 因为底边要跟随焦点变化,组件是 Entity(Render),不是 RenderOnce。
 
 use fluent_base::{
     ActiveTheme, BaseInput, BaseNumberInput, ColorExt, ControlSize, InputEditorStyle, InputState,
     StyleBuilderExt, border_refinement, corners_refinement, padding_refinement,
 };
-use fluent_tokens::Radius;
+use fluent_tokens::{Radius, TextRole};
 use gpui::{
-    App, Entity, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, Window, div, px,
+    Entity, Focusable as _, FontWeight, Hsla, InteractiveElement, IntoElement,
+    ParentElement, Render, SharedString, StatefulInteractiveElement as _, Styled, Subscription,
+    Window, div, px,
 };
 
 /// Fluent 数字输入。
-#[derive(IntoElement)]
 pub struct NumberInput {
     id: SharedString,
     state: Entity<InputState>,
@@ -25,10 +34,17 @@ pub struct NumberInput {
     invalid: bool,
     size: ControlSize,
     stepper: bool,
+    /// 状态变化时让自身重绘(焦点、内容)。
+    _observed: Subscription,
 }
 
 impl NumberInput {
-    pub fn new(id: impl Into<SharedString>, state: Entity<InputState>) -> Self {
+    pub fn new(
+        id: impl Into<SharedString>,
+        state: Entity<InputState>,
+        cx: &mut gpui::Context<Self>,
+    ) -> Self {
+        let observed = cx.observe(&state, |_, _, cx| cx.notify());
         Self {
             id: id.into(),
             state,
@@ -36,6 +52,7 @@ impl NumberInput {
             invalid: false,
             size: ControlSize::Medium,
             stepper: true,
+            _observed: observed,
         }
     }
 
@@ -61,31 +78,42 @@ impl NumberInput {
     }
 }
 
-/// 增减按钮的 Fluent 外观:透明底,hover 浮出浅底,方形圆角。
-fn stepper_style(color: Hsla, hover: Hsla, radius: f32) -> impl FnOnce(&mut gpui::StyleRefinement) {
+/// 步进按钮外观:透明底、右侧圆角、hover/按下浮出浅底。
+///
+/// 按钮由 gpui-base 用 `flex_1` 平分右侧列高,所以这里不写死高度,只给宽度。
+fn stepper_style(height: f32, radius: f32, increment: bool) -> impl FnOnce(&mut gpui::StyleRefinement) {
     move |s: &mut gpui::StyleRefinement| {
         s.background = Some(gpui::transparent_black().into());
-        s.corner_radii = corners_refinement(radius);
+        s.corner_radii = corners_refinement(0.0);
+        if increment {
+            s.corner_radii.top_right = Some(px(radius).into());
+        } else {
+            s.corner_radii.bottom_right = Some(px(radius).into());
+        }
         s.size.width = Some(px(24.0).into());
-        s.size.height = Some(px(24.0).into());
-        let _ = (color, hover);
+        // small 的按钮只有 12px 高,medium 16px;row 由 flex 决定。
+        s.min_size.height = Some(px(height).into());
     }
 }
 
-
-/// 增减按钮里的字形。
-fn stepper_glyph(glyph: &'static str, color: Hsla) -> impl IntoElement {
+/// 增减按钮里的字形。颜色随它自己的 group hover 变化。
+fn stepper_glyph(glyph: &'static str, color: Hsla, hover: Hsla, group: SharedString) -> impl IntoElement {
     div()
         .flex()
         .items_center()
         .justify_center()
         .text_color(color)
         .font_weight(FontWeight::from(600.0))
+        .text_size(px(TextRole::Caption1.style().size()))
+        .group_hover(group, move |mut s| {
+            s.text.color = Some(hover);
+            s
+        })
         .child(glyph)
 }
 
-impl RenderOnce for NumberInput {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+impl Render for NumberInput {
+    fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let size = self.size;
         let radius = theme.radius(Radius::Medium);
@@ -99,7 +127,7 @@ impl RenderOnce for NumberInput {
         } else if self.invalid {
             (
                 theme.colors.neutral_background_1,
-                theme.colors.danger_foreground,
+                theme.colors.danger_border_2,
                 theme.colors.neutral_foreground_1,
             )
         } else {
@@ -122,45 +150,98 @@ impl RenderOnce for NumberInput {
             });
         });
 
-        // 注意:这里**不能**用 InputBase。NumberInput 自己就是完整的输入控件
-        // (自带焦点与键盘),再套一层输入框架会互相干扰 —— 表现为什么都不渲染。
-        // InputBase 只用于裸的 Input(那是引擎需要外框的情况)。
-        let muted = theme.colors.neutral_foreground_2.hsla();
-        let hover = theme.colors.subtle_background_hover.hsla();
+        let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
+
+        // 底边:聚焦 2px 品牌色;未聚焦 invalid 用红;其余可访问描边色。
+        let (underline_color, underline_height) = if self.disabled {
+            (theme.colors.neutral_stroke_disabled, 1.0)
+        } else if focused {
+            (theme.colors.compound_brand_stroke, 2.0)
+        } else if self.invalid {
+            (theme.colors.danger_border_2, 1.0)
+        } else {
+            (theme.colors.neutral_stroke_accessible, 1.0)
+        };
+
+        let muted = if self.disabled {
+            theme.colors.neutral_foreground_disabled.hsla()
+        } else {
+            theme.colors.neutral_foreground_3.hsla()
+        };
+        let hover_fg = theme.colors.neutral_foreground_3_hover.hsla();
+        let hover_bg = theme.colors.subtle_background_hover.hsla();
+        let pressed_bg = theme.colors.subtle_background_pressed.hsla();
         let btn_radius = radius;
+        let btn_height = size.height() / 2.0;
+        // SpinButton 的左右内边距不对称:左侧 8/10/12,右侧留给步进列。
+        let left_padding = match size {
+            ControlSize::Small => 8.0,
+            ControlSize::Medium => 10.0,
+            ControlSize::Large => 12.0,
+        };
+
+        let group_inc: SharedString = format!("{}-stepper-inc", self.id).into();
+        let group_dec: SharedString = format!("{}-stepper-dec", self.id).into();
+        let inc_group = group_inc.clone();
+        let dec_group = group_dec.clone();
 
         div()
             .id(gpui::ElementId::Name(self.id.clone()))
+            .relative()
             .flex()
             .style_with(move |s| {
                 s.background = Some(bg.hsla().into());
                 s.border_widths = border_refinement(1.0);
                 s.border_color = Some(border.hsla());
                 s.corner_radii = corners_refinement(radius);
-                s.padding = padding_refinement(0.0, self.size.input_padding_horizontal());
+                s.padding = padding_refinement(0.0, left_padding);
+                s.padding.right = Some(px(0.0).into());
                 s.size.height = Some(px(size.height()).into());
                 s.size.width = Some(gpui::relative(1.0).into());
             })
             .child(
-                // 必须 size_full:按钮与文本区都在它内部,不撑满会被压成零宽。
-                // 还必须有 .input():NumberInput 的文本区由调用方提供编辑器元素,
-                // 不传就是空壳 —— 表现为什么都不显示(没有数字也没有按钮)。
+                // 必须 size_full + input():文本区由调用方提供编辑器元素。
+                // 不能再套 InputBase:NumberInput 内部已经有一个。
                 BaseNumberInput::new(&self.state)
                     .size_full()
                     .stepper(self.stepper)
                     .input(BaseInput::new(&self.state))
                     .decrement_button(move |button| {
-                        // 装饰器只改样式;按钮内容(字形)必须我们自己给,
-                        // 否则是一个空的透明块 —— 看起来就是"没有增减按钮"。
                         button
-                            .style_with(stepper_style(muted, hover, btn_radius))
-                            .child(stepper_glyph("−", muted))
+                            .group(dec_group.clone())
+                            .style_with(stepper_style(btn_height, btn_radius, false))
+                            .hover(move |mut s| {
+                                s.background = Some(hover_bg.into());
+                                s
+                            })
+                            .active(move |mut s| {
+                                s.background = Some(pressed_bg.into());
+                                s
+                            })
+                            .child(stepper_glyph("−", muted, hover_fg, dec_group.clone()))
                     })
                     .increment_button(move |button| {
                         button
-                            .style_with(stepper_style(muted, hover, btn_radius))
-                            .child(stepper_glyph("+", muted))
+                            .group(inc_group.clone())
+                            .style_with(stepper_style(btn_height, btn_radius, true))
+                            .hover(move |mut s| {
+                                s.background = Some(hover_bg.into());
+                                s
+                            })
+                            .active(move |mut s| {
+                                s.background = Some(pressed_bg.into());
+                                s
+                            })
+                            .child(stepper_glyph("+", muted, hover_fg, inc_group.clone()))
                     }),
             )
+            // 底边强调线盖住外框的 1px 底边(包含步进列)。
+            .child(div().absolute().style_with(move |s| {
+                s.inset.left = Some(px(0.0).into());
+                s.inset.right = Some(px(0.0).into());
+                s.inset.bottom = Some(px(0.0).into());
+                s.size.height = Some(px(underline_height).into());
+                s.background = Some(underline_color.hsla().into());
+            }))
     }
 }

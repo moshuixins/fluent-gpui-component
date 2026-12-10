@@ -8,9 +8,14 @@
 //! | `appearance` | default(默认)/ strong / brand / subtle |
 //! | `inset` | 是否在两端内缩 |
 //! | `content` | 中间嵌入的内容(如文字),线会被打断成两段 |
+//!
+//! 取色与 React v9 (`useDividerStyles`) 对齐:
+//! 线色 default→`colorNeutralStroke2`、subtle→`colorNeutralStroke3`、
+//! strong→`colorNeutralStroke1`、brand→`colorBrandStroke1`;内容文字色用对应的
+//! 前景色,内容两侧留 12px(`contentSpacing`),inset 也是 12px。
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement};
-use fluent_tokens::Color;
+use fluent_tokens::{Color, TextRole, Theme};
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, Styled, Window, div, px, relative,
 };
@@ -89,15 +94,18 @@ impl Default for Divider {
 impl RenderOnce for Divider {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
-        let color = match self.appearance {
-            DividerAppearance::Default => theme.colors.neutral_stroke_2,
-            DividerAppearance::Strong => theme.colors.neutral_stroke_1,
-            DividerAppearance::Brand => theme.colors.brand_stroke_1,
-            DividerAppearance::Subtle => theme.colors.neutral_stroke_3,
+        let color = divider_color(self.appearance, &theme);
+        // Fluent 把对应的前景色放在根节点上,内容文字继承它。
+        let content_color = match self.appearance {
+            DividerAppearance::Default => theme.colors.neutral_foreground_2,
+            DividerAppearance::Strong => theme.colors.neutral_foreground_1,
+            DividerAppearance::Brand => theme.colors.brand_foreground_1,
+            DividerAppearance::Subtle => theme.colors.neutral_foreground_3,
         };
         let horizontal = self.orientation == Orientation::Horizontal;
+        let metrics = TextRole::Caption1.style();
 
-        // 一段线:横向时为 1px 高,纵向时为 1px 宽。
+        // Fluent 的 ::before / ::after 是两段可伸缩的线。
         let segment = move |grow: bool| {
             div().style_with(move |s| {
                 s.background = Some(color.hsla().into());
@@ -110,33 +118,58 @@ impl RenderOnce for Divider {
                     }
                 } else {
                     s.size.width = Some(px(1.0).into());
-                    s.size.height = Some(px(20.0).into());
+                    if grow {
+                        s.flex_grow = Some(1.0);
+                    } else {
+                        s.size.height = Some(px(20.0).into());
+                    }
                 }
             })
         };
 
         match self.content {
-            // 带内容:两侧各一段可伸缩的线。
-            Some(content) => div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .style_with(|s| s.gap = gap_refinement(8.0, 0.0))
-                .child(segment(true))
-                .child(content)
-                .child(segment(true))
-                .into_any_element(),
+            // 带内容:两侧各一段可伸缩的线,内容两侧间距 12px。
+            Some(content) => {
+                let mut container = div().flex().items_center().style_with(|s| {
+                    s.gap = if horizontal {
+                        gap_refinement(12.0, 0.0)
+                    } else {
+                        gap_refinement(0.0, 12.0)
+                    };
+                });
+                container = if horizontal {
+                    container.flex_row()
+                } else {
+                    // Fluent:纵向且带子节点时 minHeight 84px。
+                    container.flex_col().min_h(px(84.0))
+                };
+                container
+                    .text_color(content_color.hsla())
+                    .font_family(theme.font_family)
+                    .text_size(px(metrics.size()))
+                    .line_height(px(metrics.line_height()))
+                    .child(segment(true))
+                    .child(content)
+                    .child(segment(true))
+                    .into_any_element()
+            }
             None => {
-                let mut el = div().flex();
-                if horizontal {
-                    el = el.flex_col();
-                }
+                let mut el = if horizontal {
+                    div().flex().flex_row()
+                } else {
+                    div().flex().flex_col()
+                };
                 if self.inset {
-                    // Fluent 的 inset 是两端各留 12px。
-                    el = el.style_with(|s| {
+                    // Fluent 的 inset:横向留左右 12px,纵向留上下 12px。
+                    el = el.style_with(move |s| {
                         let inset = px(12.0).into();
-                        s.margin.left = Some(inset);
-                        s.margin.right = Some(inset);
+                        if horizontal {
+                            s.margin.left = Some(inset);
+                            s.margin.right = Some(inset);
+                        } else {
+                            s.margin.top = Some(inset);
+                            s.margin.bottom = Some(inset);
+                        }
                     });
                 }
                 el.child(segment(false)).into_any_element()
@@ -146,7 +179,7 @@ impl RenderOnce for Divider {
 }
 
 /// 内置几种常用分隔线的颜色别名,便于调用方不依赖具体 token 名。
-pub fn divider_color(appearance: DividerAppearance, theme: &fluent_tokens::Theme) -> Color {
+pub fn divider_color(appearance: DividerAppearance, theme: &Theme) -> Color {
     match appearance {
         DividerAppearance::Default => theme.colors.neutral_stroke_2,
         DividerAppearance::Strong => theme.colors.neutral_stroke_1,

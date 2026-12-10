@@ -3,35 +3,66 @@
 //! 定位、锚点、外部点击关闭、Esc 关闭全部由 `gpui-base` 的 [`gpui_base::Popover`]
 //! 负责 —— 它是自包含的(用 keyed state 管开关,内置定位器),不需要额外宿主。
 //!
-//! 我们只决定面板长什么样:Fluent 的浮层是 `colorNeutralBackground1` 底、
-//! 8px 圆角、1px 描边、双层阴影(shadow16)。
+//! 我们只决定面板长什么样。与 React v9 的 `PopoverSurface`(`usePopoverSurfaceStyles`)
+//! 对齐:
+//!
+//! - `colorNeutralBackground1` 底、`colorNeutralForeground1` 文字、4px 圆角;
+//! - 1px 透明描边(占位,不画可见边);
+//! - shadow16(0 0 2 ambient + 0 8 16 key);
+//! - 内边距按 `size`:small 12 / medium(默认)16 / large 20;
+//! - 正文 body1(14/20)。
+//!
+//! 菜单的宿主面板需要 4px 内边距(Fluent 的 `MenuPopover`),用 [`Popover::padding`]
+//! 覆盖。
 
 use fluent_base::{
-    ActiveTheme, BasePopover, ColorExt, StyleBuilderExt, border_refinement,
-    corners_refinement, padding_refinement,
+    ActiveTheme, BasePopover, ColorExt, StyleBuilderExt, corners_refinement, padding_refinement,
 };
-use fluent_tokens::{Radius, Theme};
+use fluent_tokens::{Radius, TextRole, Theme};
 use gpui::{
-    AnyElement, App, BoxShadow, ElementId, IntoElement, ParentElement, RenderOnce, Window, div,
-    point, px,
+    AnyElement, App, BoxShadow, ElementId, IntoElement, ParentElement, RenderOnce, Window,
+    div, point, px,
 };
 
 type TriggerBuilder = Box<dyn FnOnce(bool, &Window, &App) -> AnyElement>;
 type ContentBuilder = Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>;
 
-/// 浮层面板的最小宽度,避免内容过窄时文字折行。
-const MIN_WIDTH: f32 = 160.0;
+/// 面板尺寸。对应 Fluent `PopoverSurface` 的 `size`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PopoverSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
 
-fn panel_style(theme: &Theme) -> impl FnOnce(&mut gpui::StyleRefinement) + 'static {
+impl PopoverSize {
+    fn padding(self) -> f32 {
+        match self {
+            PopoverSize::Small => 12.0,
+            PopoverSize::Medium => 16.0,
+            PopoverSize::Large => 20.0,
+        }
+    }
+}
+
+fn panel_style(
+    theme: &Theme,
+    padding: f32,
+) -> impl FnOnce(&mut gpui::StyleRefinement) + 'static {
     let theme = *theme;
+    let metrics = TextRole::Body1.style();
     move |s: &mut gpui::StyleRefinement| {
         s.background = Some(theme.colors.neutral_background_1.hsla().into());
-        s.corner_radii = corners_refinement(theme.radius(Radius::XLarge));
-        s.border_widths = border_refinement(1.0);
-        s.border_color = Some(theme.colors.neutral_stroke_2.hsla());
-        s.padding = padding_refinement(6.0, 6.0);
-        s.min_size.width = Some(px(MIN_WIDTH).into());
-        // Fluent 的 shadow16:key 定义边缘,ambient 表达距离。
+        s.corner_radii = corners_refinement(theme.radius(Radius::Medium));
+        // Fluent 的面板带 1px 透明描边(占位,不画可见边)。
+        s.border_widths = fluent_base::border_refinement(1.0);
+        s.border_color = Some(fluent_tokens::Color::TRANSPARENT.hsla());
+        s.padding = padding_refinement(padding, padding);
+        s.text.font_family = Some(theme.font_family.into());
+        s.text.font_size = Some(px(metrics.size()).into());
+        s.text.line_height = Some(px(metrics.line_height()).into());
+        // shadow16:0 0 2 ambient + 0 8 16 key。
         s.box_shadow = Some(vec![
             BoxShadow {
                 color: theme.colors.shadow_key.hsla(),
@@ -43,7 +74,7 @@ fn panel_style(theme: &Theme) -> impl FnOnce(&mut gpui::StyleRefinement) + 'stat
             BoxShadow {
                 color: theme.colors.shadow_ambient.hsla(),
                 offset: point(px(0.0), px(0.0)),
-                blur_radius: px(8.0),
+                blur_radius: px(2.0),
                 spread_radius: px(0.0),
                 inset: false,
             },
@@ -60,6 +91,8 @@ pub struct Popover {
     offset: f32,
     open: Option<bool>,
     default_open: bool,
+    size: PopoverSize,
+    padding: Option<f32>,
 }
 
 impl Popover {
@@ -71,6 +104,8 @@ impl Popover {
             offset: 4.0,
             open: None,
             default_open: false,
+            size: PopoverSize::Medium,
+            padding: None,
         }
     }
 
@@ -96,6 +131,18 @@ impl Popover {
         self
     }
 
+    /// 面板内边距档位。对应 Fluent `PopoverSurface` 的 `size`。
+    pub fn size(mut self, size: PopoverSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// 直接指定内边距(覆盖 `size`)。菜单面板用 4px。
+    pub fn padding(mut self, padding: f32) -> Self {
+        self.padding = Some(padding);
+        self
+    }
+
     /// 受控开合。
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
@@ -111,6 +158,7 @@ impl Popover {
 impl RenderOnce for Popover {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let content = self.content;
+        let padding = self.padding.unwrap_or_else(|| self.size.padding());
 
         let mut popover = BasePopover::new(self.id)
             .trigger_with(self.trigger)
@@ -120,7 +168,7 @@ impl RenderOnce for Popover {
                 // 面板主题在闭包里取:这里的 cx 是 PopoverState 的上下文。
                 let theme = *cx.theme();
                 div()
-                    .style_with(panel_style(&theme))
+                    .style_with(panel_style(&theme, padding))
                     .child(content(window, cx))
                     .into_any_element()
             });

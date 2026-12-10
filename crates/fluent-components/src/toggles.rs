@@ -9,7 +9,7 @@
 use fluent_base::{
     ActiveTheme, BaseCheckbox, BaseCheckboxIndicator, BaseRadio, BaseSwitch, CheckboxState,
     ColorExt, StyleBuilderExt, SwitchThumb, SwitchTrack, border_refinement, corners_refinement,
-    gap_refinement,
+    padding_refinement,
 };
 use fluent_tokens::{Color, Radius, TextRole, Theme};
 use gpui::{
@@ -86,26 +86,62 @@ fn label_element(label: Option<SharedString>, color: fluent_tokens::Color, theme
 }
 
 /// 按 labelPosition 组装"控件 + 标签"。
+///
+/// 对齐 React v9:indicator/track 四周 8px 外边距;label 上下左右 8px 内边距,
+/// 靠控件一侧再收 4px,并用 `(控件高 - 行高) / 2` 的负外边距抵消高度差。
+/// 结果就是一个 32px 高的可点击行(switch track 20px 时总高 36px)。
 fn compose(
     control: AnyElement,
+    control_height: f32,
     label: Option<SharedString>,
     position: LabelPosition,
     theme: &Theme,
     color: fluent_tokens::Color,
 ) -> AnyElement {
     let text = label_element(label, color, theme);
-    let mut row = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .style_with(|s| s.gap = gap_refinement(8.0, 8.0));
+    let line_height = TextRole::Body1.style().line_height();
+    let nudge = (control_height - line_height) / 2.0;
 
+    let control_wrap = move |control: AnyElement| {
+        div()
+            .style_with(move |s| {
+                s.margin.left = Some(px(8.0).into());
+                s.margin.right = Some(px(8.0).into());
+                s.margin.top = Some(px(8.0).into());
+                s.margin.bottom = Some(px(8.0).into());
+            })
+            .child(control)
+    };
+
+    let mut row = div().flex().flex_row().items_center();
     match (position, text) {
-        (LabelPosition::Before, Some(text)) => row = row.child(text).child(control),
-        (_, Some(text)) => row = row.child(control).child(text),
-        (_, None) => row = row.child(control),
+        (LabelPosition::Before, Some(text)) => {
+            row = row
+                .child(padded_label(text, position, nudge))
+                .child(control_wrap(control))
+        }
+        (_, Some(text)) => {
+            row = row
+                .child(control_wrap(control))
+                .child(padded_label(text, position, nudge))
+        }
+        (_, None) => row = row.child(control_wrap(control)),
     }
     row.into_any_element()
+}
+
+fn padded_label(text: AnyElement, position: LabelPosition, nudge: f32) -> gpui::Div {
+    div()
+        .style_with(move |s| {
+            s.padding = padding_refinement(8.0, 8.0);
+            match position {
+                LabelPosition::Before => s.padding.right = Some(px(4.0).into()),
+                LabelPosition::After => s.padding.left = Some(px(4.0).into()),
+            }
+            s.margin.top = Some(px(nudge).into());
+            s.margin.bottom = Some(px(nudge).into());
+        })
+        .child(text)
 }
 
 // ---------------------------------------------------------------------------
@@ -182,13 +218,13 @@ impl RenderOnce for Checkbox {
         } else if checked == Checked::Mixed {
             (
                 Color::TRANSPARENT,
-                theme.colors.brand_background,
-                theme.colors.brand_foreground_1,
+                theme.colors.compound_brand_stroke,
+                theme.colors.compound_brand_foreground_1,
             )
         } else if checked == Checked::Checked {
             (
-                theme.colors.brand_background,
-                theme.colors.brand_background,
+                theme.colors.compound_brand_background,
+                theme.colors.compound_brand_background,
                 theme.colors.neutral_foreground_on_brand,
             )
         } else {
@@ -262,7 +298,7 @@ impl RenderOnce for Checkbox {
         } else {
             theme.colors.neutral_foreground_3
         };
-        compose(control, label, position, &theme, label_color)
+        compose(control, 16.0, label, position, &theme, label_color)
     }
 }
 
@@ -328,7 +364,7 @@ impl RenderOnce for Switch {
         let track = if disabled {
             theme.colors.neutral_stroke_disabled
         } else if checked {
-            theme.colors.brand_background
+            theme.colors.compound_brand_background
         } else {
             theme.colors.neutral_stroke_accessible
         };
@@ -396,7 +432,7 @@ impl RenderOnce for Switch {
         } else {
             theme.colors.neutral_foreground_3
         };
-        compose(control, label, position, &theme, label_color)
+        compose(control, 20.0, label, position, &theme, label_color)
     }
 }
 
@@ -479,14 +515,14 @@ impl RenderOnce for Radio {
         let border = if disabled {
             theme.colors.neutral_stroke_disabled
         } else if checked {
-            theme.colors.brand_background
+            theme.colors.compound_brand_stroke
         } else {
             theme.colors.neutral_stroke_accessible
         };
         let dot = if disabled {
             theme.colors.neutral_foreground_disabled
         } else {
-            theme.colors.brand_background
+            theme.colors.compound_brand_foreground_1
         };
 
         // Fluent:indicator 16px、边框始终 1px,内部圆点是 16 * 0.625 = 10px。
@@ -542,6 +578,6 @@ impl RenderOnce for Radio {
         } else {
             theme.colors.neutral_foreground_3
         };
-        compose(control, label, position, &theme, label_color)
+        compose(control, 16.0, label, position, &theme, label_color)
     }
 }

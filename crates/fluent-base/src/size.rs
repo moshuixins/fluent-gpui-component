@@ -30,14 +30,15 @@ impl ControlSize {
         }
     }
 
-    /// 输入框(Input/Textarea)的水平内边距。
+    /// 输入框(Input/Textarea/SpinButton)的水平内边距。
     ///
-    /// Fluent 的输入框与按钮用不同的水平 padding:按钮 8/12/16,输入框 6/10/12。
+    /// Fluent 的 Input 在没有 before/after 内容时用"合并内边距":small 8 /
+    /// medium 12 / large 18(`spacingHorizontalM + SNudge`)。按钮则是 8/12/16。
     pub const fn input_padding_horizontal(self) -> f32 {
         match self {
-            ControlSize::Small => 6.0,
-            ControlSize::Medium => 10.0,
-            ControlSize::Large => 12.0,
+            ControlSize::Small => 8.0,
+            ControlSize::Medium => 12.0,
+            ControlSize::Large => 18.0,
         }
     }
 

@@ -9,7 +9,7 @@
 use crate::brand::{BrandRamp, BrandShade};
 use crate::color::Color;
 use crate::grey::grey;
-use crate::palette::{CRANBERRY, GREEN, ORANGE};
+use crate::palette::{CRANBERRY, GREEN, ORANGE, RED};
 use crate::scales::Radius;
 
 /// 明暗模式。
@@ -40,10 +40,19 @@ pub struct SemanticColors {
     pub neutral_foreground_1: Color,
     pub neutral_foreground_2: Color,
     pub neutral_foreground_3: Color,
+    pub neutral_foreground_3_hover: Color,
+    pub neutral_foreground_3_pressed: Color,
     pub neutral_foreground_4: Color,
     pub neutral_foreground_disabled: Color,
     pub neutral_foreground_on_brand: Color,
     pub neutral_foreground_inverted: Color,
+    /// 深浅主题都是 white:`colorNeutralForegroundStaticInverted`。
+    pub neutral_foreground_static_inverted: Color,
+    // light 下 hover/pressed 都收深到 grey14;dark 下都提亮到白。
+    pub neutral_foreground_1_hover: Color,
+    pub neutral_foreground_1_pressed: Color,
+    pub neutral_foreground_2_hover: Color,
+    pub neutral_foreground_2_pressed: Color,
 
     // ---- 背景 colorNeutralBackground* ----
     pub neutral_background_1: Color,
@@ -58,8 +67,15 @@ pub struct SemanticColors {
     pub neutral_background_6: Color,
     pub neutral_background_disabled: Color,
     pub neutral_background_inverted: Color,
+    /// 深浅主题都是 grey20(`colorNeutralBackgroundStatic`),用于 inverted 浮层。
+    pub neutral_background_static: Color,
     pub neutral_card_background: Color,
     pub background_overlay: Color,
+
+    // ---- 骨架屏 colorNeutralStencil* ----
+    pub neutral_stencil_1: Color,
+    pub neutral_stencil_2: Color,
+    pub neutral_stencil_1_alpha: Color,
 
     // ---- 描边 colorNeutralStroke* / colorStrokeFocus* ----
     pub neutral_stroke_1: Color,
@@ -87,6 +103,19 @@ pub struct SemanticColors {
     pub brand_stroke_1: Color,
     pub brand_stroke_2: Color,
 
+    // ---- 选中态填充 colorCompoundBrand*
+    // Checkbox / Switch / Radio 的选中态用的是 compound 系列,不是 colorBrandBackground:
+    // 在 dark 下 compound 比 brandBackground 更亮(100/110/90 vs 70/80/40)。
+    pub compound_brand_background: Color,
+    pub compound_brand_background_hover: Color,
+    pub compound_brand_background_pressed: Color,
+    pub compound_brand_stroke: Color,
+    pub compound_brand_stroke_hover: Color,
+    pub compound_brand_stroke_pressed: Color,
+    pub compound_brand_foreground_1: Color,
+    pub compound_brand_foreground_1_hover: Color,
+    pub compound_brand_foreground_1_pressed: Color,
+
     // ---- 轻背景 colorSubtleBackground* ----
     pub subtle_background: Color,
     pub subtle_background_hover: Color,
@@ -103,6 +132,8 @@ pub struct SemanticColors {
     /// 危险语义的浅底(MessageBar、徽标),cranberry tint60。
     pub danger_background_subtle: Color,
     pub danger_border: Color,
+    /// colorPaletteRedBorder2:light 是 red.primary,dark 被官方覆盖为 red.tint30。
+    pub danger_border_2: Color,
     pub success_foreground: Color,
     pub success_background: Color,
     /// 成功语义的浅底,green tint60。
@@ -127,10 +158,17 @@ impl SemanticColors {
             neutral_foreground_1: grey(14),
             neutral_foreground_2: grey(26),
             neutral_foreground_3: grey(38),
+            neutral_foreground_3_hover: grey(26),
+            neutral_foreground_3_pressed: grey(26),
             neutral_foreground_4: grey(44),
             neutral_foreground_disabled: grey(74),
             neutral_foreground_on_brand: Color::WHITE,
             neutral_foreground_inverted: Color::WHITE,
+            neutral_foreground_static_inverted: Color::WHITE,
+            neutral_foreground_1_hover: grey(14),
+            neutral_foreground_1_pressed: grey(14),
+            neutral_foreground_2_hover: grey(14),
+            neutral_foreground_2_pressed: grey(14),
 
             neutral_background_1: Color::WHITE,
             neutral_background_1_hover: grey(96),
@@ -142,8 +180,12 @@ impl SemanticColors {
             neutral_background_6: grey(90),
             neutral_background_disabled: grey(94),
             neutral_background_inverted: grey(16),
+            neutral_background_static: grey(20),
             neutral_card_background: grey(98),
             background_overlay: Color::BLACK.alpha(0.4),
+            neutral_stencil_1: grey(90),
+            neutral_stencil_2: grey(98),
+            neutral_stencil_1_alpha: Color::BLACK.alpha(0.1),
 
             neutral_stroke_1: grey(82),
             neutral_stroke_1_hover: grey(78),
@@ -167,6 +209,16 @@ impl SemanticColors {
             brand_stroke_1: b(BrandShade::S80),
             brand_stroke_2: b(BrandShade::S140),
 
+            compound_brand_background: b(BrandShade::S80),
+            compound_brand_background_hover: b(BrandShade::S70),
+            compound_brand_background_pressed: b(BrandShade::S60),
+            compound_brand_stroke: b(BrandShade::S80),
+            compound_brand_stroke_hover: b(BrandShade::S70),
+            compound_brand_stroke_pressed: b(BrandShade::S60),
+            compound_brand_foreground_1: b(BrandShade::S80),
+            compound_brand_foreground_1_hover: b(BrandShade::S70),
+            compound_brand_foreground_1_pressed: b(BrandShade::S60),
+
             subtle_background: Color::TRANSPARENT,
             subtle_background_hover: grey(96),
             subtle_background_pressed: grey(88),
@@ -178,6 +230,7 @@ impl SemanticColors {
             danger_background_pressed: CRANBERRY.shade20,
             danger_background_subtle: CRANBERRY.tint60,
             danger_border: CRANBERRY.tint40,
+            danger_border_2: RED.primary,
             success_foreground: GREEN.shade10,
             success_background: GREEN.primary,
             success_background_subtle: GREEN.tint60,
@@ -199,10 +252,17 @@ impl SemanticColors {
             neutral_foreground_1: Color::WHITE,
             neutral_foreground_2: grey(84),
             neutral_foreground_3: grey(68),
+            neutral_foreground_3_hover: grey(84),
+            neutral_foreground_3_pressed: grey(84),
             neutral_foreground_4: grey(60),
             neutral_foreground_disabled: grey(36),
             neutral_foreground_on_brand: Color::WHITE,
             neutral_foreground_inverted: grey(14),
+            neutral_foreground_static_inverted: Color::WHITE,
+            neutral_foreground_1_hover: Color::WHITE,
+            neutral_foreground_1_pressed: Color::WHITE,
+            neutral_foreground_2_hover: Color::WHITE,
+            neutral_foreground_2_pressed: Color::WHITE,
 
             neutral_background_1: grey(16),
             neutral_background_1_hover: grey(24),
@@ -214,8 +274,12 @@ impl SemanticColors {
             neutral_background_6: grey(20),
             neutral_background_disabled: grey(8),
             neutral_background_inverted: Color::WHITE,
+            neutral_background_static: grey(20),
             neutral_card_background: grey(20),
             background_overlay: Color::BLACK.alpha(0.5),
+            neutral_stencil_1: grey(34),
+            neutral_stencil_2: grey(20),
+            neutral_stencil_1_alpha: Color::WHITE.alpha(0.1),
 
             neutral_stroke_1: grey(40),
             neutral_stroke_1_hover: grey(46),
@@ -239,6 +303,16 @@ impl SemanticColors {
             brand_stroke_1: b(BrandShade::S100),
             brand_stroke_2: b(BrandShade::S50),
 
+            compound_brand_background: b(BrandShade::S100),
+            compound_brand_background_hover: b(BrandShade::S110),
+            compound_brand_background_pressed: b(BrandShade::S90),
+            compound_brand_stroke: b(BrandShade::S100),
+            compound_brand_stroke_hover: b(BrandShade::S110),
+            compound_brand_stroke_pressed: b(BrandShade::S90),
+            compound_brand_foreground_1: b(BrandShade::S100),
+            compound_brand_foreground_1_hover: b(BrandShade::S110),
+            compound_brand_foreground_1_pressed: b(BrandShade::S90),
+
             subtle_background: Color::TRANSPARENT,
             subtle_background_hover: grey(22),
             subtle_background_pressed: grey(18),
@@ -252,6 +326,7 @@ impl SemanticColors {
             danger_background_pressed: CRANBERRY.shade20,
             danger_background_subtle: CRANBERRY.tint60,
             danger_border: CRANBERRY.tint40,
+            danger_border_2: RED.tint30,
             success_foreground: GREEN.shade10,
             success_background: GREEN.primary,
             success_background_subtle: GREEN.tint60,

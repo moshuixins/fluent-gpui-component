@@ -30,8 +30,8 @@ struct Gallery {
     radio_value: gpui::SharedString,
     /// 三个输入框组件(Entity:它们要随焦点自行重绘)。
     text_inputs: Vec<Entity<TextInput>>,
-    textarea: Entity<TextareaState>,
-    number: Entity<InputState>,
+    textarea_field: Entity<Textarea>,
+    number_field: Entity<NumberInput>,
     otp: Entity<OtpState>,
     tab_index: usize,
 }
@@ -237,7 +237,7 @@ impl Gallery {
                             s.size.width = Some(px(160.0).into());
                             s.min_size.width = Some(px(0.0).into());
                         })
-                        .child(NumberInput::new("number-demo", self.number.clone()))
+                        .child(self.number_field.clone())
                         .into_any_element(),
                     div()
                         .style_with(|s| s.min_size.width = Some(px(0.0).into()))
@@ -251,25 +251,28 @@ impl Gallery {
                             s.size.width = Some(px(320.0).into());
                             s.min_size.width = Some(px(0.0).into());
                         })
-                        .child(Textarea::new("textarea-demo", self.textarea.clone()).rows(3))
+                        .child(self.textarea_field.clone())
                         .into_any_element(),
                     div()
                         .style_with(|s| {
                             s.size.width = Some(px(240.0).into());
                             s.min_size.width = Some(px(0.0).into());
                         })
-                        .child(Progress::new(0.35).label("Uploading"))
+                        .child(Progress::new(0.35))
                         .into_any_element(),
                     div()
                         .style_with(|s| {
                             s.size.width = Some(px(240.0).into());
                             s.min_size.width = Some(px(0.0).into());
                         })
-                        .child(Progress::new(0.8).label("Syncing"))
+                        .child(Progress::indeterminate())
                         .into_any_element(),
                     Spinner::new().label("Loading").into_any_element(),
-                    Skeleton::new().width(140.0).height(16.0).into_any_element(),
-                    Skeleton::new().shape(SkeletonShape::Circle).height(32.0).into_any_element(),
+                    div()
+                        .style_with(|s| s.size.width = Some(px(140.0).into()))
+                        .child(Skeleton::new().size(16.0))
+                        .into_any_element(),
+                    Skeleton::new().shape(SkeletonShape::Circle).size(32.0).into_any_element(),
                 ])
                 .into_any_element(),
             ],
@@ -437,6 +440,10 @@ fn main() {
                 ];
                 let _ = &text_inputs;
                 let number = cx.new(|cx| InputState::new(window, cx).default_value("42"));
+                let textarea_field =
+                    cx.new(|cx| Textarea::new("textarea-demo", textarea.clone(), cx));
+                let number_field =
+                    cx.new(|cx| NumberInput::new("number-demo", number.clone(), cx));
                 let otp = cx.new(|cx| OtpState::new(6, window, cx));
                 let gallery = cx.new(move |_| Gallery {
                     dialog_open,
@@ -444,8 +451,8 @@ fn main() {
                     switch_on: true,
                     radio_value: "b".into(),
                     text_inputs,
-                    textarea,
-                    number,
+                    textarea_field,
+                    number_field,
                     otp,
                     tab_index: 1,
                 });
@@ -563,6 +570,7 @@ impl Gallery {
                         })
                         .into_any_element(),
                     trigger
+                        .padding(4.0)
                         .content(|_, _| {
                             Menu::new("demo-menu")
                                 .action("New file", |_, _, _| {})

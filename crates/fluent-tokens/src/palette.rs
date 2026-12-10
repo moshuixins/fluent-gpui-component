@@ -43,6 +43,42 @@ impl SharedPalette {
     }
 }
 
+/// Fluent 的 `red` shared 色(`colorPaletteRedBackground3` = `red.primary`)。
+///
+/// 注意它与 `cranberry`(status 的 danger 映射)不是同一个色阶:
+/// red.primary = `#d13438`,cranberry.primary = `#c50f1f`。ProgressBar 的
+/// error 色用的是 palette red,而不是 status danger。
+pub const RED: SharedPalette = SharedPalette {
+    shade50: Color::rgb(0x21, 0x08, 0x09),
+    shade40: Color::rgb(0x3f, 0x10, 0x11),
+    shade30: Color::rgb(0x75, 0x1d, 0x1f),
+    shade20: Color::rgb(0x9f, 0x28, 0x2b),
+    shade10: Color::rgb(0xbc, 0x2f, 0x32),
+    primary: Color::rgb(0xd1, 0x34, 0x38),
+    tint10: Color::rgb(0xd7, 0x49, 0x4c),
+    tint20: Color::rgb(0xdc, 0x5e, 0x62),
+    tint30: Color::rgb(0xe3, 0x7d, 0x80),
+    tint40: Color::rgb(0xf1, 0xbb, 0xbc),
+    tint50: Color::rgb(0xf8, 0xda, 0xdb),
+    tint60: Color::rgb(0xfd, 0xf6, 0xf6),
+};
+
+/// Fluent 的 `darkOrange` shared 色(`colorPaletteDarkOrangeBackground3`)。
+pub const DARK_ORANGE: SharedPalette = SharedPalette {
+    shade50: Color::rgb(0x23, 0x09, 0x00),
+    shade40: Color::rgb(0x41, 0x12, 0x00),
+    shade30: Color::rgb(0x7a, 0x21, 0x01),
+    shade20: Color::rgb(0xa6, 0x2d, 0x01),
+    shade10: Color::rgb(0xc4, 0x35, 0x01),
+    primary: Color::rgb(0xda, 0x3b, 0x01),
+    tint10: Color::rgb(0xde, 0x50, 0x1c),
+    tint20: Color::rgb(0xe3, 0x65, 0x37),
+    tint30: Color::rgb(0xe9, 0x83, 0x5e),
+    tint40: Color::rgb(0xf4, 0xbf, 0xab),
+    tint50: Color::rgb(0xf9, 0xdc, 0xd1),
+    tint60: Color::rgb(0xfd, 0xf6, 0xf3),
+};
+
 /// `danger` ← cranberry
 pub const CRANBERRY: SharedPalette = SharedPalette {
     shade50: Color::rgb(0x20, 0x02, 0x05),

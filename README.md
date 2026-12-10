@@ -247,6 +247,40 @@ InputBase::new(unique_id)
 2. **初始化只有一条路径。** `gpui_base::init` 负责注册它的 `GlobalState`;任何
    "换个入口初始化主题"的快捷函数都必须先调它,否则输入框一创建就 panic。
 
+## 与 Fluent 官方实现的逐组件对照
+
+本轮把 `@fluentui/react-*` v9 的 `use*Styles.styles.raw.js` 全部拉下来,逐个组件
+核对尺寸、间距、取色 token 与状态规则;WinUI 3 的 XAML 模板
+(`microsoft/microsoft-ui-xaml`, `controls/dev/CommonStyles`)作为抽查补充
+(Button / CheckBox 的 32px 高度、4px 圆角、14px 字号与之一致)。
+
+| 组件 | 对照后修正 |
+|---|---|
+| `Button` | appearance × color × shape 三轴(见下节);minWidth 64/96;焦点是 1px 描边 + 1px inset,不改底色 |
+| `Badge` | 尺寸表改为 6 / 10 / 16 / 20 / 24 / 32;padding 4 / 6 / 6 / 8 |
+| `Checkbox` / `Switch` / `Radio` | 选中态改用 `colorCompoundBrand*`(dark 下比 `colorBrandBackground` 更亮);indicator/track 四周 8px 外边距、label 8px 内边距,行高 32(switch 36) |
+| `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320 |
+| `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗 |
+| `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
+| `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
+| `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;1.5s 整环旋转 + 弧长 30°..255° 往返 |
+| `Skeleton` | API 改为 `animation` / `appearance` / `shape` / `size`;用 `NeutralStencil1/2`;wave 3s、pulse 1s |
+| `Tabs` | 新增 `size` / `appearance`;padding 6/6、12/10、16/10;选中文字是 `Foreground1`(不是品牌色);指示条 3px `CompoundBrandStroke` 并两端缩进;悬停浮出待选条 |
+| `Label` | 尺寸直接对应字号(12/16、14/20、16/22),默认 regular;large 固定 semibold;必填星号 4px 间距 |
+| `Field` | 横向布局 33% / 1fr;竖向标签 2px 内边距 + 2px 外边距;校验消息用 palette 前景色 |
+| `Card` | 圆角 2 / 4 / 6;gap 与 padding 同值;filled 用 shadow4,outline/subtle 无阴影 |
+| `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;shadow8 |
+| `Popover` | 半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;菜单用 `padding(4)` |
+| `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘 |
+| `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1` |
+| `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
+
+| 尚未覆盖 | 说明 |
+|---|---|
+| Input/Textarea/SpinButton 的 `appearance` | `underline` / `filled-darker` / `filled-lighter` 未实现 |
+| Tabs 胶囊外观 | `subtle-circular` / `filled-circular` 未实现 |
+| 图标 | Tooltip 箭头、菜单 checkmark/子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
+
 ## API 设计原则
 
 **公开方法与参数严格对齐 Fluent UI 2 文档**,而不是按实现方便来命名。最典型的
@@ -288,9 +322,9 @@ Checkbox::new("y").label("同意").label_position(LabelPosition::Before)
 判断标准很简单:能描述成"颜色/间距/圆角/字体"的,我们做;能描述成"状态/焦点/键盘/"
 "无障碍语义"的,用 gpui-base。
 
-已迁移:`Button`、`Checkbox`、`Switch`、`Radio`、`TextInput`、`Root`。
-唯一自研的交互组件是 `Progress` —— 它没有交互行为(纯进度展示),不存在
-"行为该由谁拥有"的问题。
+已迁移:`Button`、`Checkbox`、`Switch`、`Radio`、`RadioGroup`、`TextInput`、
+`Textarea`、`NumberInput`、`OtpInput`、`Tabs`、`Root`。`Progress` 没有交互行为,
+只做展示,不存在"行为该由谁拥有"的问题。
 
 ## 致谢
 
@@ -318,27 +352,29 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`Textarea`、`Label`、`Field`<br>**展示**:`Text`(六级字号)、`Divider`、`Badge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`Field`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号)、`Divider`、`Badge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 6 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 10 个集成测试覆盖。
 
 ### 已知限制
 
-- **`TextInput` 的视觉尚未完全对齐 Fluent。** 编辑内核来自 `gpui-base`,它的
-  文本颜色、光标色、选区色读的是 `gpui-base` 自己的 `Theme`,目前还没和
-  `fluent-tokens` 同步 —— 外框是 Fluent,内部配色是上游默认。这是下一步要
-  对齐的地方。
-- `gpui-base` 还带来多行 `Textarea`、`Editor`、`NumberInput`、`OtpInput`,尚未
-  为其提供 Fluent 外观。
+- **输入类只实现了 `outline` 外观。** Fluent 的 Input/Textarea/SpinButton 还有
+  `underline`、`filled-darker`、`filled-lighter`;目前 `appearance` 参数尚未暴露。
+- **Tabs 只实现了 `transparent` / `subtle`。** `subtle-circular` 与
+  `filled-circular` 两种胶囊外观还没做。
+- **没有图标集。** Tooltip 的箭头、Menu 的 checkmark/submenu 箭头、Field 的校验
+  图标、Dialog 的关闭按钮都未绘制;菜单步进按钮用 `+` / `−` 字形代替 WinUI 的
+  上下箭杆。
+- **gpui 没有 `:active` 与 CSS transition。** pressed 态用 hover 近似,状态切换
+  没有过渡动画;Toggle 类组件的内部 hover 由 gpui-base 固定为 `opacity(0.9)`,
+  无法换成 Fluent 的 hover token。
 - **`flex_wrap` 未能收缩容器。** 在 `gpui-fast 0.1.22` 上,子元素过多时
   flex 行仍会把父容器撑出窗口,`flex_wrap()` 没有按预期换行。当前在 gallery
   里通过手动分行规避。
-- **尚未实现 overlay 类组件。** Dialog、Popover、Menu、Tooltip、Combobox 需要
-  先做浮层宿主、焦点陷阱与定位,这一层尚未开始。
-- **系统标题栏颜色跟随 OS accent**(截图里是浅绿),这是 Windows DWM 的行为,
+- **系统标题栏颜色跟随 OS accent**,这是 Windows DWM 的行为,
   `TitlebarOptions` 在这版里没有暴露外观字段。
 - 合成输入(`mouse_event` / `SendKeys`)不会被 gpui 的窗口接受,因此自动化截图
   只能验证静态渲染;交互路径依赖集成测试。
-- **焦点环的视觉未经截图确认。** `focus_visible` 的 2px 描边已经接上,但因为上面
-  那条限制,无法用合成 Tab 截到它;键盘行为本身由集成测试保证。
+- **焦点环的视觉未经截图确认。** 2px 描边已经接上,但无法用合成 Tab 截到;
+  键盘行为本身由集成测试保证。

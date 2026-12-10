@@ -91,7 +91,7 @@ impl Render for TextInput {
         } else if self.invalid {
             (
                 theme.colors.neutral_background_1,
-                theme.colors.danger_foreground,
+                theme.colors.danger_border_2,
                 theme.colors.neutral_foreground_1,
             )
         } else {
@@ -116,13 +116,16 @@ impl Render for TextInput {
 
         let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
 
-        // 底部强调线:未聚焦为可访问描边色(1px),聚焦为品牌色(2px)。
+        // 底部强调线:
+        // - 聚焦时永远是 2px `colorCompoundBrandStroke`(invalid 也如此);
+        // - 未聚焦且 invalid 时是 1px `colorPaletteRedBorder2`;
+        // - 其余 1px `colorNeutralStrokeAccessible`。
         let (underline_color, underline_height) = if self.disabled {
             (theme.colors.neutral_stroke_disabled, 1.0)
-        } else if self.invalid {
-            (theme.colors.danger_foreground, if focused { 2.0 } else { 1.0 })
         } else if focused {
-            (theme.colors.brand_stroke_1, 2.0)
+            (theme.colors.compound_brand_stroke, 2.0)
+        } else if self.invalid {
+            (theme.colors.danger_border_2, 1.0)
         } else {
             (theme.colors.neutral_stroke_accessible, 1.0)
         };

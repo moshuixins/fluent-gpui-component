@@ -115,7 +115,6 @@ impl RenderOnce for Dialog {
         let theme = *cx.theme();
         let radius = theme.radius(Radius::XLarge);
         let fg = theme.colors.neutral_foreground_1;
-        let subdued = theme.colors.neutral_foreground_3;
 
         let title = self.title.clone();
         let description = self.description.clone();
@@ -123,15 +122,15 @@ impl RenderOnce for Dialog {
         let content = div()
             .flex()
             .flex_col()
-            .style_with(|s| s.gap = fluent_base::gap_refinement(0.0, 12.0))
+            .style_with(|s| s.gap = fluent_base::gap_refinement(0.0, 8.0))
             .when_some(title, |this, title| {
-                this.child(text(title, TextRole::Subtitle2, fg.hsla(), &theme))
+                this.child(text(title, TextRole::Subtitle1, fg.hsla(), &theme))
             })
             .when_some(description, |this, description| {
                 this.child(text(
                     description,
                     TextRole::Body1,
-                    subdued.hsla(),
+                    fg.hsla(),
                     &theme,
                 ))
             })
@@ -161,10 +160,10 @@ impl RenderOnce for Dialog {
             s.background = Some(theme.colors.neutral_background_1.hsla().into());
             s.corner_radii = corners_refinement(radius);
             s.border_widths = border_refinement(1.0);
-            s.border_color = Some(theme.colors.neutral_stroke_2.hsla());
+            // Fluent:1px 透明描边占位、padding 24、maxWidth 600。
+            s.border_color = Some(fluent_tokens::Color::TRANSPARENT.hsla());
             s.padding = padding_refinement(24.0, 24.0);
-            s.min_size.width = Some(px(320.0).into());
-            s.max_size.width = Some(px(480.0).into());
+            s.max_size.width = Some(px(600.0).into());
             s.box_shadow = Some(vec![
                 BoxShadow {
                     color: theme.colors.shadow_key.hsla(),

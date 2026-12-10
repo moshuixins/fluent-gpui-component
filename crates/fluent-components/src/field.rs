@@ -6,19 +6,68 @@
 //! |---|---|
 //! | `label` | 标签文本 |
 //! | `required` | 必填(标签追加红色 `*`) |
+//! | `size` | small / medium(默认)/ large,决定标签留白 |
 //! | `validation_state` | none(默认)/ error / warning / success |
 //! | `validation_message` | 校验消息(颜色随状态) |
 //! | `hint` | 辅助说明(常驻,灰色) |
 //! | `orientation` | vertical(默认)/ horizontal |
+//!
+//! 与 React v9 (`useFieldStyles`) 对齐的要点:
+//!
+//! - 横向布局是 `gridTemplateColumns: 33% 1fr`,不是固定宽度;
+//! - 竖向标签上下各 2px 内边距 + 2px 下外边距(large 为 1px + 4px);
+//! - 横向标签(medium)上下 6px、右外边距 12px;small 4px、large 9px;
+//! - 校验消息/提示用 caption1(12/16),顶部间距 2px;
+//! - 校验色是 palette 前景色(error=red.shade10、warning=darkOrange.shade10、
+//!   success=green.shade10),不是 status 的 danger/success/warning。
 
-use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement};
+use fluent_base::{
+    ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement, padding_refinement,
+};
+use fluent_tokens::palette::{DARK_ORANGE, GREEN, RED};
 use fluent_tokens::{TextRole, Theme};
 use gpui::{
     AnyElement, App, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
-    Window, div, px,
+    Window, div, relative, px,
 };
 
 use crate::label::{Label, LabelSize};
+
+/// 尺寸。对应 Fluent 的 `size`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum FieldSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl FieldSize {
+    fn label_size(self) -> LabelSize {
+        match self {
+            FieldSize::Small => LabelSize::Small,
+            FieldSize::Medium => LabelSize::Medium,
+            FieldSize::Large => LabelSize::Large,
+        }
+    }
+
+    /// 竖向标签的(上下内边距, 下外边距)。
+    fn vertical_label(self) -> (f32, f32) {
+        match self {
+            FieldSize::Small | FieldSize::Medium => (2.0, 2.0),
+            FieldSize::Large => (1.0, 4.0),
+        }
+    }
+
+    /// 横向标签的上下内边距。
+    fn horizontal_label_padding(self) -> f32 {
+        match self {
+            FieldSize::Small => 4.0,
+            FieldSize::Medium => 6.0,
+            FieldSize::Large => 9.0,
+        }
+    }
+}
 
 /// 校验状态。对应 Fluent 的 `validationState`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -43,11 +92,11 @@ pub enum FieldOrientation {
 pub struct Field {
     label: Option<SharedString>,
     required: bool,
+    size: FieldSize,
     validation_state: ValidationState,
     validation_message: Option<SharedString>,
     hint: Option<SharedString>,
     orientation: FieldOrientation,
-    label_size: LabelSize,
     children: Vec<AnyElement>,
 }
 
@@ -56,11 +105,11 @@ impl Field {
         Self {
             label: None,
             required: false,
+            size: FieldSize::Medium,
             validation_state: ValidationState::None,
             validation_message: None,
             hint: None,
             orientation: FieldOrientation::Vertical,
-            label_size: LabelSize::Medium,
             children: Vec::new(),
         }
     }
@@ -72,6 +121,11 @@ impl Field {
 
     pub fn required(mut self, required: bool) -> Self {
         self.required = required;
+        self
+    }
+
+    pub fn size(mut self, size: FieldSize) -> Self {
+        self.size = size;
         self
     }
 
@@ -95,11 +149,6 @@ impl Field {
         self
     }
 
-    pub fn label_size(mut self, size: LabelSize) -> Self {
-        self.label_size = size;
-        self
-    }
-
     pub fn child(mut self, child: impl IntoElement) -> Self {
         self.children.push(child.into_any_element());
         self
@@ -118,13 +167,8 @@ impl ParentElement for Field {
     }
 }
 
-fn message(
-    content: SharedString,
-    color: gpui::Hsla,
-    theme: &Theme,
-    role: TextRole,
-) -> impl IntoElement {
-    let metrics = role.style();
+fn message(content: SharedString, color: gpui::Hsla, theme: &Theme) -> impl IntoElement {
+    let metrics = TextRole::Caption1.style();
     div()
         .font_family(theme.font_family)
         .text_size(px(metrics.size()))
@@ -138,28 +182,22 @@ impl RenderOnce for Field {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let horizontal = self.orientation == FieldOrientation::Horizontal;
+        let size = self.size;
 
         let label = self.label.map(|text| {
             Label::new(text)
                 .required(self.required)
-                .size(self.label_size)
+                .size(size.label_size())
                 .into_any_element()
         });
 
-        // 校验消息优先于提示;颜色随状态。
+        // 校验消息优先于提示;颜色是 palette 前景色。
         let (state_color, state_message) = match self.validation_state {
-            ValidationState::Error => (
-                Some(theme.colors.danger_foreground),
-                self.validation_message.clone(),
-            ),
-            ValidationState::Warning => (
-                Some(theme.colors.warning_foreground),
-                self.validation_message.clone(),
-            ),
-            ValidationState::Success => (
-                Some(theme.colors.success_foreground),
-                self.validation_message.clone(),
-            ),
+            ValidationState::Error => (Some(RED.shade10), self.validation_message.clone()),
+            ValidationState::Warning => {
+                (Some(DARK_ORANGE.shade10), self.validation_message.clone())
+            }
+            ValidationState::Success => (Some(GREEN.shade10), self.validation_message.clone()),
             ValidationState::None => (None, None),
         };
 
@@ -168,47 +206,69 @@ impl RenderOnce for Field {
         });
 
         if let (Some(color), Some(text)) = (state_color, state_message) {
-            messages = messages.child(message(
-                text,
-                color.hsla(),
-                &theme,
-                TextRole::Caption1,
-            ));
+            messages = messages.child(message(text, color.hsla(), &theme));
         }
         if let Some(hint) = self.hint {
             messages = messages.child(message(
                 hint,
                 theme.colors.neutral_foreground_3.hsla(),
                 &theme,
-                TextRole::Caption1,
             ));
         }
 
-        // 控件 + 消息的竖向组合。
+        // 控件 + 消息的竖向组合,消息与控件间距 2px。
         let body = div()
             .flex()
             .flex_col()
             .flex_1()
-            .style_with(|s| s.gap = gap_refinement(0.0, 4.0))
+            .style_with(|s| s.gap = gap_refinement(0.0, 2.0))
             .children(self.children)
             .child(messages);
 
         match (horizontal, label) {
-            (true, Some(label)) => div()
+            (true, Some(label)) => {
+                let pv = size.horizontal_label_padding();
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_start()
+                    .child(
+                        div()
+                            .style_with(move |s| {
+                                s.size.width = Some(relative(1.0 / 3.0).into());
+                                s.flex_shrink = Some(0.0);
+                                s.padding = padding_refinement(pv, 0.0);
+                                s.margin.right = Some(px(12.0).into());
+                            })
+                            .child(label),
+                    )
+                    .child(body)
+                    .into_any_element()
+            }
+            (true, None) => div()
                 .flex()
                 .flex_row()
                 .items_start()
-                .style_with(|s| s.gap = gap_refinement(12.0, 0.0))
-                .child(div().style_with(|s| s.size.width = Some(px(120.0).into())).child(label))
+                .child(
+                    div().style_with(|s| {
+                        s.size.width = Some(relative(1.0 / 3.0).into());
+                        s.flex_shrink = Some(0.0);
+                    }),
+                )
                 .child(body)
                 .into_any_element(),
-            (_, label) => {
-                let mut column = div()
-                    .flex()
-                    .flex_col()
-                    .style_with(|s| s.gap = gap_refinement(0.0, 4.0));
+            (false, label) => {
+                let (pv, mb) = size.vertical_label();
+                let mut column = div().flex().flex_col();
                 if let Some(label) = label {
-                    column = column.child(label);
+                    column = column.child(
+                        div()
+                            .style_with(move |s| {
+                                s.padding = padding_refinement(pv, 0.0);
+                                s.margin.bottom = Some(px(mb).into());
+                            })
+                            .child(label),
+                    );
                 }
                 column.child(body).into_any_element()
             }
