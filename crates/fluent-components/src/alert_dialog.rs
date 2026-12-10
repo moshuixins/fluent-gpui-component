@@ -1,0 +1,178 @@
+//! Fluent 2 警告对话框。
+//!
+//! 与 [`crate::Dialog`] 的区别来自 Fluent 规范:
+//! - 语义角色是 `alertdialog`(读屏器会立即播报,而不是等焦点进入);
+//! - **点遮罩不能关闭** —— 用户必须显式选择一个动作;
+//! - 只有两个动作:确认与取消,且确认通常是危险色。
+//!
+//! 这些行为都由 `gpui_base::AlertDialog` 提供(`role=AlertDialog` +
+//! `close_on_backdrop_press(false)` + `on_ok`/`on_cancel` 决策),我们只做外观。
+
+use fluent_base::{
+    ActiveTheme, BaseAlertDialog, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
+    gap_refinement, padding_refinement,
+};
+use fluent_tokens::{Radius, TextRole, Theme};
+use gpui::{
+    AnyElement, App, BoxShadow, ClickEvent, FontWeight, IntoElement, ParentElement, RenderOnce,
+    SharedString, Styled, Window, div, point, prelude::FluentBuilder as _, px,
+};
+
+type CloseHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
+/// Fluent 警告对话框。
+#[derive(IntoElement)]
+pub struct AlertDialog {
+    open: bool,
+    title: Option<SharedString>,
+    description: Option<SharedString>,
+    body: Vec<AnyElement>,
+    actions: Vec<AnyElement>,
+    on_close: Option<CloseHandler>,
+}
+
+impl AlertDialog {
+    pub fn new() -> Self {
+        Self {
+            open: true,
+            title: None,
+            description: None,
+            body: Vec::new(),
+            actions: Vec::new(),
+            on_close: None,
+        }
+    }
+
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = open;
+        self
+    }
+
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    pub fn body(mut self, body: impl IntoElement) -> Self {
+        self.body.push(body.into_any_element());
+        self
+    }
+
+    /// 底部动作。第一个通常是取消,第二个是确认。
+    pub fn action(mut self, action: impl IntoElement) -> Self {
+        self.actions.push(action.into_any_element());
+        self
+    }
+
+    pub fn on_close(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_close = Some(Box::new(handler));
+        self
+    }
+}
+
+impl Default for AlertDialog {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn text(
+    value: SharedString,
+    role: TextRole,
+    color: gpui::Hsla,
+    theme: &Theme,
+) -> impl IntoElement {
+    let style = role.style();
+    div()
+        .font_family(theme.font_family)
+        .text_size(px(style.size()))
+        .line_height(px(style.line_height()))
+        .font_weight(FontWeight::from(style.weight.value() as f32))
+        .text_color(color)
+        .child(value)
+}
+
+impl RenderOnce for AlertDialog {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let radius = theme.radius(Radius::XLarge);
+        let fg = theme.colors.neutral_foreground_1;
+        let subdued = theme.colors.neutral_foreground_3;
+
+        let title = self.title.clone();
+        let description = self.description.clone();
+
+        let content = div()
+            .flex()
+            .flex_col()
+            .style_with(|s| s.gap = gap_refinement(0.0, 12.0))
+            .when_some(title, |this, title| {
+                this.child(text(title, TextRole::Subtitle2, fg.hsla(), &theme))
+            })
+            .when_some(description, |this, description| {
+                this.child(text(description, TextRole::Body1, subdued.hsla(), &theme))
+            })
+            .children(self.body)
+            .when(!self.actions.is_empty(), |this| {
+                // Fluent 的 AlertDialog 动作是**右对齐**的两个按钮。
+                this.child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .justify_end()
+                        .style_with(|s| s.gap = gap_refinement(8.0, 0.0))
+                        .children(self.actions),
+                )
+            });
+
+        let backdrop = div()
+            .size_full()
+            .bg(theme.colors.background_overlay.hsla())
+            .into_any_element();
+
+        let panel = div()
+            .style_with(move |s| {
+                s.background = Some(theme.colors.neutral_background_1.hsla().into());
+                s.corner_radii = corners_refinement(radius);
+                s.border_widths = border_refinement(1.0);
+                s.border_color = Some(theme.colors.neutral_stroke_2.hsla());
+                s.padding = padding_refinement(24.0, 24.0);
+                s.min_size.width = Some(px(320.0).into());
+                s.max_size.width = Some(px(480.0).into());
+                s.box_shadow = Some(vec![
+                    BoxShadow {
+                        color: theme.colors.shadow_key.hsla(),
+                        offset: point(px(0.0), px(32.0)),
+                        blur_radius: px(64.0),
+                        spread_radius: px(0.0),
+                        inset: false,
+                    },
+                    BoxShadow {
+                        color: theme.colors.shadow_ambient.hsla(),
+                        offset: point(px(0.0), px(0.0)),
+                        blur_radius: px(8.0),
+                        spread_radius: px(0.0),
+                        inset: false,
+                    },
+                ]);
+            })
+            .child(content)
+            .into_any_element();
+
+        BaseAlertDialog::new(cx)
+            .open(self.open)
+            .backdrop(backdrop)
+            .popup(panel)
+            .when_some(self.on_close, |this, handler| {
+                this.on_close(move |event, window, cx| handler(event, window, cx))
+            })
+    }
+}

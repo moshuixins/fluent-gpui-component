@@ -1,0 +1,131 @@
+//! Shared 色板与 status 语义色。
+//!
+//! Fluent 的 status 映射是固定的:
+//!
+//! | 语义 | shared 色 |
+//! |---|---|
+//! | `success` | `green` |
+//! | `warning` | `orange` |
+//! | `danger` | `cranberry` |
+//!
+//! 每个 shared 色有 12 档:`shade50`(最暗)… `primary` … `tint60`(最亮)。
+//! 数值来自 Fluent 官方 `global/colors.ts`。
+
+use crate::color::Color;
+
+/// 一个 shared 色的 12 档。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct SharedPalette {
+    pub shade50: Color,
+    pub shade40: Color,
+    pub shade30: Color,
+    pub shade20: Color,
+    pub shade10: Color,
+    /// 该色系的主色,对应 Fluent 的 `<color>Primary`。
+    pub primary: Color,
+    pub tint10: Color,
+    pub tint20: Color,
+    pub tint30: Color,
+    pub tint40: Color,
+    pub tint50: Color,
+    pub tint60: Color,
+}
+
+impl SharedPalette {
+    /// 最暗的可用档,用于 `*ForegroundInverted` 一类的高对比场景。
+    pub const fn darkest(&self) -> Color {
+        self.shade50
+    }
+
+    /// 最亮的可用档,用于 `*Background1` 一类的浅底。
+    pub const fn lightest(&self) -> Color {
+        self.tint60
+    }
+}
+
+/// `danger` ← cranberry
+pub const CRANBERRY: SharedPalette = SharedPalette {
+    shade50: Color::rgb(0x20, 0x02, 0x05),
+    shade40: Color::rgb(0x3b, 0x05, 0x09),
+    shade30: Color::rgb(0x6e, 0x08, 0x11),
+    shade20: Color::rgb(0x96, 0x0b, 0x18),
+    shade10: Color::rgb(0xb1, 0x0e, 0x1c),
+    primary: Color::rgb(0xc5, 0x0f, 0x1f),
+    tint10: Color::rgb(0xcc, 0x26, 0x35),
+    tint20: Color::rgb(0xd3, 0x3f, 0x4c),
+    tint30: Color::rgb(0xdc, 0x62, 0x6d),
+    tint40: Color::rgb(0xee, 0xac, 0xb2),
+    tint50: Color::rgb(0xf6, 0xd1, 0xd5),
+    tint60: Color::rgb(0xfd, 0xf3, 0xf4),
+};
+
+/// `success` ← green
+pub const GREEN: SharedPalette = SharedPalette {
+    shade50: Color::rgb(0x03, 0x14, 0x03),
+    shade40: Color::rgb(0x05, 0x25, 0x05),
+    shade30: Color::rgb(0x09, 0x45, 0x09),
+    shade20: Color::rgb(0x0c, 0x5e, 0x0c),
+    shade10: Color::rgb(0x0e, 0x70, 0x0e),
+    primary: Color::rgb(0x10, 0x7c, 0x10),
+    tint10: Color::rgb(0x21, 0x8c, 0x21),
+    tint20: Color::rgb(0x35, 0x9b, 0x35),
+    tint30: Color::rgb(0x54, 0xb0, 0x54),
+    tint40: Color::rgb(0x9f, 0xd8, 0x9f),
+    tint50: Color::rgb(0xc9, 0xea, 0xc9),
+    tint60: Color::rgb(0xf1, 0xfa, 0xf1),
+};
+
+/// `warning` ← orange
+pub const ORANGE: SharedPalette = SharedPalette {
+    shade50: Color::rgb(0x27, 0x10, 0x02),
+    shade40: Color::rgb(0x4a, 0x1e, 0x04),
+    shade30: Color::rgb(0x8a, 0x37, 0x07),
+    shade20: Color::rgb(0xbc, 0x4b, 0x09),
+    shade10: Color::rgb(0xde, 0x59, 0x0b),
+    primary: Color::rgb(0xf7, 0x63, 0x0c),
+    tint10: Color::rgb(0xf8, 0x75, 0x28),
+    tint20: Color::rgb(0xf9, 0x88, 0x45),
+    tint30: Color::rgb(0xfa, 0xa0, 0x6b),
+    tint40: Color::rgb(0xfd, 0xcf, 0xb4),
+    tint50: Color::rgb(0xfe, 0xe5, 0xd7),
+    tint60: Color::rgb(0xff, 0xf9, 0xf5),
+};
+
+/// 三种 status 语义色的固定映射。
+pub mod status {
+    use super::SharedPalette;
+
+    /// 危险 / 错误。
+    pub const DANGER: SharedPalette = super::CRANBERRY;
+    /// 成功 / 正常。
+    pub const SUCCESS: SharedPalette = super::GREEN;
+    /// 警告 / 注意。
+    pub const WARNING: SharedPalette = super::ORANGE;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_mapping_matches_fluent() {
+        // Fluent 的 statusColorMapping 是 success→green、warning→orange、danger→cranberry。
+        assert_eq!(status::DANGER.primary.to_hex(), "#c50f1f");
+        assert_eq!(status::SUCCESS.primary.to_hex(), "#107c10");
+        assert_eq!(status::WARNING.primary.to_hex(), "#f7630c");
+    }
+
+    #[test]
+    fn palettes_are_monotonic() {
+        for p in [CRANBERRY, GREEN, ORANGE] {
+            let steps = [
+                p.shade50, p.shade40, p.shade30, p.shade20, p.shade10, p.primary, p.tint10,
+                p.tint20, p.tint30, p.tint40, p.tint50, p.tint60,
+            ];
+            for w in steps.windows(2) {
+                let lum = |c: &Color| c.r as u32 + c.g as u32 + c.b as u32;
+                assert!(lum(&w[0]) < lum(&w[1]), "palette must lighten: {} -> {}", w[0], w[1]);
+            }
+        }
+    }
+}

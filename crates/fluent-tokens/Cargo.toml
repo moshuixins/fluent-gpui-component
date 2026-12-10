@@ -1,0 +1,14 @@
+[package]
+name = "fluent-tokens"
+description = "Fluent 2 design tokens: global palettes, alias semantics, and scales"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+# 刻意保持零依赖:token 层应当能在任何上下文中被复用和单测,
+# 也不应该因为 gpui 升级而被迫改动。
+[dependencies]
+
+[lints]
+workspace = true

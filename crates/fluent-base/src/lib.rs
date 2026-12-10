@@ -1,0 +1,43 @@
+//! # fluent-base
+//!
+//! Fluent 2 的无样式基座。
+//!
+//! 这一层拥有**行为与几何**:主题全局、语义角色、受控状态、键盘与指针
+//! 激活、无障碍标注、尺寸契约。它不拥有**视觉**:背景、描边、圆角、
+//! 字体、阴影、变体都由 `fluent-components` 或应用自己叠加。
+//!
+//! 这样分层的理由很实际:同一个按钮的行为(禁用时不可 Tab、点击时上报
+//! `ClickEvent`、读屏器报 `role=button`)只有一份实现;换成 Windows 高对比
+//! 主题或完全另一套视觉时,不需要重写这些行为。
+
+pub mod size;
+pub mod styled;
+pub mod theme;
+
+// 根容器:gpui-kit 的实现,带焦点陷阱与 overlay 宿主。
+pub use gpui_base::Root;
+// 行为层整体来自 gpui-kit 的 gpui-base(Apache-2.0),见 README 致谢。
+// 本项目的组件只在其上加 Fluent 外观,不重写交互行为。
+pub use gpui_base::{
+    Button as BaseButton, Checkbox as BaseCheckbox, CheckboxIndicator as BaseCheckboxIndicator,
+    AlertDialog as BaseAlertDialog, Dialog as BaseDialog, Input as BaseInput, Popover as BasePopover, Radio as BaseRadio,
+    RadioGroup as BaseRadioGroup, Root as BaseRoot,
+    Switch as BaseSwitch, SwitchThumb, SwitchTrack,
+};
+pub use gpui_base::CheckboxState;
+pub use gpui_base::input::InputState;
+pub use size::ControlSize;
+pub use styled::{
+    ColorExt, StyleBuilderExt, border, border_refinement, corners, corners_refinement, corners_top,
+    edges, edges_xy, gap_refinement, p, padding_refinement,
+};
+pub use theme::{
+    ActiveTheme, init, init_with_system, set_brand, set_scheme, set_theme, toggle_scheme,
+};
+
+/// 常用 re-export。
+pub mod prelude {
+    pub use crate::{
+        ActiveTheme, ColorExt, ControlSize, border, corners, edges, edges_xy,
+    };
+}

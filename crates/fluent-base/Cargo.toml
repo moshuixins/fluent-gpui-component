@@ -1,0 +1,19 @@
+[package]
+name = "fluent-base"
+description = "Headless Fluent 2 primitives: theme global, styling bridges, and unstyled control behavior"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+fluent-tokens = { workspace = true }
+gpui = { workspace = true }
+
+# 行为层复用 gpui-kit 的 gpui-base(Apache-2.0):输入引擎、Root 焦点遍历、
+# 浮层与焦点陷阱等都是成熟实现,不应重造。它的 `gpui-fast` feature 锁定
+# gpui-fast 0.1.22,与本项目一致,因此两边共享同一个 gpui 实例。
+gpui-base = { version = "0.13.0", default-features = false, features = ["gpui-fast"] }
+
+[lints]
+workspace = true

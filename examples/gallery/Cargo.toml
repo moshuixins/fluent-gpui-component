@@ -1,0 +1,22 @@
+[package]
+name = "gallery"
+description = "Fluent 2 GPUI component gallery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+fluent-tokens = { workspace = true }
+fluent-base = { workspace = true }
+fluent-components = { workspace = true }
+gpui = { workspace = true }
+gpui_platform = { package = "gpui-fast-platform", version = "0.1.22" }
+
+[lints]
+workspace = true
+
+[build-dependencies]
+# 见 build.rs:gpui-base 会禁用 gpui-fast 的清单嵌入,这里补回来。
+embed-resource = "3"

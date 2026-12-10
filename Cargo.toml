@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/fluent-tokens",
+    "crates/fluent-base",
+    "crates/fluent-components",
+    "examples/gallery",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.100"
+
+[workspace.dependencies]
+fluent-tokens = { path = "crates/fluent-tokens" }
+fluent-base = { path = "crates/fluent-base" }
+fluent-components = { path = "crates/fluent-components" }
+
+# gpui-fast 的 proc-macro 会生成 `::gpui::` 路径,因此必须把包别名成 `gpui`。
+gpui = { package = "gpui-fast", version = "0.1.22" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+# gpui 是 GPU 渲染框架,debug 构建下不优化依赖会明显卡顿。
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

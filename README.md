@@ -1,0 +1,316 @@
+# fluent-gpui-component
+
+Fluent 2 设计语言的 GPUI 组件库。构建在 [`gpui-fast`](https://crates.io/crates/gpui-fast) 之上。
+
+## 为什么单独做一套
+
+现有的 GPUI 组件库(`gpui-kit` / `gpui-component`)使用 shadcn 风格的语义词表
+(`background` / `primary` / `muted` / `ring`)。Fluent 2 的颜色体系不同:
+
+- neutral 是 **50 档** `grey[2..99]`,不是十几档;
+- brand 是 **16 档** `10..160`,由品牌主色驱动;
+- alias 层有约 180 个语义 token,`colorNeutralBackground1` 这种命名直接编码了
+  调色板、角色、变体;
+- 交互态的规则不同:light 下 hover 变暗、pressed 更暗,**focus 不换色而是加粗描边**。
+
+把 Fluent 硬塞进 shadcn 词表会丢掉这些约束,所以这里的 token 层是原生 Fluent 结构。
+
+## 分层
+
+```
+应用 / gallery
+      │
+      ▼
+fluent-components   视觉语言:变体、尺寸、状态色、focus 环
+      │
+      ▼
+fluent-base         Fluent 桥接:主题全局、语义色、尺寸、样式扩展(不拥有交互行为)
+      │
+      ▼
+    gpui-base       全部行为(来自 gpui-kit,Apache-2.0):按钮、复选框、开关、单选、
+                    输入引擎、根容器、焦点、浮层基础设施
+      │
+      ▼
+fluent-tokens       纯数据:global 色板、alias 语义、间距/圆角/字阶/阴影
+      │
+      ▼
+      gpui-fast
+```
+
+依赖只能向下。`fluent-tokens` **零依赖**,可以脱离 GPUI 单测(当前 26 个测试)。
+
+### 为什么 tokens 要零依赖
+
+色板、字阶、阴影这些数据不该因为 GPUI 升级而改动。把它们隔离出来之后,
+`gpui-fast` 的 API 变动只影响 `fluent-base` 的桥接层,数据层与测试不受影响。
+
+### 为什么 base 与 components 分开
+
+同一个按钮的行为(禁用时不进入 Tab 序列、点击上报 `ClickEvent`、读屏器报
+`role=button`)只应该实现一次。视觉(填充/描边/悬停色)则可能有多种:
+Windows 高对比主题、品牌定制、完全另一套设计语言。
+
+base 层遵循一条硬规则:**不拥有任何视觉决策**。没有默认高度、没有内边距、
+没有背景色、没有圆角。这些全部由 components 或应用叠加。
+
+## 设计不变量
+
+1. **颜色只从 alias 层取。** 组件里不出现 `grey(14)` 或 `brand[80]`,只出现
+   `theme.colors.neutral_foreground_1`。
+2. **圆角必须从主题派生。** 组件不写字面量圆角,`theme.radius(Radius::Medium)`
+   乘以 `radius_scale`,因此 `radius_scale = 0.0` 时整个界面真的全方角。
+3. **focus 是描边,不是换色。** 这与 Fluent 一致:键盘焦点通过加粗 2px 描边
+   表达,颜色保持不变。
+4. **间距用 px 精确值。** 不使用 `rem` 系列样式方法(那会引入 root font size
+   的隐式依赖);Fluent 的间距阶梯是精确的像素值。
+5. **复用 GPUI 原生交互态。** hover / active / focus-visible 只用 GPUI 自己的
+   修饰符,不另造一套选择器。
+6. **公开数据结构私有字段。** 跨层传递的状态用 builder 构造、方法读取。
+
+## token 数据来源
+
+所有数值来自 Fluent 官方 `@fluentui/tokens` 包(生成自 Microsoft 的 token
+pipeline),逐文件核对:
+
+| 类别 | 来源文件 | 内容 |
+|---|---|---|
+| neutral | `global/colors.ts` | `grey` 50 档(2–99) |
+| brand | `global/brandColors.ts` | `brandWeb` / `brandTeams` / `brandOffice` 各 16 档 |
+| status | `global/colors.ts` + `statusColorMapping.ts` | success=green、warning=orange、danger=cranberry |
+| alias | `alias/lightColor.ts` / `darkColor.ts` | 约 180 个语义 token 的映射规则 |
+| 排版 | `global/fonts.ts` / `typographyStyles.ts` | 10 档字号、17 个文本 preset |
+| 间距 | `global/spacings.ts` | 0/2/4/6/8/10/12/16/20/24/32 |
+| 圆角 | `global/borderRadius.ts` | 0/2/4/6/8/12/16/24/32/40/circular |
+| 描边 | `global/strokeWidths.ts` | 1/2/3/4px |
+| 动效 | `global/durations.ts` / `curves.ts` | 8 档时长、9 条 cubic-bezier |
+| 高度 | Fluent 2 elevation 规范 | 6 档,key + ambient 双层 |
+
+已知的官方数据特性:`brandOffice` 的 40→50 档亮度不单调(`#99482b` → `#a52c00`),
+这是原始数据本身如此,测试按此放宽。
+
+## 环境要求
+
+- **Rust 1.100.1+**。`gpui-fast 0.1.22` 使用了 `std::mem::DropGuard` 的闭包
+  重载(`drop_guard` feature),在 1.98 上编译失败(4 处 `E0658`)。
+- 依赖必须**别名成 `gpui`**:`gpui = { package = "gpui-fast", version = "0.1.22" }`。
+  gpui-fast 的 proc-macro 生成 `::gpui::` 路径,改名会找不到符号。
+- 平台层用 `gpui-fast-platform` 的 `application()` 启动。
+
+### 网络
+
+仓库的 `.cargo/config.toml` 显式清空了 `http.proxy`。原因是本机存在一个失效的
+系统代理,`cargo` 会继承它并导致所有拉取超时。
+
+## 键盘可达性
+
+Tab 导航不是"给元素打个标记"就能工作的,这里有一段值得记住的链路:
+
+1. **元素必须 `focusable()` + `track_focus(&handle)`。** 只设 `tab_stop()` 不够 ——
+   元素根本不会获得焦点。
+2. **进入 Tab 序列的标志在 `FocusHandle` 上。** `cx.focus_handle().tab_stop(true)` 才是
+   注册点;元素上的 `.tab_stop()` 只是设置交互索引。`FocusHandle` 必须跨帧稳定,
+   所以按元素 id 用 `window.use_keyed_state` 缓存。
+3. **Tab 按键必须由全局观察者接管。** GPUI 的键盘事件沿**焦点链**分发;窗口里
+   还没有焦点时(应用刚启动)这条链是空的,元素上的 `on_key_down` /
+   `capture_key_down` 一次都不会被调用,第一次 Tab 永远建立不了焦点。
+   `App::observe_keystrokes` 不依赖焦点,所以 [`Root`] 用它驱动遍历。
+4. **Space / Enter 的激活交给 GPUI 内置的键盘点击。** 它在 keydown 登记、keyup
+   触发 `ClickEvent`,并在焦点移走时取消。自己再写一遍 `on_key_down` 会让一次
+   按键切换两次。
+
+因此:**窗口内容必须包在 `Root` 里**,否则 Tab 不会工作。
+
+```rust
+cx.open_window(options, |window, cx| {
+    let view = cx.new(|_| MyView);
+    cx.new(|cx| Root::new(view, window, cx))
+})
+```
+
+`Root` 是 `Render` 的 Entity 而不是 `RenderOnce`,因为 `observe_keystrokes` 返回的
+`Subscription` 一旦被丢弃,观察就解除了。
+
+### 已验证的键盘行为
+
+`crates/fluent-components/tests/keyboard.rs` 用 GPUI 的测试运行时模拟真实按键:
+
+| 场景 | 期望 |
+|---|---|
+| `tab` → `space` | Checkbox 切换一次 |
+| `tab` → `space` | Switch 切换一次 |
+| 仅 `space`(无焦点) | 不触发 |
+| 禁用控件 + `tab` → `space` | 不触发(不进 Tab 序列) |
+| `tab` → `space` ×3 | 切换三次 |
+| 直接 `focus_next()` | 焦点落到控件上 |
+
+注意测试里的 `tap()` 辅助函数要**补发 keyup**:测试框架只提供 keydown 模拟,
+而键盘点击在 keyup 才触发。
+
+## 浮层
+
+`Popover` 直接建立在 `gpui_base::Popover` 上 —— 它是**自包含**的(用
+`use_keyed_state` 管开关、内置定位器),锚点、外部点击关闭、Esc 关闭都由它负责,
+不需要额外宿主。面板视觉是我们加的:`colorNeutralBackground1` 底、8px 圆角、
+1px `colorNeutralStroke2` 描边、shadow16 双层阴影。
+
+```rust
+Popover::new("menu")
+    .trigger(|open, _, _| Button::new("open").label("Open").into_any_element())
+    .content(|_, _| Menu::new("m")
+        .action("New file", |_, _, _| {})
+        .separator()
+        .action("Delete", |_, _, _| {})
+        .into_any_element())
+```
+
+`Menu` 只是竖排列表,每个菜单项用 `gpui_base::Button` 做行为容器,因此可聚焦、
+可用 Space/Enter 激活 —— 键盘可达性不需要单独实现。
+
+### Dialog
+
+`gpui-base` 的 `Dialog` 就已经是完整的模态实现:全屏遮罩、居中、**焦点陷阱**
+(`focus_trap`)、无障碍 `modal` 标记、Esc 与遮罩点击关闭、回调顺序。而且它
+**不需要宿主** —— `open` 时用 `absolute` + 视口尺寸自行覆盖。
+
+所以我们的 `Dialog` 只做两件事:套 Fluent 的 Surface 外观,以及排版
+Title / Description / Actions。
+
+```rust
+Dialog::new()
+    .open(self.open)
+    .title("Delete file?")
+    .description("This action cannot be undone.")
+    .action(Button::new("cancel").label("Cancel").on_click(/* 关闭 */))
+    .action(Button::new("ok").label("Delete").primary().danger())
+    .on_close(/* 关闭 */)
+```
+
+一个必须注意的层级问题:`Dialog` 的根元素是**全屏定位容器**,面板样式必须设在
+`.popup(...)` 上。若误设在 `Dialog` 自身(`.style(...)`),背景与阴影会把整个
+视口涂满 —— 我第一次就是这样,截图里整个窗口变成了白色。
+
+`AlertDialog` 是同一套外观的语义变体,区别来自 Fluent 规范而非样式:
+`role=alertdialog`(读屏器立即播报)、**点遮罩不能关闭**(必须显式选动作)、
+确认与取消走 `on_ok`/`on_cancel` 决策钩子。这些都由 `gpui_base::AlertDialog`
+提供。
+
+## 文本输入
+
+编辑内核**直接复用 gpui-kit 的 `gpui-base`**,不做自研。它提供 rope 存储、光标、
+选区、鼠标点击定位、词级移动、IME 组字、撤销栈 —— 五万行量级的工程积累,自己
+重写既没有收益,也几乎不可能做对中文输入法。
+
+`fluent-components::TextInput` 只负责 Fluent 外观:背景、描边、圆角、内边距、
+三档高度、校验态;文本与光标交给 `gpui_base::Input`。
+
+```rust
+// InputState 需要窗口上下文(它要接平台 IME)
+let state = cx.new(|cx| InputState::new(window, cx).default_value("Fluent 2"));
+TextInput::new(state).invalid(false)
+```
+
+### 两个必须记住的坑
+
+1. **`gpui-base` 的 `gpui-fast` feature 会让 exe 无法启动。** 它启用了
+   `windows-manifest-provided-by-host`(假设清单由 gpui-shell 提供),而 Cargo 的
+   feature 是并集 —— gpui-fast 因此跳过清单嵌入,缺少清单的 exe 在 Windows 上
+   加载失败:进程直接退出,退出码 127,**没有任何输出**。解法是在自己的
+   `build.rs` 里用 `embed-resource` 补上(见 `examples/gallery/build.rs`)。
+2. **初始化只有一条路径。** `gpui_base::init` 负责注册它的 `GlobalState`;任何
+   "换个入口初始化主题"的快捷函数都必须先调它,否则输入框一创建就 panic。
+
+## API 设计原则
+
+**公开方法与参数严格对齐 Fluent UI 2 文档**,而不是按实现方便来命名。最典型的
+例子是 Button:它有**三个正交轴**,不是一个大枚举。
+
+| 属性 | 取值 | 作用 |
+|---|---|---|
+| `appearance` | `secondary`(默认)/ `primary` / `outline` / `subtle` / `transparent` | 填充方式 |
+| `color` | `neutral`(默认)/ `brand` / `danger` | 色相 |
+| `shape` | `rounded`(默认)/ `circular` / `square` | 圆角形状 |
+
+```rust
+Button::new("delete").label("Delete").primary().danger()   // 红色实心
+Button::new("cancel").label("Cancel").secondary().danger() // 红描边、透明底
+```
+
+**`danger` 是 `color` 不是 `appearance`** —— 这是很容易做错的地方。把它塞进
+appearance 会得到一个"六选一"的枚举,然后你会发现无法表达"危险色的描边按钮"。
+
+同样的对齐也应用在其它组件上:
+
+```rust
+// checked: boolean | 'mixed'
+Checkbox::new("all").checked(Checked::Mixed)          // 半选:品牌填充 + 白色减号
+Checkbox::new("x").checked(true)                       // bool 也能直接传(From<bool>)
+
+// labelPosition: 'after' | 'before'
+Checkbox::new("y").label("同意").label_position(LabelPosition::Before)
+```
+
+## 与 gpui-base 的分工
+
+**交互行为一律不自己写。** 按钮的 role/禁用/Tab/Space 激活、复选框与开关的状态机、
+输入引擎、Tab 遍历与焦点陷阱,全部来自 `gpui-base`。本项目在它之上只做两件事:
+
+1. **把 Fluent 的视觉规则翻译成样式**(六种按钮外观、焦点加粗描边、品牌色状态);
+2. **补它没有的东西**(Fluent token 体系、品牌色阶生成、`TextInput` 外框等)。
+
+判断标准很简单:能描述成"颜色/间距/圆角/字体"的,我们做;能描述成"状态/焦点/键盘/"
+"无障碍语义"的,用 gpui-base。
+
+已迁移:`Button`、`Checkbox`、`Switch`、`Radio`、`TextInput`、`Root`。
+唯一自研的交互组件是 `Progress` —— 它没有交互行为(纯进度展示),不存在
+"行为该由谁拥有"的问题。
+
+## 致谢
+
+本项目的**行为层**大量复用 [gpui-kit](https://github.com/longbridge/gpui-kit)
+的 `gpui-base`(Apache-2.0):文本输入引擎、根容器、焦点管理、浮层与焦点陷阱等
+基础设施均由其提供。设计 token 数值来自 Microsoft 的
+[@fluentui/tokens](https://github.com/microsoft/fluentui)。没有这两个项目,这个
+组件库不可能在合理时间内达到可用状态。
+
+本项目自身采用 MIT OR Apache-2.0。
+
+## 运行
+
+```bash
+cargo test --workspace        # token 层与 base 层单测,不需要 GPU
+cargo run -p gallery          # 组件展示应用(跟随系统明暗)
+cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
+```
+
+## 状态
+
+已实现并通过编译与视觉验证:
+
+| crate | 内容 |
+|---|---|
+| `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
+| `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
+| `fluent-components` | `Button`(appearance × color × shape × size)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`(垂直/水平)、`Progress`、`TextInput`、`Popover`、`Menu`、`Dialog`、`AlertDialog` —— 交互行为全部来自 `gpui-base` |
+
+gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
+键盘路径由 `tests/keyboard.rs` 的 6 个集成测试覆盖。
+
+### 已知限制
+
+- **`TextInput` 的视觉尚未完全对齐 Fluent。** 编辑内核来自 `gpui-base`,它的
+  文本颜色、光标色、选区色读的是 `gpui-base` 自己的 `Theme`,目前还没和
+  `fluent-tokens` 同步 —— 外框是 Fluent,内部配色是上游默认。这是下一步要
+  对齐的地方。
+- `gpui-base` 还带来多行 `Textarea`、`Editor`、`NumberInput`、`OtpInput`,尚未
+  为其提供 Fluent 外观。
+- **`flex_wrap` 未能收缩容器。** 在 `gpui-fast 0.1.22` 上,子元素过多时
+  flex 行仍会把父容器撑出窗口,`flex_wrap()` 没有按预期换行。当前在 gallery
+  里通过手动分行规避。
+- **尚未实现 overlay 类组件。** Dialog、Popover、Menu、Tooltip、Combobox 需要
+  先做浮层宿主、焦点陷阱与定位,这一层尚未开始。
+- **系统标题栏颜色跟随 OS accent**(截图里是浅绿),这是 Windows DWM 的行为,
+  `TitlebarOptions` 在这版里没有暴露外观字段。
+- 合成输入(`mouse_event` / `SendKeys`)不会被 gpui 的窗口接受,因此自动化截图
+  只能验证静态渲染;交互路径依赖集成测试。
+- **焦点环的视觉未经截图确认。** `focus_visible` 的 2px 描边已经接上,但因为上面
+  那条限制,无法用合成 Tab 截到它;键盘行为本身由集成测试保证。

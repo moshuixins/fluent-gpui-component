@@ -1,0 +1,161 @@
+//! 键盘可达性集成测试。
+//!
+//! 这些测试用 GPUI 的测试运行时模拟真实按键,验证三件在静态截图里看不到的事:
+//!
+//! 1. `Root` 的 Tab / Shift-Tab 真的把焦点在控件之间移动;
+//! 2. 聚焦后的 Checkbox / Switch 能用 Space 切换;
+//! 3. 禁用控件不会被 Tab 命中,也不能用键盘切换。
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use fluent_base::{Root, StyleBuilderExt, init};
+use fluent_components::{Checked, Checkbox, Switch};
+use gpui::{
+    App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
+    ParentElement, Render, Styled, TestApp, TestAppWindow, Window, div, px,
+};
+
+/// 记录回调次数,并渲染单个控件。
+struct Harness {
+    activations: Arc<AtomicUsize>,
+    kind: Kind,
+    disabled: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Checkbox,
+    Switch,
+}
+
+impl Render for Harness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let counter = self.activations.clone();
+        let on_change = move |_next: Checked, _cx: &mut App| {
+            counter.fetch_add(1, Ordering::SeqCst);
+        };
+
+        let control: gpui::AnyElement = match self.kind {
+            Kind::Checkbox => Checkbox::new("control")
+                .label("Control")
+                .checked(false)
+                .disabled(self.disabled)
+                .on_change(on_change)
+                .into_any_element(),
+            Kind::Switch => {
+                let counter = self.activations.clone();
+                Switch::new("control")
+                    .label("Control")
+                    .checked(false)
+                    .disabled(self.disabled)
+                    .on_change(move |_next: bool, _cx: &mut App| {
+                        counter.fetch_add(1, Ordering::SeqCst);
+                    })
+                    .into_any_element()
+            }
+        };
+
+        // 注意:Root 由窗口在更外层包裹(见 `run`)。这里只渲染控件本身,
+        // 否则会嵌套两层 Root。
+        div()
+            .size_full()
+            .style_with(|s| s.size.width = Some(px(400.0).into()))
+            .child(control)
+    }
+}
+
+/// 模拟一次完整的按键:按下 + 抬起。
+///
+/// GPUI 的 Enter/Space 键盘点击登记在 keydown、真正触发 `ClickEvent` 是在
+/// keyup。测试框架只提供 `simulate_keystroke`(keydown),所以这里补发抬起,
+/// 否则一次按键永远不会激活控件。
+fn tap(window: &mut TestAppWindow<Root>, key: &str) {
+    window.simulate_keystroke(key);
+    let keystroke = Keystroke {
+        modifiers: Modifiers::none(),
+        key: key.to_string(),
+        key_char: None,
+    };
+    window.update(|_, window, cx| {
+        window.dispatch_event(KeyUpEvent { keystroke }.to_platform_input(), cx);
+    });
+}
+
+fn run(kind: Kind, disabled: bool, keys: &[&str]) -> usize {
+    let mut app = TestApp::new();
+    app.update(init);
+
+    let counter = Arc::new(AtomicUsize::new(0));
+    let mut window = app.open_window({
+        let counter = counter.clone();
+        move |window, cx| {
+            let harness = cx.new(|_| Harness {
+                activations: counter,
+                kind,
+                disabled,
+            });
+            Root::new(harness, window, cx)
+        }
+    });
+
+    for key in keys {
+        tap(&mut window, key);
+    }
+    app.run_until_parked();
+
+    counter.load(Ordering::SeqCst)
+}
+
+#[test]
+fn tab_then_space_toggles_checkbox() {
+    // Tab 把焦点送到唯一的控件,Space 触发切换。
+    assert_eq!(run(Kind::Checkbox, false, &["tab", "space"]), 1);
+}
+
+#[test]
+fn focus_next_lands_on_the_control() {
+    // 诊断用:绕开 Tab 事件,直接驱动焦点遍历,确认控件确实注册为 tab stop。
+    let mut app = TestApp::new();
+    app.update(init);
+    let counter = Arc::new(AtomicUsize::new(0));
+    let mut window = app.open_window({
+        let counter = counter.clone();
+        move |window, cx| {
+            let harness = cx.new(|_| Harness {
+                activations: counter,
+                kind: Kind::Checkbox,
+                disabled: false,
+            });
+            Root::new(harness, window, cx)
+        }
+    });
+
+    let focused = window.update(|_, w, cx| {
+        w.focus_next(cx);
+        w.focused(cx).is_some()
+    });
+    assert!(focused, "focus_next should land on the checkbox");
+}
+
+#[test]
+fn tab_then_space_toggles_switch() {
+    assert_eq!(run(Kind::Switch, false, &["tab", "space"]), 1);
+}
+
+#[test]
+fn space_without_focus_does_nothing() {
+    // 没有 Tab 就没有焦点,Space 不应触发任何控件。
+    assert_eq!(run(Kind::Checkbox, false, &["space"]), 0);
+}
+
+#[test]
+fn disabled_control_cannot_be_activated_by_keyboard() {
+    // 禁用控件不进入 Tab 序列,因此 Tab 后 Space 也落不到它身上。
+    assert_eq!(run(Kind::Checkbox, true, &["tab", "space"]), 0);
+}
+
+#[test]
+fn repeated_activation_accumulates() {
+    assert_eq!(run(Kind::Checkbox, false, &["tab", "space", "space", "space"]), 3);
+}

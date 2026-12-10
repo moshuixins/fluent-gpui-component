@@ -1,0 +1,19 @@
+[package]
+name = "fluent-components"
+description = "Fluent 2 styled components for GPUI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+fluent-tokens = { workspace = true }
+fluent-base = { workspace = true }
+gpui = { workspace = true }
+
+[dev-dependencies]
+# 键盘与焦点行为需要 GPUI 的测试运行时才能模拟真实按键。
+gpui = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true
