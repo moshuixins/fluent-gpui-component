@@ -178,6 +178,7 @@ pub struct Button {
     shape: ButtonShape,
     size: ControlSize,
     disabled: bool,
+    tooltip: Option<SharedString>,
     on_click: Option<ClickHandler>,
 }
 
@@ -191,6 +192,7 @@ impl Button {
             shape: ButtonShape::Rounded,
             size: ControlSize::Medium,
             disabled: false,
+            tooltip: None,
             on_click: None,
         }
     }
@@ -226,6 +228,12 @@ impl Button {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// 悬停时显示 Fluent 工具提示。
+    pub fn tooltip_text(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(tooltip.into());
         self
     }
 
@@ -306,6 +314,7 @@ impl RenderOnce for Button {
         let label = self.label.clone();
         let fg = colors.fg;
 
+        let tooltip = self.tooltip.clone();
         let mut button = BaseButton::new(self.id)
             .disabled(disabled)
             .when_some(self.on_click, |this, handler| {
@@ -328,6 +337,10 @@ impl RenderOnce for Button {
                     s
                 })
             });
+
+        if let Some(text) = tooltip {
+            button = crate::tooltip::TooltipExt::tooltip_text(button, text);
+        }
 
         {
             let s = button.style();

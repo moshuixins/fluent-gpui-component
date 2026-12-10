@@ -16,6 +16,7 @@ pub mod radio_group;
 pub mod text;
 pub mod text_input;
 pub mod toggles;
+pub mod tooltip;
 
 pub use badge::{Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize};
 pub use button::{Appearance, Button, ButtonColor, ButtonShape};
@@ -30,3 +31,4 @@ pub use progress::Progress;
 pub use radio_group::RadioGroup;
 pub use text_input::TextInput;
 pub use toggles::{Checked, Checkbox, LabelPosition, Radio, Switch};
+pub use tooltip::{FluentTooltip, TooltipExt};

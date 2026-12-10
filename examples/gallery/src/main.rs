@@ -82,13 +82,22 @@ impl Gallery {
         // appearance × color:primary 默认 brand,danger 只换色相。
         let first = row(vec![
             Button::new("sec").label("Secondary").into_any_element(),
-            Button::new("pri").label("Primary").primary().into_any_element(),
+            Button::new("pri")
+                .label("Primary")
+                .primary()
+                .tooltip_text("Fluent 的 primary:品牌色实心填充")
+                .into_any_element(),
             Button::new("out").label("Outline").outline().into_any_element(),
             Button::new("sub").label("Subtle").subtle().into_any_element(),
             Button::new("tr").label("Transparent").transparent().into_any_element(),
         ]);
         let second = row(vec![
-            Button::new("dgr").label("Danger").secondary().danger().into_any_element(),
+            Button::new("dgr")
+                .label("Danger")
+                .secondary()
+                .danger()
+                .tooltip_text("danger 是 color,不是 appearance")
+                .into_any_element(),
             Button::new("dgrp").label("Danger primary").primary().danger().into_any_element(),
             Button::new("circ").label("Circular").shape(fluent_components::ButtonShape::Circular).into_any_element(),
             Button::new("sq").label("Square").shape(fluent_components::ButtonShape::Square).into_any_element(),
