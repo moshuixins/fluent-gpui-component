@@ -27,6 +27,10 @@ pub use gpui_base::{
 pub use gpui_base::CheckboxState;
 pub use gpui_base::input::{InputBase, InputEditorStyle, InputState, TextareaState};
 pub use gpui_base::Textarea as BaseTextarea;
+pub use gpui_base::NumberInput as BaseNumberInput;
+pub use gpui_base::{NumberInputEvent, NumberStep, StepAction};
+pub use gpui_base::OtpInput as BaseOtpInput;
+pub use gpui_base::{OtpEvent, OtpState};
 pub use size::ControlSize;
 pub use styled::{
     ColorExt, StyleBuilderExt, border, border_refinement, corners, corners_refinement, corners_top,

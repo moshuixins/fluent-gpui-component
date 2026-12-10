@@ -4,15 +4,16 @@
 //! 是否能通过回调写回并触发重绘。
 
 use fluent_base::{
-    ActiveTheme, ColorExt, ControlSize, InputState, StyleBuilderExt, TextareaState, border_refinement,
+    ActiveTheme, ColorExt, ControlSize, InputState, OtpState, StyleBuilderExt, TextareaState,
+    border_refinement,
     corners_refinement, gap_refinement, init_with_system, padding_refinement, set_brand, set_theme,
     toggle_scheme,
 };
 use fluent_components::{
     Button, Checkbox, Checked, Dialog, LabelPosition, Menu, Popover, Progress, Radio, Switch,
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Card, CardAppearance, Divider,
-    Field, RadioGroup, Skeleton, SkeletonShape, Spinner, Text, TextSize, TextWeight, TextInput,
-    Textarea, ValidationState,
+    Field, NumberInput, OtpInput, RadioGroup, Skeleton, SkeletonShape, Spinner, Text, TextSize,
+    TextWeight, TextInput, Textarea, ValidationState,
 };
 use fluent_tokens::{BrandRamp, TextRole, Theme};
 use gpui::{
@@ -30,6 +31,8 @@ struct Gallery {
     /// 三个示例输入框的可编辑状态。
     inputs: Vec<Entity<InputState>>,
     textarea: Entity<TextareaState>,
+    number: Entity<InputState>,
+    otp: Entity<OtpState>,
 }
 
 fn text_block(text: &str, role: TextRole, color: gpui::Hsla, theme: &Theme) -> impl IntoElement {
@@ -233,6 +236,20 @@ impl Gallery {
                 row(vec![
                     div()
                         .style_with(|s| {
+                            s.size.width = Some(px(160.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(NumberInput::new("number-demo", self.number.clone()))
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| s.min_size.width = Some(px(0.0).into()))
+                        .child(OtpInput::new("otp-demo", self.otp.clone()))
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
                             s.size.width = Some(px(320.0).into());
                             s.min_size.width = Some(px(0.0).into());
                         })
@@ -411,6 +428,8 @@ fn main() {
                 ];
                 let dialog_open = std::env::args().any(|arg| arg == "--dialog");
                 let textarea = cx.new(|cx| TextareaState::new(window, cx));
+                let number = cx.new(|cx| InputState::new(window, cx).default_value("42"));
+                let otp = cx.new(|cx| OtpState::new(6, window, cx));
                 let gallery = cx.new(move |_| Gallery {
                     dialog_open,
                     checked: Checked::Checked,
@@ -418,6 +437,8 @@ fn main() {
                     radio_value: "b".into(),
                     inputs,
                     textarea,
+                    number,
+                    otp,
                 });
                 // 实验:先不包 Root。gpui-base 的 TextSelectionLayer 在 Root 里,
                 // 它可能拦截了输入框的鼠标事件。去掉后 Tab 遍历会失效,
