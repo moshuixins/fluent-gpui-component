@@ -11,7 +11,7 @@ use fluent_base::{
 use fluent_components::{
     Button, Checkbox, Checked, Dialog, LabelPosition, Menu, Popover, Progress, Radio, Switch,
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Card, CardAppearance, Divider,
-    RadioGroup, Text, TextSize, TextWeight, TextInput, Textarea,
+    Field, RadioGroup, Text, TextSize, TextWeight, TextInput, Textarea, ValidationState,
 };
 use fluent_tokens::{BrandRamp, TextRole, Theme};
 use gpui::{
@@ -198,16 +198,34 @@ impl Gallery {
                 section_title("Input & Progress", theme).into_any_element(),
                 row(vec![
                     div()
-                        .style_with(|s| s.size.width = Some(px(220.0).into()))
-                        .child(TextInput::new("input-empty", self.inputs[0].clone()))
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Field::new()
+                                .label("Email")
+                                .required(true)
+                                .hint("我们不会公开你的邮箱")
+                                .child(TextInput::new("input-value", self.inputs[1].clone())),
+                        )
                         .into_any_element(),
                     div()
-                        .style_with(|s| s.size.width = Some(px(220.0).into()))
-                        .child(TextInput::new("input-value", self.inputs[1].clone()))
-                        .into_any_element(),
-                    div()
-                        .style_with(|s| s.size.width = Some(px(220.0).into()))
-                        .child(TextInput::new("input-invalid", self.inputs[2].clone()).invalid(true))
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Field::new()
+                                .label("Password")
+                                .required(true)
+                                .validation_state(ValidationState::Error)
+                                .validation_message("密码至少 8 位")
+                                .child(
+                                    TextInput::new("input-invalid", self.inputs[2].clone())
+                                        .invalid(true),
+                                ),
+                        )
                         .into_any_element(),
                 ])
                 .into_any_element(),
