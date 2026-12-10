@@ -65,6 +65,8 @@ pub enum ButtonShape {
 struct ButtonColors {
     bg: Color,
     fg: Color,
+    /// hover / pressed 时的文字色(Fluent 的 subtle 与 transparent 会变)。
+    hover_fg: Color,
     border: Color,
     hover_bg: Color,
     hover_border: Color,
@@ -112,6 +114,7 @@ fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonC
         Appearance::Secondary => ButtonColors {
             bg: c.neutral_background_1,
             fg: hue_text,
+            hover_fg: hue_text,
             border: hue_stroke,
             hover_bg: c.neutral_background_1_hover,
             hover_border: match color {
@@ -129,24 +132,30 @@ fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonC
         Appearance::Primary => ButtonColors {
             bg: accent,
             fg: accent_fg,
+            hover_fg: accent_fg,
             border: none,
             hover_bg: accent_hover,
             hover_border: none,
             pressed_bg: accent_pressed,
             pressed_border: none,
         },
+        // Fluent 的 outline 只是"透明背景的 secondary":描边与文字仍用中性色,
+        // hover / pressed 背景保持透明。它并不使用品牌色。
         Appearance::Outline => ButtonColors {
             bg: none,
-            fg: hue_text,
-            border: hue_stroke,
-            hover_bg: accent_soft,
-            hover_border: hue_stroke,
-            pressed_bg: accent_soft,
-            pressed_border: hue_stroke,
+            fg: c.neutral_foreground_1,
+            hover_fg: c.neutral_foreground_1,
+            border: c.neutral_stroke_1,
+            hover_bg: none,
+            hover_border: c.neutral_stroke_1_hover,
+            pressed_bg: none,
+            pressed_border: c.neutral_stroke_1_pressed,
         },
+        // subtle:文字用 foreground2,hover 时加深到 foreground1。
         Appearance::Subtle => ButtonColors {
             bg: none,
-            fg: hue_text,
+            fg: c.neutral_foreground_2,
+            hover_fg: c.neutral_foreground_1,
             border: none,
             hover_bg: accent_soft,
             hover_border: none,
@@ -156,9 +165,11 @@ fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonC
             },
             pressed_border: none,
         },
+        // transparent:hover 时文字转品牌色(Fluent 的 Foreground2BrandHover)。
         Appearance::Transparent => ButtonColors {
             bg: none,
-            fg: hue_text,
+            fg: c.neutral_foreground_2,
+            hover_fg: c.brand_foreground_1,
             border: none,
             hover_bg: none,
             hover_border: none,
@@ -296,6 +307,7 @@ impl RenderOnce for Button {
             ButtonColors {
                 bg: theme.colors.neutral_background_disabled,
                 fg: theme.colors.neutral_foreground_disabled,
+                hover_fg: theme.colors.neutral_foreground_disabled,
                 border: Color::TRANSPARENT,
                 hover_bg: theme.colors.neutral_background_disabled,
                 hover_border: Color::TRANSPARENT,
@@ -310,9 +322,21 @@ impl RenderOnce for Button {
         let family = theme.font_family;
         let text_size = px(role.size());
         let line_height = px(role.line_height());
-        let weight = FontWeight::from(role.weight.value() as f32);
+        // Fluent 的 small 按钮字重是 Regular,medium/large 才是 Semibold。
+        let weight = if size == ControlSize::Small {
+            FontWeight::from(400.0)
+        } else {
+            FontWeight::from(role.weight.value() as f32)
+        };
+        // minWidth 按尺寸:small 64px,medium/large 96px。
+        let min_width = if size == ControlSize::Small { 64.0 } else { 96.0 };
         let label = self.label.clone();
         let fg = colors.fg;
+        let hover_fg = colors.hover_fg;
+        // 简化:hover 文字色挂在文字自身上(按钮的 hover 区域大于文字)。
+        // gpui 的子元素不会继承父元素的伪状态,真正的整块 hover 变色需要
+        // group hover,留待有需要时再接。
+        let hover_changes_text = hover_fg != fg;
 
         let tooltip = self.tooltip.clone();
         let mut button = BaseButton::new(self.id)
@@ -331,9 +355,17 @@ impl RenderOnce for Button {
                     s.border_color = Some(colors.pressed_border.hsla());
                     s
                 })
+                // Fluent 的焦点指示不是把边框加粗,而是:
+                // 1px 边框转为 colorStrokeFocus2,再叠 1px 的 inset 阴影。
                 .focus_visible(move |mut s| {
-                    s.border_widths = border_refinement(2.0);
                     s.border_color = Some(focus_color.hsla());
+                    s.box_shadow = Some(vec![gpui::BoxShadow {
+                        color: focus_color.hsla(),
+                        offset: gpui::point(px(0.0), px(0.0)),
+                        blur_radius: px(0.0),
+                        spread_radius: px(1.0),
+                        inset: true,
+                    }]);
                     s
                 })
             });
@@ -352,6 +384,7 @@ impl RenderOnce for Button {
             s.corner_radii = corners_refinement(radius);
             s.padding = padding_refinement(0.0, size.padding_horizontal());
             s.size.height = Some(px(size.height()).into());
+            s.min_size.width = Some(px(min_width).into());
         }
 
         button.child(
@@ -361,6 +394,12 @@ impl RenderOnce for Button {
                 .line_height(line_height)
                 .font_weight(weight)
                 .text_color(fg.hsla())
+                .when(hover_changes_text, |this| {
+                    this.hover(move |mut s| {
+                        s.text.color = Some(hover_fg.hsla());
+                        s
+                    })
+                })
                 .child(label),
         )
     }
