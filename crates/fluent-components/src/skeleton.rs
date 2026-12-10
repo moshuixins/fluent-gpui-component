@@ -8,12 +8,19 @@
 //! | `width` / `height` | 占位块尺寸 |
 //! | `shape` | rectangle(默认)/ circle / text |
 //!
-//! Fluent 的骨架块带 shimmer 扫光动画;这里先给静态色块,动画待补(需要
-//! 渐变扫光,与 Spinner 的旋转属于同一批动画工作)。
+//! Fluent 的骨架块带 shimmer 扫光。gpui 的 `linear_gradient` 只有两个色标
+//! (没有 stop 位置),所以这里动画的是**渐变角度**:高光方向持续旋转,在宽条
+//! 形状上观感即为扫过。
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, corners_refinement};
+use fluent_tokens::{Color, mix};
 use fluent_tokens::Radius;
-use gpui::{App, IntoElement, RenderOnce, Window, div, px};
+use std::time::Duration;
+
+use gpui::{
+    Animation, AnimationExt as _, App, IntoElement, RenderOnce, Window, div, linear_color_stop,
+    linear_gradient, px,
+};
 
 /// 填充外观。对应 Fluent 的 `appearance`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -95,20 +102,40 @@ impl RenderOnce for Skeleton {
         let height = self.height.unwrap_or(default_height);
         let width = self.width;
 
-        div().style_with(move |s| {
-            s.background = Some(fill.hsla().into());
-            s.corner_radii = corners_refinement(radius);
-            s.size.height = Some(px(height).into());
-            match width {
-                Some(w) => s.size.width = Some(px(w).into()),
-                None if matches!(self.shape, SkeletonShape::Text) => {
-                    s.size.width = Some(px(120.0).into())
+        let base = fill.hsla();
+        let highlight = mix(fill, Color::WHITE, 0.45).hsla();
+
+        div()
+            .style_with(move |s| {
+                s.corner_radii = corners_refinement(radius);
+                s.size.height = Some(px(height).into());
+                match width {
+                    Some(w) => s.size.width = Some(px(w).into()),
+                    None if matches!(self.shape, SkeletonShape::Text) => {
+                        s.size.width = Some(px(120.0).into())
+                    }
+                    None if matches!(self.shape, SkeletonShape::Circle) => {
+                        s.size.width = Some(px(height).into())
+                    }
+                    None => s.size.width = Some(gpui::relative(1.0).into()),
                 }
-                None if matches!(self.shape, SkeletonShape::Circle) => {
-                    s.size.width = Some(px(height).into())
-                }
-                None => s.size.width = Some(gpui::relative(1.0).into()),
-            }
-        })
+            })
+            .with_animation(
+                "fluent-skeleton-shimmer",
+                Animation::new(Duration::from_millis(1600)).repeat(),
+                move |el, delta| {
+                    // 高光的色标从 0 移到 1:在水平方向上真正扫过一遍。
+                    el.style_with(move |s| {
+                        s.background = Some(
+                            linear_gradient(
+                                90.0,
+                                linear_color_stop(base, 0.0),
+                                linear_color_stop(highlight, delta),
+                            )
+                            .into(),
+                        );
+                    })
+                },
+            )
     }
 }
