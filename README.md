@@ -251,8 +251,10 @@ InputBase::new(unique_id)
 
 本轮把 `@fluentui/react-*` v9 的 `use*Styles.styles.raw.js` 全部拉下来,逐个组件
 核对尺寸、间距、取色 token 与状态规则;WinUI 3 的 XAML 模板
-(`microsoft/microsoft-ui-xaml`, `controls/dev/CommonStyles`)作为抽查补充
-(Button / CheckBox 的 32px 高度、4px 圆角、14px 字号与之一致)。
+(`microsoft/microsoft-ui-xaml`, `controls/dev/CommonStyles`)作为抽查补充:
+Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一致。
+两端有差异时以 React v9 为准,例如 ContentDialog 的 MaxWidth 是 548
+(React 是 600)、ToolTip padding 是 `9,6,9,8`(React 是 `4,11,6,11`)。
 
 | 组件 | 对照后修正 |
 |---|---|
