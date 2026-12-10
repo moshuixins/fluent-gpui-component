@@ -339,7 +339,9 @@ impl RenderOnce for Button {
             });
 
         if let Some(text) = tooltip {
-            button = crate::tooltip::TooltipExt::tooltip_text(button, text);
+            button = crate::tooltip::TooltipExt::tooltip_text(button, text)
+                // Fluent 的 tooltip 出现得快:300ms 足够区分"路过"和"停留"。
+                .tooltip_show_delay(std::time::Duration::from_millis(300));
         }
 
         {

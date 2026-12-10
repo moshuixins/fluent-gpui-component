@@ -25,7 +25,7 @@ pub use gpui_base::{
     Switch as BaseSwitch, SwitchThumb, SwitchTrack,
 };
 pub use gpui_base::CheckboxState;
-pub use gpui_base::input::InputState;
+pub use gpui_base::input::{InputBase, InputEditorStyle, InputState};
 pub use size::ControlSize;
 pub use styled::{
     ColorExt, StyleBuilderExt, border, border_refinement, corners, corners_refinement, corners_top,

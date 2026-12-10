@@ -4,7 +4,7 @@
 //! 是否能通过回调写回并触发重绘。
 
 use fluent_base::{
-    ActiveTheme, ColorExt, ControlSize, InputState, Root, StyleBuilderExt, border_refinement,
+    ActiveTheme, ColorExt, ControlSize, InputState, StyleBuilderExt, border_refinement,
     corners_refinement, gap_refinement, init_with_system, padding_refinement, set_brand, set_theme,
     toggle_scheme,
 };
@@ -16,7 +16,8 @@ use fluent_components::{
 use fluent_tokens::{BrandRamp, TextRole, Theme};
 use gpui::{
     App, AppContext, Bounds, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
-    Styled, Window, WindowBounds, WindowOptions, div, prelude::FluentBuilder as _, px, size,
+    InteractiveElement, Styled, Window, WindowBounds, WindowOptions, div,
+    prelude::FluentBuilder as _, px, size,
 };
 
 struct Gallery {
@@ -197,15 +198,15 @@ impl Gallery {
                 row(vec![
                     div()
                         .style_with(|s| s.size.width = Some(px(220.0).into()))
-                        .child(TextInput::new(self.inputs[0].clone()))
+                        .child(TextInput::new("input-empty", self.inputs[0].clone()))
                         .into_any_element(),
                     div()
                         .style_with(|s| s.size.width = Some(px(220.0).into()))
-                        .child(TextInput::new(self.inputs[1].clone()))
+                        .child(TextInput::new("input-value", self.inputs[1].clone()))
                         .into_any_element(),
                     div()
                         .style_with(|s| s.size.width = Some(px(220.0).into()))
-                        .child(TextInput::new(self.inputs[2].clone()).invalid(true))
+                        .child(TextInput::new("input-invalid", self.inputs[2].clone()).invalid(true))
                         .into_any_element(),
                 ])
                 .into_any_element(),
@@ -286,7 +287,7 @@ impl Render for Gallery {
             .child(self.appearances(&theme))
             .child(self.selection(&theme, cx))
             .child(display(&theme))
-            .child(overlays(&theme))
+            .child(self.overlays(&theme, cx))
             .child(self.inputs(&theme))
             .when(self.dialog_open, |this| {
                 let entity_cancel = cx.entity();
@@ -330,8 +331,12 @@ impl Render for Gallery {
 
         // Root 由窗口层包裹(见 main),这里只渲染内容。
         div()
+            // 滚轮事件需要有 hitbox 才能收到,所以这里必须有 id。
+            .id("gallery-root")
             .size_full()
             .relative()
+            // 内容高于窗口时可以滚动 —— 否则下方的 Overlay / Card 区块看不到。
+            .style_with(|s| s.overflow.y = Some(gpui::Overflow::Scroll))
             .bg(theme.colors.neutral_background_3.hsla())
             .flex()
             .flex_col()
@@ -349,11 +354,6 @@ fn main() {
     let force_dark = std::env::args().any(|arg| arg == "--dark");
 
     gpui_platform::application().run(move |cx: &mut App| {
-        if force_dark {
-            set_theme(cx, Theme::dark());
-        } else {
-            init_with_system(cx);
-        }
         let bounds = Bounds::centered(None, size(px(1040.0), px(980.0)), cx);
         cx.open_window(
             WindowOptions {
@@ -364,7 +364,15 @@ fn main() {
                 }),
                 ..Default::default()
             },
-            |window, cx| {
+            move |window, cx| {
+                // 在窗口存在之后再初始化:gpui-base 自己的输入测试也是这个顺序。
+                // 提前在 run 回调里 init 时,绑定注册发生在任何窗口存在之前,
+                // 可能导致输入法/快捷键相关的窗口级状态没有建立。
+                if force_dark {
+                    set_theme(cx, Theme::dark());
+                } else {
+                    init_with_system(cx);
+                }
                 // gpui-base 的 InputState 需要窗口上下文;内容用 default_value 预填。
                 let inputs = vec![
                     cx.new(|cx| InputState::new(window, cx).placeholder("Placeholder")),
@@ -379,7 +387,10 @@ fn main() {
                     radio_value: "b".into(),
                     inputs,
                 });
-                cx.new(|cx| Root::new(gallery, window, cx))
+                // 实验:先不包 Root。gpui-base 的 TextSelectionLayer 在 Root 里,
+                // 它可能拦截了输入框的鼠标事件。去掉后 Tab 遍历会失效,
+                // 但可以判定选择问题是否由 Root 引起。
+                gallery
             },
         )
         .detach();
@@ -444,35 +455,46 @@ fn display(theme: &Theme) -> impl IntoElement {
     )
 }
 
-fn overlays(theme: &Theme) -> impl IntoElement {
-    let trigger = Popover::new("demo-popover")
-            // 默认展开,便于静态截图与视觉核对;点击外部即可关闭。
-            .default_open(true)
-            .trigger(|open, _, _| {
-        Button::new("open-menu")
-            .label(if open { "Menu open" } else { "Open menu" })
-            .primary()
-            .into_any_element()
-    });
+impl Gallery {
+    fn overlays(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let trigger = Popover::new("demo-popover").trigger(|open, _, _| {
+            Button::new("open-menu")
+                .label(if open { "Menu open" } else { "Open menu" })
+                .primary()
+                .into_any_element()
+        });
 
-    column(
-        vec![
-            section_title("Overlay", theme).into_any_element(),
-            row(vec![
-                trigger
-                    .content(|_, _| {
-                        Menu::new("demo-menu")
-                            .action("New file", |_, _, _| {})
-                            .action("Open…", |_, _, _| {})
-                            .action("Save", |_, _, _| {})
-                            .separator()
-                            .action("Delete", |_, _, _| {})
-                            .into_any_element()
-                    })
-                    .into_any_element(),
-            ])
-            .into_any_element(),
-        ],
-        10.0,
-    )
+        let entity = cx.entity();
+
+        column(
+            vec![
+                section_title("Overlay", theme).into_any_element(),
+                row(vec![
+                    Button::new("open-dialog-gallery")
+                        .label("Open dialog")
+                        .on_click(move |_, _, cx| {
+                            entity.update(cx, |this, cx| {
+                                this.dialog_open = true;
+                                cx.notify();
+                            });
+                        })
+                        .into_any_element(),
+                    trigger
+                        .content(|_, _| {
+                            Menu::new("demo-menu")
+                                .action("New file", |_, _, _| {})
+                                .action("Open…", |_, _, _| {})
+                                .action("Save", |_, _, _| {})
+                                .separator()
+                                .action("Delete", |_, _, _| {})
+                                .into_any_element()
+                        })
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+            ],
+            10.0,
+        )
+    }
 }
+

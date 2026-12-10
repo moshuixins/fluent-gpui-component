@@ -209,6 +209,34 @@ let state = cx.new(|cx| InputState::new(window, cx).default_value("Fluent 2"));
 TextInput::new(state).invalid(false)
 ```
 
+### 输入框必须用 `InputBase` 包一层
+
+gpui-base 把输入拆成两层,这个分层不能省:
+
+| 层 | 职责 |
+|---|---|
+| `InputBase` | 外框:带唯一 element id、焦点、禁用、padding 点击转发 |
+| `Input` | 编辑引擎本体(rope、光标、选区、IME) |
+
+只渲染 `Input`(编辑引擎本身)时,单个输入框能工作,但**同一窗口的第二个起,
+选区高亮不绘制** —— 因为编辑引擎内部用固定的 element id,缺了外框提供的
+命名空间边界。症状极具迷惑性:选区数据正常(`selected_range` 有值)、Ctrl+A/C
+正常(能复制出来),只是看不见高亮。
+
+正确组装(照 gpui-kit 的 component 层):
+
+```rust
+InputBase::new(unique_id)
+    .semantic_owner(state.entity_id())
+    .focused(focused)
+    .disabled(disabled)
+    .on_mouse_down(/* 把外框 padding 的点击转发给内部 */)
+    .child(Input::new(&state))
+```
+
+我们还踩过另一个相关的坑:直接渲染 `Input` 并给它**自绘选区**能绕过现象,但那是
+掩盖问题 —— 换成 `InputBase` 之后,上游的绘制本身就正确了。
+
 ### 两个必须记住的坑
 
 1. **`gpui-base` 的 `gpui-fast` feature 会让 exe 无法启动。** 它启用了
