@@ -175,6 +175,7 @@ cx.open_window(options, |window, cx| {
 | Menu 子菜单 | 点击父项展开嵌套菜单 |
 | RangeSlider | 两个拇指分别用方向键步进 |
 | TagPicker | 打开、Down+Enter 添加标签、Backspace 删除 |
+| MenuGrid | Tab 进入、Down 移动、Enter 激活 |
 | `tab` → `right` | Slider 步进;点击轨道跳到对应值 |
 | Toast timeout | 到时 200ms 淡出并移除 |
 
@@ -344,6 +345,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `CardHeader` / `CardPreview` / `CardFooter` | CardHeader:`image`(`image_size`,默认 32)/ `header` / `description` / `action`,间距 12;CardPreview:贴边内容并裁剪;CardFooter:左侧内容 + 右侧 action(自动推到最右) |
 | `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;shadow8;显示延迟 250ms(官方 `showDelay`);`tooltip_with_arrow` / `tooltip_inverted_with_arrow` 用 canvas 画 10×5 下方箭头 |
 | `Popover` | 半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入(滑动因无 transform 未做) |
+| `MenuGrid` | circular(默认 true)、MenuGridItem 的 icon / sub_text / firstSubAction / secondSubAction / disabled / onClick / aria-label;role=menu,上下键/Home/End roving focus、首字母跳转、Enter/Space 激活 |
 | `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;`MenuItem` 支持 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)、`MenuGroupHeader`(32 高、12px semibold);`Menu::submenu` / `MenuItem::submenu` 用右侧锚定的嵌套 Popover,父项显示「›」 |
 | `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入(缩放 0.85→1 因无 transform 未做) |
 | `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
@@ -452,10 +454,10 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`MenuGrid`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 46 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 47 个集成测试覆盖。
 
 ### 已知限制
 

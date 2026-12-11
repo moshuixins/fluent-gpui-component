@@ -25,7 +25,8 @@ use fluent_components::{
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
     LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
     MessageBarIntent, MessageBarLayout,
-    Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow, OverflowItem, Persona, Popover, Rating,
+    MenuGrid, MenuGridItem, Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow, OverflowItem,
+    Persona, Popover, Rating,
     RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
@@ -1712,6 +1713,27 @@ fn display(theme: &Theme) -> impl IntoElement {
             .into_any_element(),
     ]);
 
+    let menu_grid = div()
+        .style_with(|s| s.size.width = Some(px(280.0).into()))
+        .child(
+            Card::new().child(
+                MenuGrid::new("menu-grid-demo")
+                    .item(
+                        MenuGridItem::new("Chat participants")
+                            .icon("◍")
+                            .sub_text("Ada Lovelace")
+                            .on_click(|_, _, _| {}),
+                    )
+                    .item(
+                        MenuGridItem::new("Settings")
+                            .icon("⚙")
+                            .sub_text("Preferences")
+                            .on_click(|_, _, _| {}),
+                    ),
+            ),
+        )
+        .into_any_element();
+
     let card_slots = row(vec![
         div()
             .style_with(|s| s.size.width = Some(px(260.0).into()))
@@ -1748,6 +1770,8 @@ fn display(theme: &Theme) -> impl IntoElement {
             Divider::new().into_any_element(),
             section_title("Card slots", theme).into_any_element(),
             card_slots.into_any_element(),
+            section_title("MenuGrid", theme).into_any_element(),
+            menu_grid,
             section_title("Badge", theme).into_any_element(),
             badges.into_any_element(),
             presence.into_any_element(),

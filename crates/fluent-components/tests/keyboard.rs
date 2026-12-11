@@ -19,7 +19,8 @@ use fluent_components::{
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
-    ListItem, Menu, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay, TimePicker,
+    ListItem, Menu, MenuGrid, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
+    TimePicker,
     ListSelectionMode,
     Overflow,
     OverflowItem, Rating, Select, Table, TableColumn, TableRow,
@@ -2402,5 +2403,72 @@ fn tag_picker_selects_and_removes_tags(cx: &mut TestAppContext) {
         selections.borrow().last(),
         Some(&vec![gpui::SharedString::from("apple")]),
         "Backspace removes the last tag"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// MenuGrid:roving focus + Enter 激活
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn menu_grid_roves_and_activates(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(Vec::<gpui::SharedString>::new()));
+    let clicks_for_view = clicks.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct GridHarness {
+            clicks: Rc<RefCell<Vec<gpui::SharedString>>>,
+        }
+        impl Render for GridHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let clicks = self.clicks.clone();
+                div()
+                    .size_full()
+                    .child(
+                        MenuGrid::new("menu-grid-test")
+                            .item(MenuGridItem::new("Alpha").on_click({
+                                let clicks = clicks.clone();
+                                move |_, _, _| clicks.borrow_mut().push("alpha".into())
+                            }))
+                            .item(MenuGridItem::new("Bravo").on_click({
+                                let clicks = clicks.clone();
+                                move |_, _, _| clicks.borrow_mut().push("bravo".into())
+                            }))
+                            .item(MenuGridItem::new("Charlie").on_click({
+                                let clicks = clicks.clone();
+                                move |_, _, _| clicks.borrow_mut().push("charlie".into())
+                            })),
+                    )
+            }
+        }
+        let harness = cx.new(move |_| GridHarness {
+            clicks: clicks_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        clicks.borrow().as_slice(),
+        &[gpui::SharedString::from("alpha")],
+        "Tab enters the grid and Enter activates the first item"
+    );
+    clicks.borrow_mut().clear();
+    let first = cx
+        .debug_bounds("menu-grid-item-0")
+        .expect("first menu grid row");
+    cx.simulate_click(first.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    clicks.borrow_mut().clear();
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        clicks.borrow().as_slice(),
+        &[gpui::SharedString::from("charlie")],
+        "two Down presses move focus to the third item, Enter activates it"
     );
 }
