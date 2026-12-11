@@ -38,6 +38,7 @@ pub mod persona;
 pub mod popover;
 pub mod progress;
 pub mod radio_group;
+pub mod range_slider;
 pub mod rating;
 pub mod select;
 pub mod skeleton;
@@ -118,6 +119,7 @@ pub use popover::{Popover, PopoverSize};
 pub use progress::{Progress, ProgressColor, ProgressShape, ProgressThickness};
 pub use rating::{Rating, RatingColor, RatingDisplay, RatingSize};
 pub use radio_group::RadioGroup;
+pub use range_slider::{RangeSlider, RangeSliderValue};
 pub use select::{Select, SelectOption};
 pub use table::{
     DataGrid, Table, TableColumn, TableRow, TableSelectionMode, TableSize, TableSort,

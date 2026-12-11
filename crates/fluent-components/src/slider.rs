@@ -36,21 +36,21 @@ pub enum SliderSize {
 }
 
 impl SliderSize {
-    fn rail(self) -> f32 {
+    pub(crate) fn rail(self) -> f32 {
         match self {
             SliderSize::Small => 2.0,
             SliderSize::Medium => 4.0,
         }
     }
 
-    fn thumb(self) -> f32 {
+    pub(crate) fn thumb(self) -> f32 {
         match self {
             SliderSize::Small => 16.0,
             SliderSize::Medium => 20.0,
         }
     }
 
-    fn height(self) -> f32 {
+    pub(crate) fn height(self) -> f32 {
         match self {
             SliderSize::Small => 24.0,
             SliderSize::Medium => 32.0,

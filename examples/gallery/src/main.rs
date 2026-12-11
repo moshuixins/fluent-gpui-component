@@ -34,7 +34,8 @@ use fluent_components::{
     ToastOptions,
     Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
-    RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
+    RadioGroup, RangeSlider, RangeSliderValue, Skeleton, SkeletonShape, Slider, SliderSize, Spinner,
+    SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
     Textarea,
     ValidationState,
@@ -712,6 +713,17 @@ impl Gallery {
                             Slider::new("slider-small")
                                 .size(SliderSize::Small)
                                 .default_value(70.0),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            RangeSlider::new("range-slider-demo")
+                                .default_value(RangeSliderValue::new(25.0, 75.0))
+                                .on_change(|_, _, _| {}),
                         )
                         .into_any_element(),
                     div()

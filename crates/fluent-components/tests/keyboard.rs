@@ -19,7 +19,7 @@ use fluent_components::{
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
-    ListItem, Menu, Popover, TimeOfDay, TimePicker,
+    ListItem, Menu, Popover, RangeSlider, RangeSliderValue, TimeOfDay, TimePicker,
     ListSelectionMode,
     Overflow,
     OverflowItem, Rating, Select, Table, TableColumn, TableRow,
@@ -2280,5 +2280,62 @@ fn menu_submenu_opens_nested_panel(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("menu-submenu").is_some(),
         "clicking a submenu item opens the nested menu"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// RangeSlider:双拇指键盘步进
+// ---------------------------------------------------------------------------
+
+struct RangeHarness {
+    values: Rc<RefCell<Vec<RangeSliderValue>>>,
+}
+
+impl Render for RangeHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let values = self.values.clone();
+        div()
+            .size_full()
+            .style_with(|s| s.size.width = Some(px(300.0).into()))
+            .child(
+                RangeSlider::new("range-slider-test")
+                    .default_value(RangeSliderValue::new(25.0, 75.0))
+                    .on_change(move |value, _, _| values.borrow_mut().push(value)),
+            )
+    }
+}
+
+#[gpui::test]
+fn range_slider_keyboard_steps_each_thumb(cx: &mut TestAppContext) {
+    cx.update(init);
+    let values = Rc::new(RefCell::new(Vec::new()));
+    let values_for_view = values.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| RangeHarness {
+            values: values_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let start = cx.debug_bounds("range-start-thumb").expect("start thumb");
+    cx.simulate_click(start.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("right");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        values.borrow().last(),
+        Some(&RangeSliderValue::new(26.0, 75.0)),
+        "right arrow moves the focused start thumb"
+    );
+
+    let end = cx.debug_bounds("range-end-thumb").expect("end thumb");
+    cx.simulate_click(end.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("left");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        values.borrow().last(),
+        Some(&RangeSliderValue::new(26.0, 74.0)),
+        "left arrow moves the focused end thumb"
     );
 }
