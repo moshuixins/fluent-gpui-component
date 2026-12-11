@@ -17,7 +17,8 @@ use fluent_components::{
     Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
-    NumberInput, OtpInput, Persona, Popover, SelectOption, Tag, TagAppearance, TagShape, TagSize,
+    Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, SelectOption, Tag,
+    TagAppearance, TagShape, TagSize,
     ToastHost, ToastIntent, ToastOptions, Toolbar, ToolbarGroup,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
@@ -790,6 +791,42 @@ impl Gallery {
                                 .label("Down")
                                 .subtle()
                                 .size(ControlSize::Small),
+                        )
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Nav::new("nav-demo")
+                                .default_selected_value("home")
+                                .section("Workspace")
+                                .item(
+                                    NavItem::new("home", "Home")
+                                        .icon(div().child("⌂")),
+                                )
+                                .item(
+                                    NavItem::new("inbox", "Inbox")
+                                        .icon(div().child("✉"))
+                                        .badge(CounterBadge::new(3)),
+                                )
+                                .category(
+                                    NavCategory::new("files", "Files")
+                                        .icon(div().child("▤"))
+                                        .default_expanded(true)
+                                        .item(NavItem::new("recent", "Recent"))
+                                        .item(NavItem::new("shared", "Shared")),
+                                )
+                                .divider()
+                                .item(
+                                    NavItem::new("settings", "Settings")
+                                        .icon(div().child("⚙")),
+                                )
+                                .on_select(|_, _, _| {}),
                         )
                         .into_any_element(),
                 ])

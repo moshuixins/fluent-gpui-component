@@ -1,0 +1,699 @@
+//! Fluent 2 导航。
+//!
+//! 对应 React v9 的 `Nav` / `NavItem` / `NavCategory` / `NavSubItem` /
+//! `NavSectionHeader` / `NavDivider`:
+//!
+//! - 单选:`selectedValue` / `defaultSelectedValue` / `onSelectedChange`;
+//! - 项支持 `icon` / `badge` / `disabled` / `href`;
+//! - 分类可展开收起,子项缩进 32px;分类展开状态由组件内部维护
+//!   (`default_expanded` 控制初始值);
+//! - 分区标题 12px semibold,分隔线 1px。
+//!
+//! 选中项:`NeutralBackground1Selected` 底 + 左侧 3px
+//! `CompoundBrandStroke` 指示条 + semibold;hover/pressed 用对应中性底色。
+//! 每项都是 Tab 可达按钮(Enter/Space 激活),分类头用 `aria-expanded`。
+
+use fluent_base::{
+    ActiveTheme, ColorExt, StyleBuilderExt, corners_refinement, gap_refinement, padding_refinement,
+};
+use fluent_tokens::TextRole;
+use gpui::{
+    AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
+};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+
+/// 导航项。
+pub struct NavItem {
+    value: SharedString,
+    text: SharedString,
+    icon: Option<AnyElement>,
+    badge: Option<AnyElement>,
+    disabled: bool,
+    href: Option<SharedString>,
+}
+
+impl NavItem {
+    pub fn new(value: impl Into<SharedString>, text: impl Into<SharedString>) -> Self {
+        Self {
+            value: value.into(),
+            text: text.into(),
+            icon: None,
+            badge: None,
+            disabled: false,
+            href: None,
+        }
+    }
+
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// 项尾的徽标/计数。
+    pub fn badge(mut self, badge: impl IntoElement) -> Self {
+        self.badge = Some(badge.into_any_element());
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    pub fn href(mut self, href: impl Into<SharedString>) -> Self {
+        self.href = Some(href.into());
+        self
+    }
+}
+
+impl RenderOnce for NavItem {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        div().child(self.text)
+    }
+}
+
+/// 可展开的分类。
+pub struct NavCategory {
+    value: SharedString,
+    text: SharedString,
+    icon: Option<AnyElement>,
+    badge: Option<AnyElement>,
+    disabled: bool,
+    default_expanded: bool,
+    items: Vec<NavItem>,
+}
+
+impl NavCategory {
+    pub fn new(value: impl Into<SharedString>, text: impl Into<SharedString>) -> Self {
+        Self {
+            value: value.into(),
+            text: text.into(),
+            icon: None,
+            badge: None,
+            disabled: false,
+            default_expanded: false,
+            items: Vec::new(),
+        }
+    }
+
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.icon = Some(icon.into_any_element());
+        self
+    }
+
+    pub fn badge(mut self, badge: impl IntoElement) -> Self {
+        self.badge = Some(badge.into_any_element());
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    pub fn default_expanded(mut self, expanded: bool) -> Self {
+        self.default_expanded = expanded;
+        self
+    }
+
+    pub fn item(mut self, item: NavItem) -> Self {
+        self.items.push(item);
+        self
+    }
+
+    pub fn items(mut self, items: impl IntoIterator<Item = NavItem>) -> Self {
+        self.items.extend(items);
+        self
+    }
+}
+
+enum NavEntry {
+    Item(NavItem),
+    Category(NavCategory),
+    Section(SharedString),
+    Divider,
+}
+
+struct NavState {
+    selected: Option<SharedString>,
+    expanded: Vec<SharedString>,
+}
+
+/// Fluent 导航。
+#[derive(IntoElement)]
+pub struct Nav {
+    id: SharedString,
+    entries: Vec<NavEntry>,
+    selected_value: Option<SharedString>,
+    default_selected_value: Option<SharedString>,
+    aria_label: Option<SharedString>,
+    on_select: Option<SelectHandler>,
+}
+
+impl Nav {
+    pub fn new(id: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            entries: Vec::new(),
+            selected_value: None,
+            default_selected_value: None,
+            aria_label: None,
+            on_select: None,
+        }
+    }
+
+    pub fn item(mut self, item: NavItem) -> Self {
+        self.entries.push(NavEntry::Item(item));
+        self
+    }
+
+    pub fn category(mut self, category: NavCategory) -> Self {
+        self.entries.push(NavEntry::Category(category));
+        self
+    }
+
+    pub fn section(mut self, title: impl Into<SharedString>) -> Self {
+        self.entries.push(NavEntry::Section(title.into()));
+        self
+    }
+
+    pub fn divider(mut self) -> Self {
+        self.entries.push(NavEntry::Divider);
+        self
+    }
+
+    pub fn selected_value(mut self, value: impl Into<SharedString>) -> Self {
+        self.selected_value = Some(value.into());
+        self
+    }
+
+    pub fn default_selected_value(mut self, value: impl Into<SharedString>) -> Self {
+        self.default_selected_value = Some(value.into());
+        self
+    }
+
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
+        self
+    }
+
+    pub fn on_select(
+        mut self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_select = Some(Rc::new(handler));
+        self
+    }
+}
+
+impl RenderOnce for Nav {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let c = &theme.colors;
+        let selected_color = c.neutral_background_1_selected;
+        let hover_color = c.neutral_background_1_hover;
+        let pressed_color = c.neutral_background_1_pressed;
+        let fg = c.neutral_foreground_1;
+        let muted = c.neutral_foreground_2;
+        let disabled_fg = c.neutral_foreground_disabled;
+        let indicator = c.compound_brand_stroke;
+        let hover_fg = c.neutral_foreground_1;
+        let focus_color = c.stroke_focus_2;
+        let divider_color = c.neutral_stroke_2;
+        let family = theme.font_family;
+        let item_role = TextRole::Body1.style();
+        let section_role = TextRole::Caption1Strong.style();
+
+        let expanded_default: Vec<SharedString> = self
+            .entries
+            .iter()
+            .filter_map(|entry| match entry {
+                NavEntry::Category(category) if category.default_expanded => {
+                    Some(category.value.clone())
+                }
+                _ => None,
+            })
+            .collect();
+        let state = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-nav-state", self.id).into()),
+                cx,
+                move |_, _| {
+                    Rc::new(RefCell::new(NavState {
+                        selected: self.default_selected_value.clone(),
+                        expanded: expanded_default,
+                    }))
+                },
+            )
+            .read(cx)
+            .clone();
+        let selected = self
+            .selected_value
+            .clone()
+            .or_else(|| state.borrow().selected.clone());
+
+        let select: SelectHandler = {
+            let state = state.clone();
+            let on_select = self.on_select.clone();
+            Rc::new(move |value, window, cx| {
+                state.borrow_mut().selected = Some(value.clone());
+                if let Some(handler) = on_select.as_ref() {
+                    handler(value, window, cx);
+                }
+                window.refresh();
+            })
+        };
+
+        let mut root = div()
+            .id(ElementId::Name(format!("{}-nav", self.id).into()))
+            .role(Role::Navigation)
+            .when_some(self.aria_label.clone(), |this, label| this.aria_label(label))
+            .flex()
+            .flex_col()
+            .style_with(|s| s.gap = gap_refinement(2.0, 0.0))
+            .font_family(family)
+            .text_size(px(item_role.size()))
+            .line_height(px(item_role.line_height()));
+
+        for (index, entry) in self.entries.into_iter().enumerate() {
+            match entry {
+                NavEntry::Item(item) => {
+                    let value = item.value.clone();
+                    let is_selected = selected.as_ref() == Some(&value);
+                    let focus = focus_handle(&self.id, &item.value, window, cx)
+                        .tab_stop(!item.disabled);
+                    let handler = {
+                        let select = select.clone();
+                        let value = item.value.clone();
+                        move |window: &mut Window, cx: &mut App| {
+                            select(&value, window, cx);
+                        }
+                    };
+                    root = root.child(render_item(
+                        &self.id,
+                        index,
+                        item,
+                        is_selected,
+                        0,
+                        focus,
+                        handler,
+                        &theme,
+                        item_role,
+                        selected_color,
+                        hover_color,
+                        pressed_color,
+                        fg,
+                        muted,
+                        disabled_fg,
+                        indicator,
+                        hover_fg,
+                        focus_color,
+                    ));
+                }
+                NavEntry::Category(category) => {
+                    let is_expanded = state.borrow().expanded.contains(&category.value);
+                    let focus = focus_handle(&self.id, &category.value, window, cx)
+                        .tab_stop(!category.disabled);
+                    let toggle = {
+                        let state = state.clone();
+                        let value = category.value.clone();
+                        move |window: &mut Window, _cx: &mut App| {
+                            let mut state = state.borrow_mut();
+                            if let Some(position) =
+                                state.expanded.iter().position(|item| item == &value)
+                            {
+                                state.expanded.remove(position);
+                            } else {
+                                state.expanded.push(value.clone());
+                            }
+                            drop(state);
+                            window.refresh();
+                        }
+                    };
+                    let header_value = category.value.clone();
+                    let header_text = category.text.clone();
+                    let header_icon = category.icon;
+                    let header_badge = category.badge;
+                    let header_disabled = category.disabled;
+                    root = root.child(render_header(
+                        &self.id,
+                        index,
+                        category.value.clone(),
+                        header_text,
+                        header_icon,
+                        header_badge,
+                        header_disabled,
+                        is_expanded,
+                        focus,
+                        toggle,
+                        &theme,
+                        item_role,
+                        selected_color,
+                        hover_color,
+                        pressed_color,
+                        fg,
+                        muted,
+                        disabled_fg,
+                        hover_fg,
+                        focus_color,
+                    ));
+                    if is_expanded {
+                        for (sub_index, item) in category.items.into_iter().enumerate() {
+                            let value = item.value.clone();
+                            let is_selected = selected.as_ref() == Some(&value);
+                            let focus = focus_handle(&self.id, &item.value, window, cx)
+                                .tab_stop(!item.disabled);
+                            // Category 的展开状态依赖 header_value,子项选择走同一 select。
+                            let _ = &header_value;
+                            let handler = {
+                                let select = select.clone();
+                                let value = item.value.clone();
+                                move |window: &mut Window, cx: &mut App| {
+                                    select(&value, window, cx);
+                                }
+                            };
+                            root = root.child(render_item(
+                                &self.id,
+                                index * 1000 + sub_index,
+                                item,
+                                is_selected,
+                                1,
+                                focus,
+                                handler,
+                                &theme,
+                                item_role,
+                                selected_color,
+                                hover_color,
+                                pressed_color,
+                                fg,
+                                muted,
+                                disabled_fg,
+                                indicator,
+                                hover_fg,
+                                focus_color,
+                            ));
+                        }
+                    }
+                }
+                NavEntry::Section(title) => {
+                    root = root.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .style_with(move |s| {
+                                s.size.height = Some(px(32.0).into());
+                                s.padding = padding_refinement(0.0, 12.0);
+                                s.margin.top = Some(px(8.0).into());
+                                s.text.color = Some(muted.hsla());
+                            })
+                            .text_size(px(section_role.size()))
+                            .line_height(px(section_role.line_height()))
+                            .font_weight(gpui::FontWeight::from(
+                                section_role.weight.value() as f32,
+                            ))
+                            .child(title),
+                    );
+                }
+                NavEntry::Divider => {
+                    root = root.child(div().style_with(move |s| {
+                        s.size.height = Some(px(1.0).into());
+                        s.margin.top = Some(px(4.0).into());
+                        s.margin.bottom = Some(px(4.0).into());
+                        s.margin.left = Some(px(8.0).into());
+                        s.margin.right = Some(px(8.0).into());
+                        s.background = Some(divider_color.hsla().into());
+                    }));
+                }
+            }
+        }
+
+        root
+    }
+}
+
+fn focus_handle(
+    nav_id: &SharedString,
+    value: &SharedString,
+    window: &mut Window,
+    cx: &mut App,
+) -> FocusHandle {
+    window
+        .use_keyed_state(
+            ElementId::NamedChild(
+                Arc::new(ElementId::Name(format!("{nav_id}-nav").into())),
+                format!("focus-{value}").into(),
+            ),
+            cx,
+            |_, cx| cx.focus_handle(),
+        )
+        .read(cx)
+        .clone()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_item(
+    nav_id: &SharedString,
+    index: usize,
+    item: NavItem,
+    selected: bool,
+    depth: usize,
+    focus: FocusHandle,
+    activate: impl Fn(&mut Window, &mut App) + 'static,
+    _theme: &fluent_tokens::Theme,
+    role: fluent_tokens::TextStyle,
+    selected_color: fluent_tokens::Color,
+    hover_color: fluent_tokens::Color,
+    pressed_color: fluent_tokens::Color,
+    fg: fluent_tokens::Color,
+    muted: fluent_tokens::Color,
+    disabled_fg: fluent_tokens::Color,
+    indicator: fluent_tokens::Color,
+    hover_fg: fluent_tokens::Color,
+    focus_color: fluent_tokens::Color,
+) -> AnyElement {
+    let disabled = item.disabled;
+    let href = item.href.clone();
+    let color = if disabled {
+        disabled_fg
+    } else if selected {
+        fg
+    } else {
+        muted
+    };
+    let focus_for_press = focus.clone();
+    let activate = Rc::new(activate);
+    let activate_for_click = activate.clone();
+    let mut row = div()
+        .id(ElementId::NamedChild(
+            Arc::new(ElementId::Name(format!("{nav_id}-nav").into())),
+            format!("item-{index}").into(),
+        ))
+        .debug_selector(move || if depth > 0 { "nav-sub-item".into() } else { "nav-item".into() })
+        .role(if href.is_some() {
+            Role::Link
+        } else {
+            Role::Button
+        })
+        .aria_label(item.text.clone())
+        .relative()
+        .flex()
+        .items_center()
+        .style_with(move |s| {
+            s.size.height = Some(px(if depth == 0 { 32.0 } else { 30.0 }).into());
+            s.padding = padding_refinement(0.0, 12.0);
+            s.corner_radii = corners_refinement(4.0);
+            s.gap = gap_refinement(8.0, 0.0);
+            s.background = Some(if selected {
+                selected_color.hsla().into()
+            } else {
+                gpui::transparent_black().into()
+            });
+            s.text.color = Some(color.hsla());
+            if depth > 0 {
+                s.padding.left = Some(px(44.0).into());
+            }
+        })
+        .when(!disabled, |this| {
+            this.track_focus(&focus)
+                .cursor_pointer()
+                .hover(move |mut s| {
+                    if !selected {
+                        s.background = Some(hover_color.hsla().into());
+                    }
+                    s.text.color = Some(hover_fg.hsla());
+                    s
+                })
+                .active(move |mut s| {
+                    s.background = Some(pressed_color.hsla().into());
+                    s
+                })
+                .focus_visible(move |mut s| {
+                    s.box_shadow = Some(vec![gpui::BoxShadow {
+                        color: focus_color.hsla(),
+                        offset: gpui::point(px(0.0), px(0.0)),
+                        blur_radius: px(0.0),
+                        spread_radius: px(1.5),
+                        inset: true,
+                    }]);
+                    s
+                })
+                .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                    focus_for_press.focus(window, cx);
+                })
+                .on_click(move |_, window, cx| {
+                    activate_for_click(window, cx);
+                    if let Some(href) = href.as_ref() {
+                        cx.open_url(href);
+                    }
+                })
+        });
+
+    if let Some(icon) = item.icon {
+        row = row.child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .line_height(gpui::relative(1.0))
+                .text_size(px(20.0))
+                .child(icon),
+        );
+    }
+    row = row.child(
+        div()
+            .flex_1()
+            .truncate()
+            .text_size(px(if depth == 0 { role.size() } else { 14.0 }))
+            .line_height(px(role.line_height()))
+            .font_weight(gpui::FontWeight::from(if selected { 600.0 } else { 400.0 }))
+            .child(item.text),
+    );
+    if let Some(badge) = item.badge {
+        row = row.child(div().flex_none().child(badge));
+    }
+    if selected {
+        row = row.child(div().absolute().style_with(move |s| {
+            s.inset.left = Some(px(0.0).into());
+            s.inset.top = Some(px(6.0).into());
+            s.inset.bottom = Some(px(6.0).into());
+            s.size.width = Some(px(3.0).into());
+            s.corner_radii = corners_refinement(2.0);
+            s.background = Some(indicator.hsla().into());
+        }));
+    }
+
+    row.into_any_element()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_header(
+    nav_id: &SharedString,
+    index: usize,
+    value: SharedString,
+    text: SharedString,
+    icon: Option<AnyElement>,
+    badge: Option<AnyElement>,
+    disabled: bool,
+    expanded: bool,
+    focus: FocusHandle,
+    toggle: impl Fn(&mut Window, &mut App) + 'static,
+    theme: &fluent_tokens::Theme,
+    role: fluent_tokens::TextStyle,
+    _selected_color: fluent_tokens::Color,
+    hover_color: fluent_tokens::Color,
+    pressed_color: fluent_tokens::Color,
+    fg: fluent_tokens::Color,
+    muted: fluent_tokens::Color,
+    disabled_fg: fluent_tokens::Color,
+    hover_fg: fluent_tokens::Color,
+    focus_color: fluent_tokens::Color,
+) -> AnyElement {
+    let color = if disabled { disabled_fg } else { muted };
+    let focus_for_press = focus.clone();
+    let toggle = Rc::new(toggle);
+    let mut row = div()
+        .id(ElementId::NamedChild(
+            Arc::new(ElementId::Name(format!("{nav_id}-nav").into())),
+            format!("category-{index}-{value}").into(),
+        ))
+        .debug_selector(|| "nav-category".into())
+        .role(Role::Button)
+        .aria_label(text.clone())
+        .aria_expanded(expanded)
+        .flex()
+        .items_center()
+        .style_with(move |s| {
+            s.size.height = Some(px(32.0).into());
+            s.padding = padding_refinement(0.0, 12.0);
+            s.corner_radii = corners_refinement(4.0);
+            s.gap = gap_refinement(8.0, 0.0);
+            s.text.color = Some(color.hsla());
+        })
+        .when(!disabled, |this| {
+            this.track_focus(&focus)
+                .cursor_pointer()
+                .hover(move |mut s| {
+                    s.background = Some(hover_color.hsla().into());
+                    s.text.color = Some(hover_fg.hsla());
+                    s
+                })
+                .active(move |mut s| {
+                    s.background = Some(pressed_color.hsla().into());
+                    s
+                })
+                .focus_visible(move |mut s| {
+                    s.box_shadow = Some(vec![gpui::BoxShadow {
+                        color: focus_color.hsla(),
+                        offset: gpui::point(px(0.0), px(0.0)),
+                        blur_radius: px(0.0),
+                        spread_radius: px(1.5),
+                        inset: true,
+                    }]);
+                    s
+                })
+                .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                    focus_for_press.focus(window, cx);
+                })
+                .on_click(move |_, window, cx| toggle(window, cx))
+        });
+
+    if let Some(icon) = icon {
+        row = row.child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .line_height(gpui::relative(1.0))
+                .text_size(px(20.0))
+                .child(icon),
+        );
+    }
+    row = row.child(
+        div()
+            .flex_1()
+            .truncate()
+            .font_family(theme.font_family)
+            .text_size(px(role.size()))
+            .line_height(px(role.line_height()))
+            .child(text),
+    );
+    if let Some(badge) = badge {
+        row = row.child(div().flex_none().child(badge));
+    }
+    row = row.child(
+        div()
+            .flex_none()
+            .text_size(px(12.0))
+            .text_color(fg.hsla())
+            .child(if expanded { "▾" } else { "▸" }),
+    );
+    row.into_any_element()
+}

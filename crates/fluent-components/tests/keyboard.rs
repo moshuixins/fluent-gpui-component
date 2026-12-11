@@ -15,7 +15,8 @@ use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
     Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Checkbox, Checked, Combobox, Drawer,
     Dropdown,
-    DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select, Slider, Switch, ToastHost,
+    DropdownOptionSelect, InfoLabel, Nav, NavCategory, NavItem, Radio, RadioGroup, Select, Slider,
+    Switch, ToastHost,
     ToastOptions,
 };
 use gpui::{
@@ -972,4 +973,75 @@ fn drawer_scrim_click_requests_close(cx: &mut TestAppContext) {
     );
     cx.simulate_click(gpui::point(px(10.0), px(10.0)), Modifiers::default());
     assert_eq!(&*closes.borrow(), &[false], "scrim click asks to close");
+}
+
+// ---------------------------------------------------------------------------
+// Nav:Tab + Enter 选择,分类展开后子项进入 Tab 序
+// ---------------------------------------------------------------------------
+
+struct NavHarness {
+    selected: Rc<RefCell<Vec<gpui::SharedString>>>,
+}
+
+impl Render for NavHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let selected = self.selected.clone();
+        div().size_full().style_with(|s| s.size.width = Some(px(280.0).into())).child(
+            Nav::new("nav-test")
+                .default_selected_value("home")
+                .item(NavItem::new("home", "Home"))
+                .item(NavItem::new("inbox", "Inbox"))
+                .category(
+                    NavCategory::new("files", "Files")
+                        .item(NavItem::new("recent", "Recent"))
+                        .item(NavItem::new("shared", "Shared")),
+                )
+                .on_select(move |value, _, _| {
+                    selected.borrow_mut().push(value.clone());
+                }),
+        )
+    }
+}
+
+#[gpui::test]
+fn nav_selects_with_keyboard_and_expands_category(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selected = Rc::new(RefCell::new(Vec::new()));
+    let selected_for_view = selected.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| NavHarness {
+            selected: selected_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        selected.borrow().last().map(|value| value.as_ref()),
+        Some("home")
+    );
+
+    // Tab 到 Inbox 再选择。
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        selected.borrow().last().map(|value| value.as_ref()),
+        Some("inbox")
+    );
+
+    // Tab 到 Files 分类,Enter 展开;子项出现并可选。
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert!(
+        cx.debug_bounds("nav-sub-item").is_some(),
+        "expanded category renders sub items"
+    );
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        selected.borrow().last().map(|value| value.as_ref()),
+        Some("recent")
+    );
 }
