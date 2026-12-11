@@ -317,6 +317,7 @@ impl RenderOnce for MenuGrid {
             .id(ElementId::Name(format!("{}-menu-grid", self.id).into()))
             .debug_selector(|| "menu-grid".into())
             .role(Role::Menu)
+            .aria_label("Menu")
             .flex()
             .flex_col()
             .style_with(|s| {
