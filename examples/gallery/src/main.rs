@@ -13,7 +13,7 @@ use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
     Checkbox, CheckboxShape, CheckboxSize, Checked, Dialog, Divider, DividerAlignContent, Field,
     IconPosition, InputAppearance, LabelPosition, Menu, MenuItem, NumberInput, OtpInput, Popover,
-    CounterBadge, Progress, Radio,
+    CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, Text, TextInput, TextSize, TextWeight,
     Textarea,
@@ -618,6 +618,19 @@ fn display(theme: &Theme) -> impl IntoElement {
         CounterBadge::new(0).dot(true).color(BadgeColor::Danger).into_any_element(),
     ]);
 
+    let presence = row(vec![
+        PresenceBadge::new(PresenceStatus::Available).into_any_element(),
+        PresenceBadge::new(PresenceStatus::Away).into_any_element(),
+        PresenceBadge::new(PresenceStatus::Busy).into_any_element(),
+        PresenceBadge::new(PresenceStatus::DoNotDisturb).into_any_element(),
+        PresenceBadge::new(PresenceStatus::Offline).into_any_element(),
+        PresenceBadge::new(PresenceStatus::OutOfOffice).into_any_element(),
+        PresenceBadge::new(PresenceStatus::Unknown).into_any_element(),
+        PresenceBadge::new(PresenceStatus::Available)
+            .size(fluent_components::PresenceSize::Large)
+            .into_any_element(),
+    ]);
+
     let cards = row(vec![
         Card::new()
             .size(fluent_components::CardSize::Small)
@@ -653,6 +666,7 @@ fn display(theme: &Theme) -> impl IntoElement {
             Divider::new().into_any_element(),
             section_title("Badge", theme).into_any_element(),
             badges.into_any_element(),
+            presence.into_any_element(),
             Divider::new().content(Text::new("with content").size(TextSize::S200)).into_any_element(),
             Divider::new()
                 .content(Text::new("align start").size(TextSize::S200))

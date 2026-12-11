@@ -276,6 +276,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;新增 `MenuItem` 的 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)与 `MenuGroupHeader`(32 高、12px semibold) |
 | `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入(缩放 0.85→1 因无 transform 未做) |
 | `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
+| `PresenceBadge` | 7 种状态(available/away/busy/dnd/offline/out-of-office/unknown)、6 档尺寸(6/10/12/16/20/28);用 marigold/lightGreen/berry 色阶与 1px Background1 描边环;图标用字形近似 |
 | `Text` | 新增 `wrap`(默认 true,false 时 nowrap);逐档核对官方 `typographyStyles`:100–600 的字号/行高 10/14、12/16、14/20、16/22、20/28、24/32 全部一致;weight regular/medium/semibold/bold、font base/monospace/numeric 也对齐。gpui 没有 text-justify,`align="justify"` 退化为 start |
 | `OtpInput` | Fluent 2 的 React v9 与 WinUI 3 都**没有 OTP 组件**,无上游可对照;按通用输入框规则自定为 40×48 格、1px `NeutralStroke1`、当前格 2px 品牌描边、Body2 居中 |
 
@@ -377,7 +378,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`Field`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Badge` / `CounterBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`Field`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
 键盘路径由 `tests/keyboard.rs` 的 10 个集成测试覆盖。

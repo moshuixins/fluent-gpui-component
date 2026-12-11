@@ -15,7 +15,7 @@ use fluent_base::{
     ActiveTheme, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
     padding_refinement,
 };
-use fluent_tokens::palette::{DARK_ORANGE, GREEN, RED, YELLOW};
+use fluent_tokens::palette::{BERRY, DARK_ORANGE, GREEN, LIGHT_GREEN, MARIGOLD, RED, YELLOW};
 use fluent_tokens::{Color, Radius, TextRole, Theme};
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
@@ -443,5 +443,119 @@ impl RenderOnce for CounterBadge {
             .shape(self.shape)
             .size(self.size)
             .into_any_element()
+    }
+}
+
+/// 在线状态。对应 Fluent 的 `PresenceBadge.status`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PresenceStatus {
+    #[default]
+    Available,
+    Away,
+    Busy,
+    DoNotDisturb,
+    Offline,
+    OutOfOffice,
+    Unknown,
+}
+
+/// 在线徽标尺寸。对应 Fluent 的 `size`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PresenceSize {
+    Tiny,
+    ExtraSmall,
+    Small,
+    #[default]
+    Medium,
+    Large,
+    ExtraLarge,
+}
+
+impl PresenceSize {
+    fn px(self) -> f32 {
+        match self {
+            PresenceSize::Tiny => 6.0,
+            PresenceSize::ExtraSmall => 10.0,
+            PresenceSize::Small => 12.0,
+            PresenceSize::Medium => 16.0,
+            PresenceSize::Large => 20.0,
+            PresenceSize::ExtraLarge => 28.0,
+        }
+    }
+}
+
+/// 在线状态徽标。Fluent 的 `PresenceBadge`。
+///
+/// Fluent 用一套专用的状态图标(实心圆 + 白色镂空符号);没有图标集,这里用
+/// 圆 + 文字字形近似:available ✓、away ◔、busy/dnd −、out-of-office →、
+/// unknown ?、offline 空。外圈用 1px Background1 形成"描边环"。
+#[derive(IntoElement)]
+pub struct PresenceBadge {
+    status: PresenceStatus,
+    size: PresenceSize,
+}
+
+impl PresenceBadge {
+    pub fn new(status: PresenceStatus) -> Self {
+        Self {
+            status,
+            size: PresenceSize::Medium,
+        }
+    }
+
+    pub fn status(mut self, status: PresenceStatus) -> Self {
+        self.status = status;
+        self
+    }
+
+    pub fn size(mut self, size: PresenceSize) -> Self {
+        self.size = size;
+        self
+    }
+}
+
+impl RenderOnce for PresenceBadge {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let c = &theme.colors;
+        let (color, glyph) = match self.status {
+            PresenceStatus::Available => (LIGHT_GREEN.primary, "✓"),
+            PresenceStatus::Away => (MARIGOLD.primary, "◔"),
+            PresenceStatus::Busy | PresenceStatus::DoNotDisturb => (RED.primary, "−"),
+            PresenceStatus::Offline => (c.neutral_foreground_3, ""),
+            PresenceStatus::OutOfOffice => (BERRY.primary, "→"),
+            PresenceStatus::Unknown => (c.neutral_foreground_3, "?"),
+        };
+        let diameter = self.size.px();
+        let ring = if self.size == PresenceSize::Tiny { 0.0 } else { 1.0 };
+        let inner = (diameter - ring * 2.0).max(0.0);
+        let glyph_color = c.neutral_background_1;
+
+        div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .style_with(move |s| {
+                s.size.width = Some(px(diameter).into());
+                s.size.height = Some(px(diameter).into());
+                s.corner_radii = corners_refinement(diameter / 2.0);
+                s.background = Some(c.neutral_background_1.hsla().into());
+                s.padding = padding_refinement(ring, ring);
+            })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .style_with(move |s| {
+                        s.size.width = Some(px(inner).into());
+                        s.size.height = Some(px(inner).into());
+                        s.corner_radii = corners_refinement(inner / 2.0);
+                        s.background = Some(color.hsla().into());
+                        s.text.color = Some(glyph_color.hsla());
+                    })
+                    .text_size(px((inner * 0.6).max(4.0)))
+                    .child(glyph),
+            )
     }
 }
