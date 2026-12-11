@@ -11,11 +11,13 @@ use fluent_base::{
 };
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
-    Checkbox, CheckboxShape, CheckboxSize, Checked, Dialog, Divider, DividerAlignContent, Field,
-    IconPosition, InputAppearance, LabelPosition, Menu, MenuItem, NumberInput, OtpInput, Popover,
-    CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio,
+    Checkbox, CheckboxShape, CheckboxSize, Checked, CompoundButton, Dialog, Divider,
+    DividerAlignContent, Field,
+    IconPosition, InputAppearance, LabelPosition, Menu, MenuButton, MenuItem, NumberInput,
+    OtpInput, Popover,
+    CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
-    SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, Text, TextInput, TextSize, TextWeight,
+    SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
     Textarea,
     ValidationState,
 };
@@ -143,6 +145,41 @@ impl Gallery {
                         .label("Disabled focusable")
                         .disabled(true)
                         .disabled_focusable(true)
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    ToggleButton::new("toggle-off")
+                        .label("Toggle")
+                        .into_any_element(),
+                    ToggleButton::new("toggle-on")
+                        .label("Toggle on")
+                        .checked(true)
+                        .into_any_element(),
+                    ToggleButton::new("toggle-accessible")
+                        .label("Accessible")
+                        .checked(true)
+                        .is_accessible(true)
+                        .into_any_element(),
+                    CompoundButton::new("compound")
+                        .label("Create")
+                        .secondary_content("Create a new file")
+                        .icon(div().child("+"))
+                        .on_click(|_, _, _| {})
+                        .into_any_element(),
+                    MenuButton::new("menu-button")
+                        .label("Actions")
+                        .expanded(false)
+                        .into_any_element(),
+                    MenuButton::new("menu-button-open")
+                        .label("Actions")
+                        .expanded(true)
+                        .into_any_element(),
+                    SplitButton::new("split-button")
+                        .label("Run")
+                        .primary()
+                        .on_click(|_, _, _| {})
+                        .on_menu_click(|_, _, _| {})
                         .into_any_element(),
                 ])
                 .into_any_element(),

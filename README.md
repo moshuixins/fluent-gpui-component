@@ -259,6 +259,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | 组件 | 对照后修正 |
 |---|---|
 | `Button` | appearance × color × shape 三轴(见下节);minWidth 64/96;`icon` / `iconPosition` / `disabledFocusable`;icon-only 24/32/40;焦点是 1px 描边 + 1px inset,不改底色;hover/pressed 用 100ms `durationFaster` + `curveEasyEase` 过渡(spring 实现) |
+| `ToggleButton` / `CompoundButton` / `MenuButton` / `SplitButton` | 复用 Button 的行为与 100ms 过渡:ToggleButton 的 checked 用 selected 配色(isAccessible 转品牌实心);CompoundButton 双行(主 14/16 semibold、副 12/14 regular,40px 图标,8/14/18 padding);MenuButton 尾随 12/16px 箭头,展开用 selected 配色;SplitButton 主段去右圆角、菜单段去左圆角并画 1px 分隔线,菜单段最小宽 24/32/40 |
 | `Badge` | 尺寸表 6 / 10 / 16 / 20 / 24 / 32,minWidth=height;padding 4 / 6 / 6 / 8;字号只有两档(≤small 用 caption2Strong,≥medium 用 caption1Strong);取色改为 palette(red / darkOrange / green / yellow)+ important/informative 用中性色;新增 `icon` / `iconPosition` |
 | `Checkbox` / `Switch` / `Radio` | 选中态改用 `colorCompoundBrand*`;新增 Checkbox 的 `size`(16/20)与 `shape`(square/circular)、Switch 的 `size`(40×20 / 32×16)与 `labelPosition`(above/after/before)、Radio 的 `labelPosition`(after/below);indicator/track 四周 8px 外边距、label 8px 内边距,行高 32(switch 36);hover/pressed 全部走对应 token;switch 未选中轨道改为 1px 描边透明胶囊,thumb 200ms `durationNormal` + `curveEasyEase` 滑动 |
 | `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)与 `contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6),hover 底边/描边用对应 token |
@@ -379,7 +380,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`Field`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`Field`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
 键盘路径由 `tests/keyboard.rs` 的 10 个集成测试覆盖。

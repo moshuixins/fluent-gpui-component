@@ -20,9 +20,9 @@
 
 use fluent_base::{
     ActiveTheme, BaseButton, ColorExt, ControlSize, StyleBuilderExt, border_refinement,
-    corners_refinement, easing, padding_refinement,
+    corners_refinement, easing,
 };
-use fluent_tokens::{Color, Curve, Duration, Radius, Theme, mix};
+use fluent_tokens::{Color, Curve, Duration, Radius, TextRole, Theme, mix};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, RenderOnce, SharedString,
@@ -72,6 +72,15 @@ pub enum ButtonShape {
     Rounded,
     Circular,
     Square,
+}
+
+/// SplitButton 中的位置(用于去掉相邻圆角/加分隔线)。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum SplitPart {
+    #[default]
+    None,
+    Primary,
+    Menu,
 }
 
 /// 图标相对文字的位置。对应 Fluent 的 `iconPosition`。
@@ -148,19 +157,104 @@ struct ButtonColors {
     hover_border: Color,
     pressed_bg: Color,
     pressed_border: Color,
+    /// 选中态 outline 会加粗到 2px。
+    border_width: f32,
 }
 
-fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonColors {
+fn resolve(
+    appearance: Appearance,
+    color: ButtonColor,
+    theme: &Theme,
+    checked: bool,
+    accessible: bool,
+) -> ButtonColors {
     let c = &theme.colors;
     let none = Color::TRANSPARENT;
 
+    // 选中态(ToggleButton):official checked styles 与 color 轴无关,
+    // isAccessible 则统一用品牌填充。
+    if checked {
+        if accessible {
+            return ButtonColors {
+                bg: c.brand_background,
+                fg: c.neutral_foreground_on_brand,
+                hover_fg: c.neutral_foreground_on_brand,
+                border: none,
+                hover_bg: c.brand_background_hover,
+                hover_border: none,
+                pressed_bg: c.brand_background_pressed,
+                pressed_border: none,
+                border_width: 1.0,
+            };
+        }
+        return match appearance {
+            Appearance::Secondary => ButtonColors {
+                bg: c.neutral_background_1_selected,
+                fg: c.neutral_foreground_1_selected,
+                hover_fg: c.neutral_foreground_1_hover,
+                border: c.neutral_stroke_1,
+                hover_bg: c.neutral_background_1_hover,
+                hover_border: c.neutral_stroke_1_hover,
+                pressed_bg: c.neutral_background_1_pressed,
+                pressed_border: c.neutral_stroke_1_pressed,
+                border_width: 1.0,
+            },
+            Appearance::Outline => ButtonColors {
+                bg: none,
+                fg: c.neutral_foreground_1,
+                hover_fg: c.neutral_foreground_1,
+                border: c.neutral_stroke_1,
+                hover_bg: none,
+                hover_border: c.neutral_stroke_1_hover,
+                pressed_bg: none,
+                pressed_border: c.neutral_stroke_1_pressed,
+                border_width: 2.0,
+            },
+            Appearance::Primary => ButtonColors {
+                bg: c.brand_background_selected,
+                fg: c.neutral_foreground_on_brand,
+                hover_fg: c.neutral_foreground_on_brand,
+                border: none,
+                hover_bg: c.brand_background_hover,
+                hover_border: none,
+                pressed_bg: c.brand_background_pressed,
+                pressed_border: none,
+                border_width: 1.0,
+            },
+            Appearance::Subtle => ButtonColors {
+                bg: c.subtle_background_selected,
+                fg: c.neutral_foreground_2_selected,
+                hover_fg: c.neutral_foreground_2_hover,
+                border: none,
+                hover_bg: c.subtle_background_hover,
+                hover_border: none,
+                pressed_bg: c.subtle_background_pressed,
+                pressed_border: none,
+                border_width: 1.0,
+            },
+            Appearance::Transparent => ButtonColors {
+                bg: none,
+                fg: c.neutral_foreground_2_brand_selected,
+                hover_fg: c.neutral_foreground_2_brand_hover,
+                border: none,
+                hover_bg: none,
+                hover_border: none,
+                pressed_bg: none,
+                pressed_border: none,
+                border_width: 1.0,
+            },
+        };
+    }
+
     // 色相决定"强调色"及其状态。
     let (accent, accent_hover, accent_pressed, accent_fg, accent_soft) = match color {
+        // 中性实心按钮(primary + neutral):用反色底 + 反色文字,
+        // hover/pressed 走 foreground2/1,保证 light/dark 都可读。
         ButtonColor::Neutral => (
+            c.neutral_background_inverted,
             c.neutral_foreground_2,
             c.neutral_foreground_1,
-            c.neutral_foreground_1,
-            c.neutral_foreground_1,
+            c.neutral_foreground_inverted,
             c.subtle_background_hover,
         ),
         ButtonColor::Brand => (
@@ -204,6 +298,7 @@ fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonC
                 ButtonColor::Brand => c.brand_stroke_1,
                 ButtonColor::Danger => c.danger_foreground,
             },
+            border_width: 1.0,
         },
         Appearance::Primary => ButtonColors {
             bg: accent,
@@ -214,6 +309,7 @@ fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonC
             hover_border: none,
             pressed_bg: accent_pressed,
             pressed_border: none,
+            border_width: 1.0,
         },
         // Fluent 的 outline 只是"透明背景的 secondary":描边与文字仍用中性色,
         // hover / pressed 背景保持透明。它并不使用品牌色。
@@ -226,6 +322,7 @@ fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonC
             hover_border: c.neutral_stroke_1_hover,
             pressed_bg: none,
             pressed_border: c.neutral_stroke_1_pressed,
+            border_width: 1.0,
         },
         // subtle:文字用 foreground2,hover 时加深到 foreground1。
         Appearance::Subtle => ButtonColors {
@@ -240,6 +337,7 @@ fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonC
                 _ => accent_soft,
             },
             pressed_border: none,
+            border_width: 1.0,
         },
         // transparent:hover 时文字转品牌色(Fluent 的 Foreground2BrandHover)。
         Appearance::Transparent => ButtonColors {
@@ -251,6 +349,7 @@ fn resolve(appearance: Appearance, color: ButtonColor, theme: &Theme) -> ButtonC
             hover_border: none,
             pressed_bg: none,
             pressed_border: none,
+            border_width: 1.0,
         },
     }
 }
@@ -270,6 +369,15 @@ pub struct Button {
     icon_position: IconPosition,
     tooltip: Option<SharedString>,
     on_click: Option<ClickHandler>,
+    /// ToggleButton 的选中态(复用 Button 的绘制逻辑)。
+    checked: bool,
+    /// ToggleButton 的 `isAccessible`。
+    accessible_checked: bool,
+    /// CompoundButton 的第二行文字。
+    secondary_content: Option<SharedString>,
+    /// MenuButton 的后置下拉箭头。
+    menu_icon: bool,
+    split: SplitPart,
 }
 
 impl Button {
@@ -287,6 +395,11 @@ impl Button {
             icon_position: IconPosition::Before,
             tooltip: None,
             on_click: None,
+            checked: false,
+            accessible_checked: false,
+            secondary_content: None,
+            menu_icon: false,
+            split: SplitPart::None,
         }
     }
 
@@ -400,7 +513,14 @@ impl RenderOnce for Button {
             ButtonShape::Circular => theme.radius(Radius::Circular),
             ButtonShape::Square => theme.radius(Radius::None),
         };
-        let role = size.text_role().style();
+        let compound = self.secondary_content.is_some();
+        let split = self.split;
+        let split_menu = split == SplitPart::Menu;
+        let role = if compound && size != ControlSize::Large {
+            TextRole::Body1Strong.style()
+        } else {
+            size.text_role().style()
+        };
         let inactive = self.disabled || self.disabled_focusable;
         let base_disabled = inactive && !self.disabled_focusable;
 
@@ -437,36 +557,76 @@ impl RenderOnce for Button {
                 hover_border: Color::TRANSPARENT,
                 pressed_bg: theme.colors.neutral_background_disabled,
                 pressed_border: Color::TRANSPARENT,
+                border_width: 1.0,
             }
         } else {
-            resolve(self.appearance, self.color, &theme)
+            resolve(
+                self.appearance,
+                self.color,
+                &theme,
+                self.checked,
+                self.accessible_checked,
+            )
         };
 
         let focus_color = theme.colors.stroke_focus_2;
         let family = theme.font_family;
         let text_size = px(role.size());
         let line_height = px(role.line_height());
-        // Fluent 的 small 按钮字重是 Regular,medium/large 才是 Semibold。
-        let weight = if size == ControlSize::Small {
+        // Fluent 的 small 按钮字重是 Regular,medium/large 才是 Semibold;
+        // CompoundButton 的 small 仍用 semibold(字号由 compound 规则覆盖)。
+        let weight = if !compound && size == ControlSize::Small {
             FontWeight::from(400.0)
         } else {
             FontWeight::from(role.weight.value() as f32)
         };
         let has_label = !self.label.is_empty();
-        let icon_only = self.icon.is_some() && !has_label;
-        // 图标 20/20/24px;与文字的间距 4/6/6。
-        let icon_size = if size == ControlSize::Large { 24.0 } else { 20.0 };
-        let icon_gap = if size == ControlSize::Small { 4.0 } else { 6.0 };
-        // minWidth:带文字 64/96;icon-only 24/32/40(Fluent 的 icon-only 是固定宽)。
-        let (min_width, max_width, padding_h) = if icon_only {
+        let icon_only = split_menu || (self.icon.is_some() && !has_label);
+        // 图标:普通 20/20/24,compound 40;与文字间距 4/6/6,compound 12。
+        let icon_size = if compound {
+            40.0
+        } else if size == ControlSize::Large {
+            24.0
+        } else {
+            20.0
+        };
+        let icon_gap = if compound {
+            12.0
+        } else if size == ControlSize::Small {
+            4.0
+        } else {
+            6.0
+        };
+        // minWidth:带文字 64/96;icon-only 24/32/40;split 的菜单段也按 24/32/40。
+        let (min_width, max_width) = if split_menu || icon_only {
             match size {
-                ControlSize::Small => (24.0, Some(24.0), 1.0),
-                ControlSize::Medium => (32.0, Some(32.0), 5.0),
-                ControlSize::Large => (40.0, Some(40.0), 7.0),
+                ControlSize::Small => (24.0, Some(24.0)),
+                ControlSize::Medium => (32.0, Some(32.0)),
+                ControlSize::Large => (40.0, Some(40.0)),
             }
         } else {
             let w = if size == ControlSize::Small { 64.0 } else { 96.0 };
-            (w, None, size.padding_horizontal())
+            (w, None)
+        };
+        // (top, right, bottom, left)
+        let padding_edges = if split_menu {
+            (0.0, 0.0, 0.0, 0.0)
+        } else if compound {
+            match size {
+                ControlSize::Small => (8.0, 8.0, 10.0, 8.0),
+                ControlSize::Medium => (14.0, 12.0, 16.0, 12.0),
+                ControlSize::Large => (18.0, 16.0, 20.0, 16.0),
+            }
+        } else if icon_only {
+            let p = match size {
+                ControlSize::Small => 1.0,
+                ControlSize::Medium => 5.0,
+                ControlSize::Large => 7.0,
+            };
+            (0.0, p, 0.0, p)
+        } else {
+            let p = size.padding_horizontal();
+            (0.0, p, 0.0, p)
         };
         let label = self.label.clone();
         let icon_position = self.icon_position;
@@ -480,6 +640,34 @@ impl RenderOnce for Button {
         let bg_states = (colors.bg, colors.hover_bg, colors.pressed_bg);
         let border_states = (colors.border, colors.hover_border, colors.pressed_border);
         let fg_states = (fg, hover_fg, hover_fg);
+        let c = &theme.colors;
+        let sec_states = if inactive {
+            (
+                c.neutral_foreground_disabled,
+                c.neutral_foreground_disabled,
+                c.neutral_foreground_disabled,
+            )
+        } else if self.accessible_checked || self.appearance == Appearance::Primary {
+            (
+                c.neutral_foreground_on_brand,
+                c.neutral_foreground_on_brand,
+                c.neutral_foreground_on_brand,
+            )
+        } else if self.appearance == Appearance::Transparent {
+            (
+                c.neutral_foreground_2,
+                c.neutral_foreground_2_brand_hover,
+                c.neutral_foreground_2_brand_pressed,
+            )
+        } else {
+            (
+                c.neutral_foreground_2,
+                c.neutral_foreground_2_hover,
+                c.neutral_foreground_2_pressed,
+            )
+        };
+        let secondary = self.secondary_content.clone();
+        let menu_icon = self.menu_icon;
 
         let button_id = self.id.clone();
         let tooltip = self.tooltip.clone();
@@ -608,15 +796,64 @@ impl RenderOnce for Button {
         {
             let s = button.style();
             s.background = Some(background.hsla().into());
-            s.border_widths = border_refinement(1.0);
+            s.border_widths = border_refinement(colors.border_width);
+            // SplitButton 的菜单段去掉左边框,分隔线由下面单独绘制。
+            if split_menu {
+                s.border_widths.left = Some(px(0.0).into());
+            }
             s.border_color = Some(border_color.hsla());
             s.corner_radii = corners_refinement(radius);
-            s.padding = padding_refinement(0.0, padding_h);
-            s.size.height = Some(px(size.height()).into());
+            // SplitButton:主按钮去右圆角,菜单段去左圆角。
+            match split {
+                SplitPart::Primary => {
+                    s.corner_radii.top_right = Some(px(0.0).into());
+                    s.corner_radii.bottom_right = Some(px(0.0).into());
+                }
+                SplitPart::Menu => {
+                    s.corner_radii.top_left = Some(px(0.0).into());
+                    s.corner_radii.bottom_left = Some(px(0.0).into());
+                }
+                SplitPart::None => {}
+            }
+            let (pt, pr, pb, pl) = padding_edges;
+            s.padding.top = Some(px(pt).into());
+            s.padding.right = Some(px(pr).into());
+            s.padding.bottom = Some(px(pb).into());
+            s.padding.left = Some(px(pl).into());
+            if !compound {
+                s.size.height = Some(px(size.height()).into());
+            }
             s.min_size.width = Some(px(min_width).into());
             if let Some(max) = max_width {
                 s.max_size.width = Some(px(max).into());
             }
+            // isAccessible + primary 的选中态有一圈 1px 反色内描边。
+            if self.checked && self.accessible_checked && self.appearance == Appearance::Primary {
+                s.box_shadow = Some(vec![gpui::BoxShadow {
+                    color: theme.colors.neutral_foreground_on_brand.hsla(),
+                    offset: gpui::point(px(0.0), px(0.0)),
+                    blur_radius: px(0.0),
+                    spread_radius: px(1.0),
+                    inset: true,
+                }]);
+            }
+        }
+
+        if split_menu {
+            let divider = if self.appearance == Appearance::Primary {
+                theme.colors.neutral_foreground_on_brand
+            } else if matches!(self.appearance, Appearance::Secondary | Appearance::Outline) {
+                theme.colors.neutral_stroke_1
+            } else {
+                Color::TRANSPARENT
+            };
+            button = button.child(div().absolute().style_with(move |s| {
+                s.inset.left = Some(px(0.0).into());
+                s.inset.top = Some(px(0.0).into());
+                s.inset.bottom = Some(px(0.0).into());
+                s.size.width = Some(px(1.0).into());
+                s.background = Some(divider.hsla().into());
+            }));
         }
 
         // 文字色与背景同步插值,避免背景在渐变而文字瞬间跳色。
@@ -643,13 +880,52 @@ impl RenderOnce for Button {
             );
         }
         if has_label {
+            let label_el = div()
+                .font_family(family)
+                .text_size(text_size)
+                .line_height(line_height)
+                .font_weight(weight)
+                .child(label);
+            if let Some(secondary) = secondary {
+                // CompoundButton:主文字 + 第二行说明,整体左对齐。
+                let sec_size = if size == ControlSize::Large { 14.0 } else { 12.0 };
+                let sec_color = lerp3(sec_states, value);
+                content = content.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_start()
+                        .child(label_el)
+                        .child(
+                            div()
+                                .font_family(family)
+                                .text_size(px(sec_size))
+                                .line_height(px(sec_size))
+                                .font_weight(FontWeight::from(400.0))
+                                .text_color(sec_color.hsla())
+                                .child(secondary),
+                        ),
+                );
+            } else {
+                content = content.child(label_el);
+            }
+        }
+        if menu_icon {
+            let chev = if size == ControlSize::Large { 16.0 } else { 12.0 };
+            let margin_left = if has_label { 4.0 } else { 0.0 };
             content = content.child(
                 div()
-                    .font_family(family)
-                    .text_size(text_size)
-                    .line_height(line_height)
-                    .font_weight(weight)
-                    .child(label),
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .line_height(gpui::relative(1.0))
+                    .text_size(px(chev))
+                    .style_with(move |s| {
+                        s.size.width = Some(px(chev).into());
+                        s.size.height = Some(px(chev).into());
+                        s.margin.left = Some(px(margin_left).into());
+                    })
+                    .child("▾"),
             );
         }
         if let Some(icon) = after_icon {
@@ -670,6 +946,360 @@ impl RenderOnce for Button {
             );
         }
         button.child(content)
+    }
+}
+
+
+// ---------------------------------------------------------------------------
+// 按钮家族:wrapper 复用 Button 的绘制与交互
+// ---------------------------------------------------------------------------
+
+/// 切换按钮。`checked` 时使用 Fluent 的 selected 配色。
+#[derive(IntoElement)]
+pub struct ToggleButton {
+    button: Button,
+}
+
+impl ToggleButton {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            button: Button::new(id),
+        }
+    }
+
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.button = self.button.label(label);
+        self
+    }
+
+    pub fn appearance(mut self, appearance: Appearance) -> Self {
+        self.button = self.button.appearance(appearance);
+        self
+    }
+
+    pub fn color(mut self, color: ButtonColor) -> Self {
+        self.button = self.button.color(color);
+        self
+    }
+
+    pub fn shape(mut self, shape: ButtonShape) -> Self {
+        self.button = self.button.shape(shape);
+        self
+    }
+
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.button = self.button.size(size);
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.button = self.button.disabled(disabled);
+        self
+    }
+
+    pub fn disabled_focusable(mut self, disabled_focusable: bool) -> Self {
+        self.button = self.button.disabled_focusable(disabled_focusable);
+        self
+    }
+
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.button = self.button.icon(icon);
+        self
+    }
+
+    pub fn icon_position(mut self, position: IconPosition) -> Self {
+        self.button = self.button.icon_position(position);
+        self
+    }
+
+    pub fn tooltip_text(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.button = self.button.tooltip_text(tooltip);
+        self
+    }
+
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.button = self.button.on_click(handler);
+        self
+    }
+
+    /// `checked`:选中态。
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.button.checked = checked;
+        self
+    }
+
+    /// `isAccessible`:选中态改用品牌填充,与普通按钮有足够对比度。
+    pub fn is_accessible(mut self, accessible: bool) -> Self {
+        self.button.accessible_checked = accessible;
+        self
+    }
+}
+
+impl RenderOnce for ToggleButton {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        self.button
+    }
+}
+
+/// 双行按钮:主文字 + 第二行说明。
+#[derive(IntoElement)]
+pub struct CompoundButton {
+    button: Button,
+}
+
+impl CompoundButton {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            button: Button::new(id),
+        }
+    }
+
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.button = self.button.label(label);
+        self
+    }
+
+    /// `secondaryContent`:第二行说明。
+    pub fn secondary_content(mut self, text: impl Into<SharedString>) -> Self {
+        self.button.secondary_content = Some(text.into());
+        self
+    }
+
+    pub fn appearance(mut self, appearance: Appearance) -> Self {
+        self.button = self.button.appearance(appearance);
+        self
+    }
+
+    pub fn shape(mut self, shape: ButtonShape) -> Self {
+        self.button = self.button.shape(shape);
+        self
+    }
+
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.button = self.button.size(size);
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.button = self.button.disabled(disabled);
+        self
+    }
+
+    pub fn disabled_focusable(mut self, disabled_focusable: bool) -> Self {
+        self.button = self.button.disabled_focusable(disabled_focusable);
+        self
+    }
+
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.button = self.button.icon(icon);
+        self
+    }
+
+    pub fn icon_position(mut self, position: IconPosition) -> Self {
+        self.button = self.button.icon_position(position);
+        self
+    }
+
+    pub fn tooltip_text(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.button = self.button.tooltip_text(tooltip);
+        self
+    }
+
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.button = self.button.on_click(handler);
+        self
+    }
+}
+
+impl RenderOnce for CompoundButton {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        self.button
+    }
+}
+
+/// 菜单按钮:文字/图标后跟一个小的下拉箭头;展开时用 selected 配色。
+#[derive(IntoElement)]
+pub struct MenuButton {
+    button: Button,
+}
+
+impl MenuButton {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        let mut button = Button::new(id);
+        button.menu_icon = true;
+        button.icon_position = IconPosition::Before;
+        Self { button }
+    }
+
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.button = self.button.label(label);
+        self
+    }
+
+    pub fn appearance(mut self, appearance: Appearance) -> Self {
+        self.button = self.button.appearance(appearance);
+        self
+    }
+
+    pub fn shape(mut self, shape: ButtonShape) -> Self {
+        self.button = self.button.shape(shape);
+        self
+    }
+
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.button = self.button.size(size);
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.button = self.button.disabled(disabled);
+        self
+    }
+
+    pub fn disabled_focusable(mut self, disabled_focusable: bool) -> Self {
+        self.button = self.button.disabled_focusable(disabled_focusable);
+        self
+    }
+
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.button = self.button.icon(icon);
+        self
+    }
+
+    pub fn tooltip_text(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.button = self.button.tooltip_text(tooltip);
+        self
+    }
+
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.button = self.button.on_click(handler);
+        self
+    }
+
+    /// 菜单是否展开(展开时用 selected 配色)。
+    pub fn expanded(mut self, expanded: bool) -> Self {
+        self.button.checked = expanded;
+        self
+    }
+}
+
+impl RenderOnce for MenuButton {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        self.button
+    }
+}
+
+/// 主操作 + 菜单的组合按钮。
+#[derive(IntoElement)]
+pub struct SplitButton {
+    primary: Button,
+    menu: Button,
+}
+
+impl SplitButton {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        let id: ElementId = id.into();
+        let menu_id = ElementId::NamedChild(
+            std::sync::Arc::new(id.clone()),
+            "menu".into(),
+        );
+        let mut primary = Button::new(id);
+        primary.split = SplitPart::Primary;
+        let mut menu = Button::new(menu_id);
+        menu.menu_icon = true;
+        menu.split = SplitPart::Menu;
+        menu.icon_position = IconPosition::Before;
+        Self { primary, menu }
+    }
+
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.primary = self.primary.label(label);
+        self
+    }
+
+    pub fn appearance(mut self, appearance: Appearance) -> Self {
+        self.primary = self.primary.appearance(appearance);
+        self.menu = self.menu.appearance(appearance);
+        self
+    }
+
+    pub fn shape(mut self, shape: ButtonShape) -> Self {
+        self.primary = self.primary.shape(shape);
+        self.menu = self.menu.shape(shape);
+        self
+    }
+
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.primary = self.primary.size(size);
+        self.menu = self.menu.size(size);
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.primary = self.primary.disabled(disabled);
+        self.menu = self.menu.disabled(disabled);
+        self
+    }
+
+    pub fn disabled_focusable(mut self, disabled_focusable: bool) -> Self {
+        self.primary = self.primary.disabled_focusable(disabled_focusable);
+        self.menu = self.menu.disabled_focusable(disabled_focusable);
+        self
+    }
+
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.primary = self.primary.icon(icon);
+        self
+    }
+
+    pub fn icon_position(mut self, position: IconPosition) -> Self {
+        self.primary = self.primary.icon_position(position);
+        self
+    }
+
+    /// 主操作的点击回调。
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.primary = self.primary.on_click(handler);
+        self
+    }
+
+    pub fn color(mut self, color: ButtonColor) -> Self {
+        self.primary = self.primary.color(color);
+        self.menu = self.menu.color(color);
+        self
+    }
+
+    /// 品牌实心 SplitButton(appearance primary + color brand)。
+    pub fn primary(self) -> Self {
+        self.appearance(Appearance::Primary)
+            .color(ButtonColor::Brand)
+    }
+
+    /// 菜单按钮的点击回调(通常用来开 Popover)。
+    pub fn on_menu_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.menu = self.menu.on_click(handler);
+        self
+    }
+}
+
+impl RenderOnce for SplitButton {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        div().flex().flex_row().child(self.primary).child(self.menu)
     }
 }
 

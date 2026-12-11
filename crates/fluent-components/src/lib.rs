@@ -31,7 +31,10 @@ pub use badge::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, CounterBadge, PresenceBadge,
     PresenceSize, PresenceStatus,
 };
-pub use button::{Appearance, Button, ButtonColor, ButtonShape, IconPosition};
+pub use button::{
+    Appearance, Button, ButtonColor, ButtonShape, CompoundButton, IconPosition, MenuButton,
+    SplitButton, ToggleButton,
+};
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
 pub use divider::{Divider, DividerAlignContent, DividerAppearance, Orientation};
 pub use skeleton::{Skeleton, SkeletonAppearance, SkeletonShape};

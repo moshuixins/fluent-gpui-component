@@ -56,6 +56,10 @@ pub struct SemanticColors {
     pub neutral_foreground_1_selected: Color,
     pub neutral_foreground_2_hover: Color,
     pub neutral_foreground_2_pressed: Color,
+    pub neutral_foreground_2_selected: Color,
+    pub neutral_foreground_2_brand_selected: Color,
+    pub neutral_foreground_2_brand_hover: Color,
+    pub neutral_foreground_2_brand_pressed: Color,
 
     // ---- 背景 colorNeutralBackground* ----
     pub neutral_background_1: Color,
@@ -182,6 +186,10 @@ impl SemanticColors {
             neutral_foreground_1_selected: grey(14),
             neutral_foreground_2_hover: grey(14),
             neutral_foreground_2_pressed: grey(14),
+            neutral_foreground_2_selected: grey(14),
+            neutral_foreground_2_brand_selected: b(BrandShade::S80),
+            neutral_foreground_2_brand_hover: b(BrandShade::S80),
+            neutral_foreground_2_brand_pressed: b(BrandShade::S70),
 
             neutral_background_1: Color::WHITE,
             neutral_background_1_hover: grey(96),
@@ -286,6 +294,10 @@ impl SemanticColors {
             neutral_foreground_1_selected: Color::WHITE,
             neutral_foreground_2_hover: Color::WHITE,
             neutral_foreground_2_pressed: Color::WHITE,
+            neutral_foreground_2_selected: Color::WHITE,
+            neutral_foreground_2_brand_selected: b(BrandShade::S100),
+            neutral_foreground_2_brand_hover: b(BrandShade::S100),
+            neutral_foreground_2_brand_pressed: b(BrandShade::S90),
 
             neutral_background_1: grey(16),
             neutral_background_1_hover: grey(24),
