@@ -273,7 +273,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Card` | 圆角 2 / 4 / 6;gap 与 padding 同值;filled 用 shadow4,outline/subtle 无阴影 |
 | `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;shadow8;显示延迟 250ms(官方 `showDelay`) |
 | `Popover` | 半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入(滑动因无 transform 未做) |
-| `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘 |
+| `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;新增 `MenuItem` 的 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)与 `MenuGroupHeader`(32 高、12px semibold) |
 | `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入(缩放 0.85→1 因无 transform 未做) |
 | `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
 | `Text` | 逐档核对官方 `typographyStyles`:100–600 的字号/行高 10/14、12/16、14/20、16/22、20/28、24/32 全部一致;weight regular/medium/semibold/bold、font base/monospace/numeric 也对齐。gpui 没有 text-justify,`align="justify"` 退化为 start |
@@ -284,7 +284,8 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | 弃用的 shadow 外观 | `filled-darker-shadow` / `filled-lighter-shadow` 未实现(官方已标记 deprecated) |
 | Textarea 的 underline | Fluent 的 Textarea 本身没有 underline;传入会得到无描边透明框 |
 | Tabs 胶囊外观 | `subtle-circular` / `filled-circular` 未实现 |
-| 图标 | Tooltip 箭头、菜单 checkmark/子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
+| 图标 | Tooltip 箭头、菜单 checkmark 的图标字形(用 ✓/● 文字代替)、子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
+| 菜单子菜单 | `MenuItem` 的 `submenuIndicator` / 子菜单宿主未实现 |
 
 ### 动效与交互态
 

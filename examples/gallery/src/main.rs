@@ -12,7 +12,8 @@ use fluent_base::{
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
     Checkbox, CheckboxShape, CheckboxSize, Checked, Dialog, Divider, DividerAlignContent, Field,
-    IconPosition, InputAppearance, LabelPosition, Menu, NumberInput, OtpInput, Popover, Progress, Radio,
+    IconPosition, InputAppearance, LabelPosition, Menu, MenuItem, NumberInput, OtpInput, Popover,
+    Progress, Radio,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, Text, TextInput, TextSize, TextWeight, Textarea,
     ValidationState,
@@ -649,9 +650,20 @@ impl Gallery {
                         .padding(4.0)
                         .content(|_, _| {
                             Menu::new("demo-menu")
+                                .group_header("File")
                                 .action("New file", |_, _, _| {})
                                 .action("Open…", |_, _, _| {})
-                                .action("Save", |_, _, _| {})
+                                .push(
+                                    MenuItem::new("Export")
+                                        .secondary_text("PDF")
+                                        .sub_text("作为 PDF 导出")
+                                        .on_click(|_, _, _| {}),
+                                )
+                                .separator()
+                                .group_header("View")
+                                .checkbox("Show grid", true, |_, _| {})
+                                .radio("Comfortable", true, |_| {})
+                                .switch("Sync scroll", false, |_, _| {})
                                 .separator()
                                 .action("Delete", |_, _, _| {})
                                 .into_any_element()
