@@ -45,6 +45,11 @@ pub fn init(cx: &mut App) {
         gpui::KeyBinding::new("space", gpui::NoAction, Some("Popover > ComboboxInput")),
         gpui::KeyBinding::new("enter", gpui::NoAction, Some("Popover > ComboboxInput")),
         gpui::KeyBinding::new("escape", gpui::NoAction, Some("Popover > ComboboxInput")),
+        // DatePicker 的只读输入框自己处理 Enter/Space;Escape 也自己收起,
+        // 避免 Popover 触发器先把按键吞掉。
+        gpui::KeyBinding::new("space", gpui::NoAction, Some("Popover > DatePickerInput")),
+        gpui::KeyBinding::new("enter", gpui::NoAction, Some("Popover > DatePickerInput")),
+        gpui::KeyBinding::new("escape", gpui::NoAction, Some("Popover > DatePickerInput")),
     ]);
     cx.set_global(ThemeGlobal(Theme::light()));
 }

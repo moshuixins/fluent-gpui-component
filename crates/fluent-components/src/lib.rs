@@ -11,6 +11,7 @@ pub mod breadcrumb;
 pub mod button;
 pub mod calendar;
 pub mod card;
+pub mod date_picker;
 pub mod carousel;
 pub mod color_picker;
 pub mod combobox;
@@ -74,6 +75,7 @@ pub use calendar::{
     Calendar, CalendarDate, CalendarView, DateRangeType, DayOfWeek, FirstWeekOfYear,
 };
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
+pub use date_picker::{DatePicker, DatePickerValidationError};
 pub use carousel::{
     Carousel, CarouselAlign, CarouselAppearance, CarouselCard, CarouselGroupSize, CarouselMotion,
     CarouselNavAppearance, CarouselNavLayout,

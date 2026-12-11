@@ -18,7 +18,8 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, List, ListItem,
+    Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
+    ListItem,
     ListSelectionMode,
     Overflow,
     OverflowItem, Rating, Select, Table, TableColumn, TableRow,
@@ -1995,4 +1996,114 @@ fn calendar_respects_bounds_and_week_ranges(cx: &mut TestAppContext) {
         &[calendar_date(2026, 12, 12)],
         "selecting a day in week mode reports the clicked date"
     );
+}
+
+// ---------------------------------------------------------------------------
+// DatePicker:点击打开、选日关闭、Esc 与 Enter
+// ---------------------------------------------------------------------------
+
+struct DatePickerHarness {
+    selections: Rc<RefCell<Vec<CalendarDate>>>,
+}
+
+impl Render for DatePickerHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let selections = self.selections.clone();
+        div().size_full().child(
+            DatePicker::new("date-picker-test")
+                .today(calendar_date(2026, 12, 12))
+                .default_value(calendar_date(2026, 12, 12))
+                .width(240.0)
+                .on_select_date(move |date, _, _| selections.borrow_mut().push(date)),
+        )
+    }
+}
+
+#[gpui::test]
+fn date_picker_opens_selects_and_reopens(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| DatePickerHarness {
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("date-picker").expect("date picker field");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("calendar").is_some(),
+        "clicking the field opens the calendar"
+    );
+
+    let day = cx
+        .debug_bounds("calendar-day-2026-12-20")
+        .expect("calendar day");
+    cx.simulate_click(day.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*selections.borrow(), &[calendar_date(2026, 12, 20)]);
+    assert!(
+        cx.debug_bounds("calendar").is_none(),
+        "selecting a date closes the popup"
+    );
+
+    let field = cx.debug_bounds("date-picker").expect("date picker field");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar").is_none(), "Esc closes the popup");
+
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("calendar").is_some(),
+        "Enter on the focused field reopens the calendar"
+    );
+}
+
+#[gpui::test]
+fn date_picker_accepts_typed_dates(cx: &mut TestAppContext) {
+    struct TextHarness {
+        selections: Rc<RefCell<Vec<CalendarDate>>>,
+    }
+
+    impl Render for TextHarness {
+        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            let selections = self.selections.clone();
+            div().size_full().child(
+                DatePicker::new("date-picker-text-test")
+                    .today(calendar_date(2026, 12, 12))
+                    .allow_text_input(true)
+                    .width(240.0)
+                    .on_select_date(move |date, _, _| selections.borrow_mut().push(date)),
+            )
+        }
+    }
+
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| TextHarness {
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("date-picker").expect("field");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_input("1/5/2027");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last(),
+        Some(&calendar_date(2027, 1, 5)),
+        "typed date is parsed and committed on Enter"
+    );
+    assert!(cx.debug_bounds("calendar").is_none());
 }
