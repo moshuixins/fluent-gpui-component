@@ -25,6 +25,7 @@ pub use gpui_base::{
     Toolbar as BaseToolbar, Checkbox as BaseCheckbox, CheckboxIndicator as BaseCheckboxIndicator,
     AlertDialog as BaseAlertDialog, Dialog as BaseDialog, Input as BaseInput, Link as BaseLink,
     Popover as BasePopover, Radio as BaseRadio,
+    Sheet as BaseSheet,
     RadioGroup as BaseRadioGroup, Root as BaseRoot,
     Switch as BaseSwitch, SwitchThumb, SwitchTrack,
 };

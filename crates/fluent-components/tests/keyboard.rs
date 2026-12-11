@@ -13,7 +13,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
-    Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Checkbox, Checked, Combobox, Dropdown,
+    Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Checkbox, Checked, Combobox, Drawer,
+    Dropdown,
     DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select, Slider, Switch, ToastHost,
     ToastOptions,
 };
@@ -929,4 +930,46 @@ fn toast_auto_dismisses(cx: &mut TestAppContext) {
         cx.debug_bounds("toast").is_none(),
         "auto timeout and exit remove the toast"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Drawer:遮罩点击请求关闭
+// ---------------------------------------------------------------------------
+
+struct DrawerHarness {
+    closes: Rc<RefCell<Vec<bool>>>,
+}
+
+impl Render for DrawerHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let closes = self.closes.clone();
+        div().size_full().child(
+            Drawer::new("drawer-test")
+                .open(true)
+                .title("Settings")
+                .child(div().child("Drawer body"))
+                .on_open_change(move |open, _, _| closes.borrow_mut().push(open)),
+        )
+    }
+}
+
+#[gpui::test]
+fn drawer_scrim_click_requests_close(cx: &mut TestAppContext) {
+    cx.update(init);
+    let closes = Rc::new(RefCell::new(Vec::new()));
+    let closes_for_view = closes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| DrawerHarness {
+            closes: closes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("drawer-panel").is_some(),
+        "open drawer renders its panel"
+    );
+    cx.simulate_click(gpui::point(px(10.0), px(10.0)), Modifiers::default());
+    assert_eq!(&*closes.borrow(), &[false], "scrim click asks to close");
 }

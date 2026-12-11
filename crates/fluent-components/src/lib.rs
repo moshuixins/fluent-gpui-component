@@ -11,6 +11,7 @@ pub mod button;
 pub mod card;
 pub mod combobox;
 pub mod divider;
+pub mod drawer;
 pub mod dropdown;
 pub mod alert_dialog;
 pub mod dialog;
@@ -59,6 +60,7 @@ pub use button::{
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
 pub use combobox::Combobox;
 pub use divider::{Divider, DividerAlignContent, DividerAppearance, Orientation};
+pub use drawer::{Drawer, DrawerPosition, DrawerSize};
 pub use dropdown::{Dropdown, DropdownOptionSelect};
 pub use skeleton::{Skeleton, SkeletonAppearance, SkeletonShape};
 pub use slider::{Slider, SliderSize};

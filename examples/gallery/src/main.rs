@@ -13,7 +13,8 @@ use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
     Accordion, AccordionItem, AccordionSize, Avatar, AvatarColor, AvatarShape, AvatarSize,
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
-    CompoundButton, Dialog, Divider, DividerAlignContent, Dropdown, Field,
+    CompoundButton, Dialog, Divider, DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
+    Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
     NumberInput, OtpInput, Persona, Popover, SelectOption, Tag, TagAppearance, TagShape, TagSize,
@@ -42,6 +43,7 @@ struct Gallery {
     /// 受控 Slider 的当前值。
     slider_value: f32,
     toaster: Entity<ToastHost>,
+    drawer_open: bool,
     /// 三个输入框组件(Entity:它们要随焦点自行重绘)。
     text_inputs: Vec<Entity<TextInput>>,
     textarea_field: Entity<Textarea>,
@@ -1007,11 +1009,60 @@ impl Render for Gallery {
             .child(header)
             .child(card);
 
+        let entity_drawer_close = cx.entity();
+        let entity_drawer_cancel = cx.entity();
+        let drawer = Drawer::new("drawer-demo")
+            .open(self.drawer_open)
+            .position(DrawerPosition::End)
+            .size(DrawerSize::Medium)
+            .title("Settings")
+            .separator(true)
+            .child(muted(
+                "Drawers trap focus, close on Escape or a scrim click, and restore focus.",
+                &theme,
+            ))
+            .child(
+                Field::new()
+                    .label("Display name")
+                    .child(self.text_inputs[0].clone()),
+            )
+            .footer(
+                Button::new("drawer-cancel")
+                    .label("Cancel")
+                    .on_click(move |_, _, cx| {
+                        entity_drawer_cancel.update(cx, |this, cx| {
+                            this.drawer_open = false;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .footer(
+                Button::new("drawer-apply")
+                    .label("Apply")
+                    .primary()
+                    .on_click(move |_, _, cx| {
+                        entity_drawer_close.update(cx, |this, cx| {
+                            this.drawer_open = false;
+                            cx.notify();
+                        });
+                    }),
+            )
+            .on_open_change({
+                let entity = cx.entity();
+                move |open, _, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.drawer_open = open;
+                        cx.notify();
+                    });
+                }
+            });
+
         // Toast 宿主放在滚动容器外,否则滚动后 toast 会跟着内容跑出窗口。
         div()
             .size_full()
             .relative()
             .child(scroll)
+            .child(drawer)
             .child(self.toaster.clone())
     }
 }
@@ -1090,6 +1141,7 @@ fn main() {
                     select_value: "banana".into(),
                     slider_value: 40.0,
                     toaster,
+                    drawer_open: false,
                     text_inputs,
                     textarea_field,
                     number_field,
@@ -1255,7 +1307,17 @@ impl Gallery {
         let toaster_info = self.toaster.clone();
         let toaster_success = self.toaster.clone();
         let toaster_error = self.toaster.clone();
+        let entity_drawer = cx.entity();
         let toast_buttons = row(vec![
+            Button::new("open-drawer")
+                .label("Open drawer")
+                .on_click(move |_, _, cx| {
+                    entity_drawer.update(cx, |this, cx| {
+                        this.drawer_open = true;
+                        cx.notify();
+                    });
+                })
+                .into_any_element(),
             Button::new("toast-info")
                 .label("Toast info")
                 .subtle()

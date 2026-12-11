@@ -283,6 +283,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Tag` | appearance filled / outline / brand、size extra-small / small / medium、shape rounded / circular;`icon`、`secondary_text`、`dismissible` + `on_dismiss`;filled 用 NeutralBackground3,outline 用 1px NeutralStroke1 |
 | `MessageBar` | intent info / success / warning / error、layout singleline / multiline、shape rounded / square;标题、正文、操作槽、关闭按钮;底色用 status subtle 背景,图标用字形近似 |
 | `Toast` / `ToastHost` | 命令式队列:show(options) / dismiss / dismissAll;intent info/success/warning/error、title/body/action、timeout(默认 5s,None 常驻);320px、shadow16、淡入淡出;最多保留 5 条。已知差异:无高度/位移动画,悬停暂停未做 |
+| `Drawer` | open / position start·end·bottom / size 320·592·940·full / title / separator / closable;焦点陷阱、Esc、遮罩关闭与焦点归还复用 gpui-base Sheet;面板 400ms 从停靠侧滑入(inset 动画)。已知差异:关闭即时,无退场动画 |
 | `Accordion` | collapsible / multiple / openItems / defaultOpenItems / onToggle(value, open, openItems);appearance transparent / filled / subtle、size 32/44/56、图标 start/end;面板 200ms 淡入(高度收起为即时,已知动效差异) |
 | `Breadcrumb` | size small(24)/ medium(32)/ large(40)、可替换 divider;item 支持 icon / href / current / disabled / on_click;非当前项 Tab 可达并出焦点环,hover 下划线 |
 | `Select` | 与 Input 同源的 appearance × size、invalid / disabled;`value` / `defaultValue` / `onChange`;自绘 Listbox(4px 圆角、shadow16、宽度跟随触发器);Down/Up 打开并移动高亮,Home/End 与字母 typeahead,Enter/Space 提交,Esc 取消并归还焦点 |
@@ -411,10 +412,10 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`OtpInput`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`Persona`、`Tag`、`MessageBar`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式)、`ToastHost` |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`OtpInput`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`Persona`、`Tag`、`MessageBar`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Drawer`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 21 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 22 个集成测试覆盖。
 
 ### 已知限制
 
