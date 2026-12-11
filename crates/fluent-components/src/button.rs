@@ -534,6 +534,8 @@ impl RenderOnce for Button {
                     .flex()
                     .items_center()
                     .justify_center()
+                    .line_height(gpui::relative(1.0))
+                    .text_color(text_color.hsla())
                     .style_with(move |s| {
                         s.size.width = Some(px(icon_size).into());
                         s.size.height = Some(px(icon_size).into());
@@ -561,6 +563,8 @@ impl RenderOnce for Button {
                     .flex()
                     .items_center()
                     .justify_center()
+                    .line_height(gpui::relative(1.0))
+                    .text_color(text_color.hsla())
                     .style_with(move |s| {
                         s.size.width = Some(px(icon_size).into());
                         s.size.height = Some(px(icon_size).into());

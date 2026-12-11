@@ -37,8 +37,9 @@ pub(crate) struct InputFrame {
     pub border: Color,
     pub border_width: f32,
     pub radius: f32,
-    /// 底边强调条;`filled-*` 只在聚焦时画。
-    pub underline: Option<(Color, f32)>,
+    /// 未聚焦时的 1px 底边(underline/outline 外观);`filled-*` 为 None。
+    /// 聚焦后的 2px 品牌强调条是独立动画层,不在这里。
+    pub base_underline: Option<(Color, f32)>,
 }
 
 pub(crate) fn frame(
@@ -67,8 +68,8 @@ pub(crate) fn frame(
                 1.0
             },
             radius,
-            // filled-* 禁用时没有底边强调条。
-            underline: if appearance.is_filled() {
+            // filled-* 禁用时没有底边线条。
+            base_underline: if appearance.is_filled() {
                 None
             } else {
                 Some((c.neutral_stroke_disabled, 1.0))
@@ -90,14 +91,10 @@ pub(crate) fn frame(
         base_border
     };
 
-    let underline = if appearance.is_filled() {
-        if focused {
-            Some((c.compound_brand_stroke, 2.0))
-        } else {
-            None
-        }
-    } else if focused {
-        Some((c.compound_brand_stroke, 2.0))
+    // 静态底边:filled-* 没有;outline/underline 未聚焦时 1px accessible,
+    // invalid 时转红。聚焦的 2px 品牌条由组件用 spring 叠在上面。
+    let base_underline = if appearance.is_filled() {
+        None
     } else if invalid {
         Some((c.danger_border_2, 1.0))
     } else {
@@ -109,7 +106,7 @@ pub(crate) fn frame(
         border,
         border_width,
         radius,
-        underline,
+        base_underline,
     }
 }
 

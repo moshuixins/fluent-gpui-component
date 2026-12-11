@@ -29,9 +29,11 @@ use fluent_base::{
 };
 use crate::input_appearance::{self, InputAppearance};
 use gpui::{
-    AnyElement, Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render,
-    SharedString, Styled, Subscription, Window, div, prelude::FluentBuilder as _, px,
+    AnimationExt as _, AnyElement, Entity, Focusable as _, InteractiveElement, IntoElement,
+    ParentElement, Render, SharedString, Styled, Subscription, Window, div,
+    prelude::FluentBuilder as _, px,
 };
+use fluent_tokens::Duration;
 
 /// Fluent 输入框。
 pub struct TextInput {
@@ -242,11 +244,11 @@ impl Render for TextInput {
                 )
             });
 
-        // 底边强调条:outline/underline 常驻;filled-* 只在聚焦时出现。
-        if let Some((color, height)) = frame.underline {
+        // 静态底边(outline/underline):1px,hover 时变深。
+        if let Some((color, height)) = frame.base_underline {
             let mut bar = div().absolute();
             if let Some(hover) = hover_underline {
-                bar = bar.group_hover(group, move |mut s| {
+                bar = bar.group_hover(group.clone(), move |mut s| {
                     s.background = Some(hover.hsla().into());
                     s
                 });
@@ -258,6 +260,36 @@ impl Render for TextInput {
                 s.size.height = Some(px(height).into());
                 s.background = Some(color.hsla().into());
             }));
+        }
+
+        // 聚焦的 2px 品牌强调条:spring 驱动左右 inset,从中心展开/收回,
+        // 对应 Fluent 的 transform: scaleX(0→1) 200ms curveDecelerateMid。
+        if !self.disabled {
+            let brand = theme.colors.compound_brand_stroke;
+            let focus_target = if focused { 1.0 } else { 0.0 };
+            let bar_id = gpui::ElementId::Name(format!("{}-focus-underline", self.id).into());
+            root = root.child(
+                div()
+                    .absolute()
+                    .with_spring(
+                        bar_id,
+                        gpui::SpringAnimation::new(fluent_base::spring_with_damping(
+                            Duration::Normal,
+                            1.0,
+                        ))
+                        .to(focus_target),
+                        move |el, value| {
+                            let f = 0.5 * (1.0 - value);
+                            el.style_with(move |s| {
+                                s.inset.left = Some(gpui::relative(f).into());
+                                s.inset.right = Some(gpui::relative(f).into());
+                                s.inset.bottom = Some(px(0.0).into());
+                                s.size.height = Some(px(2.0).into());
+                                s.background = Some(brand.hsla().into());
+                            })
+                        },
+                    ),
+            );
         }
 
         root

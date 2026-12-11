@@ -298,6 +298,7 @@ Fluent 用 CSS `transition` 达成的效果,gpui 没有对应能力,本库用两
 | Switch thumb 滑动 | 200ms `curveEasyEase`,transform | `with_spring(Duration::Normal)` 定位 thumb,可中断/重定向 |
 | Dialog 遮罩/面板入场 | 250ms `curveDecelerateMid`,opacity + scale | 250ms 淡入(scale 没有 transform,未做) |
 | Popover 入场 | 400ms `curveDecelerateMid`,fade + 10px 方向滑动 | 400ms 淡入(滑动未做) |
+| 输入框底部强调条 | 200ms `curveDecelerateMid`,scaleX(0→1) | 左右 inset 从 50% spring 到 0,从中心展开/收回 |
 | Tab 指示条 | 300ms `curveDecelerateMax`,translate+scale | 测量 tab 位置后,共享指示条用两个 spring(位置/长度)从上一个 tab 滑到新位置 |
 | Checkbox/Radio/Switch 按下 | pressed token 换色 | 用 keyed state 记录 mouse down/up + `window.refresh()`,按下时切到 pressed token(不用 hover 近似) |
 | Spinner / Skeleton / Progress | 1.5s / 3s·1s / 3s 循环 | 已实现(`with_animation`) |

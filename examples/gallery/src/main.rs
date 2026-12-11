@@ -133,7 +133,7 @@ impl Gallery {
                         .into_any_element(),
                     Button::new("icon-after")
                         .label("Open")
-                        .icon(div().child("⌄"))
+                        .icon(div().child("▾"))
                         .icon_position(IconPosition::After)
                         .into_any_element(),
                     Button::new("icon-only")
