@@ -33,6 +33,18 @@ pub fn spring_with_damping(duration: Duration, damping_ratio: f32) -> SpringConf
     SpringConfig::new(omega * omega, 2.0 * damping_ratio * omega, 1.0)
 }
 
+/// 过阻尼弹簧:`damping_ratio > 1` 不会来回振荡,适合颜色过渡 ——
+/// 从 hover 快速按到 pressed 再松开时,不会因为保留速度而冲过目标色。
+///
+/// 这里用 5% 稳定时间 ≈ duration 反推自然频率:
+/// 慢根 `λ = ω0 / (ζ + √(ζ²-1))`,`e^{-λ·duration} = 0.05` → `λ = 3 / duration`。
+pub fn spring_overdamped(duration: Duration, damping_ratio: f32) -> SpringConfig {
+    let seconds = (duration.ms() as f32 / 1000.0).max(0.001);
+    let zeta = damping_ratio.max(1.0);
+    let omega = 3.0 * (zeta + (zeta * zeta - 1.0).sqrt()) / seconds;
+    SpringConfig::new(omega * omega, 2.0 * zeta * omega, 1.0)
+}
+
 /// 把 Fluent 的三次贝塞尔曲线转成 gpui 的 progress → progress 缓动函数。
 ///
 /// 曲线以时间 `x` 为输入、进度 `y` 为输出;这里用二分法反解 `t`,
@@ -91,6 +103,22 @@ mod tests {
             let x = i as f32 / 10.0;
             assert!((f(x) - x).abs() < 1e-4);
         }
+    }
+
+    #[test]
+    fn overdamped_settles_near_duration() {
+        let config = spring_overdamped(Duration::Faster, 2.0);
+        let mut state = gpui::SpringState {
+            position: 0.0,
+            velocity: 0.0,
+        };
+        let dt = 1.0 / 60.0;
+        let mut elapsed = 0.0;
+        while state.position < 0.95 && elapsed < 2.0 {
+            state = config.step(state, 1.0, dt);
+            elapsed += dt;
+        }
+        assert!((0.1..=0.2).contains(&elapsed), "95% at {elapsed}");
     }
 
     #[test]

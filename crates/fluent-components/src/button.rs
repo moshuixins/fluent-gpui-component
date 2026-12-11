@@ -20,7 +20,7 @@
 
 use fluent_base::{
     ActiveTheme, BaseButton, ColorExt, ControlSize, StyleBuilderExt, border_refinement,
-    corners_refinement, padding_refinement, spring,
+    corners_refinement, padding_refinement, spring_overdamped,
 };
 use fluent_tokens::{Color, Duration, Radius, Theme, mix};
 use gpui::{
@@ -423,12 +423,6 @@ impl RenderOnce for Button {
         };
         let fg = colors.fg;
         let hover_fg = colors.hover_fg;
-        // 文字色没有做插值(gpui 没有 transition),随 hover 立即切换。
-        let text_color = if !inactive && state.hovered {
-            hover_fg
-        } else {
-            fg
-        };
 
         let button_id = self.id.clone();
         let tooltip = self.tooltip.clone();
@@ -445,36 +439,60 @@ impl RenderOnce for Button {
                 let up_state = interaction.clone();
                 let out_state = interaction;
                 this.on_hover(move |hovered, window, cx| {
+                    let mut changed = false;
                     hover_state.update(cx, |cell, _| {
                         let mut s = cell.get();
-                        s.hovered = *hovered;
-                        cell.set(s);
+                        if s.hovered != *hovered {
+                            s.hovered = *hovered;
+                            cell.set(s);
+                            changed = true;
+                        }
                     });
-                    window.refresh();
+                    if changed {
+                        window.refresh();
+                    }
                 })
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    let mut changed = false;
                     down_state.update(cx, |cell, _| {
                         let mut s = cell.get();
-                        s.pressed = true;
-                        cell.set(s);
+                        if !s.pressed {
+                            s.pressed = true;
+                            cell.set(s);
+                            changed = true;
+                        }
                     });
-                    window.refresh();
+                    if changed {
+                        window.refresh();
+                    }
                 })
                 .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                    let mut changed = false;
                     up_state.update(cx, |cell, _| {
                         let mut s = cell.get();
-                        s.pressed = false;
-                        cell.set(s);
+                        if s.pressed {
+                            s.pressed = false;
+                            cell.set(s);
+                            changed = true;
+                        }
                     });
-                    window.refresh();
+                    if changed {
+                        window.refresh();
+                    }
                 })
                 .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                    let mut changed = false;
                     out_state.update(cx, |cell, _| {
                         let mut s = cell.get();
-                        s.pressed = false;
-                        cell.set(s);
+                        if s.pressed {
+                            s.pressed = false;
+                            cell.set(s);
+                            changed = true;
+                        }
                     });
-                    window.refresh();
+                    if changed {
+                        window.refresh();
+                    }
                 })
             })
             .when(!base_disabled, |this| {
@@ -518,7 +536,7 @@ impl RenderOnce for Button {
         // 之间插值,由输入状态重定向。
         let button = button.with_spring(
             ElementId::NamedChild(std::sync::Arc::new(button_id), "transition".into()),
-            gpui::SpringAnimation::new(spring(Duration::Faster)).to(target),
+            gpui::SpringAnimation::new(spring_overdamped(Duration::Faster, 2.0)).to(target),
             move |mut el, t| {
                 let s = el.style();
                 s.background = Some(lerp3(bg_states, t).hsla().into());
@@ -527,7 +545,26 @@ impl RenderOnce for Button {
             },
         );
 
-        let mut content = div().flex().flex_row().items_center();
+        // 文字色与背景用同一个稳定 id 的 spring 同步插值,避免背景渐变而
+        // 文字瞬跳。id 必须稳定,否则外层 hitbox 身份变化会让 hover 反复
+        // true/false(表现为闪)。
+        let text_id = ElementId::NamedChild(
+            std::sync::Arc::new(self.id.clone()),
+            "transition-text".into(),
+        );
+        let fg_states = (fg, hover_fg, hover_fg);
+        let mut content = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .with_spring(
+                text_id,
+                gpui::SpringAnimation::new(spring_overdamped(Duration::Faster, 2.0)).to(target),
+                move |el, t| {
+                    let color = lerp3(fg_states, t);
+                    el.style_with(move |s| s.text.color = Some(color.hsla()))
+                },
+            );
         if let Some(icon) = before_icon {
             content = content.child(
                 div()
@@ -535,7 +572,6 @@ impl RenderOnce for Button {
                     .items_center()
                     .justify_center()
                     .line_height(gpui::relative(1.0))
-                    .text_color(text_color.hsla())
                     .style_with(move |s| {
                         s.size.width = Some(px(icon_size).into());
                         s.size.height = Some(px(icon_size).into());
@@ -553,7 +589,6 @@ impl RenderOnce for Button {
                     .text_size(text_size)
                     .line_height(line_height)
                     .font_weight(weight)
-                    .text_color(text_color.hsla())
                     .child(label),
             );
         }
@@ -564,7 +599,6 @@ impl RenderOnce for Button {
                     .items_center()
                     .justify_center()
                     .line_height(gpui::relative(1.0))
-                    .text_color(text_color.hsla())
                     .style_with(move |s| {
                         s.size.width = Some(px(icon_size).into());
                         s.size.height = Some(px(icon_size).into());

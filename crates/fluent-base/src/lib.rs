@@ -34,7 +34,7 @@ pub use gpui_base::Tab as BaseTab;
 pub use gpui_base::{NumberInputEvent, NumberStep, StepAction};
 pub use gpui_base::OtpInput as BaseOtpInput;
 pub use gpui_base::{OtpEvent, OtpState};
-pub use motion::{easing, spring, spring_with_damping};
+pub use motion::{easing, spring, spring_overdamped, spring_with_damping};
 pub use size::ControlSize;
 pub use styled::{
     ColorExt, StyleBuilderExt, border, border_refinement, corners, corners_refinement, corners_top,
