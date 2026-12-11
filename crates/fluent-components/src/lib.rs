@@ -6,7 +6,9 @@
 pub mod badge;
 pub mod button;
 pub mod card;
+pub mod combobox;
 pub mod divider;
+pub mod dropdown;
 pub mod alert_dialog;
 pub mod dialog;
 pub mod field;
@@ -40,7 +42,9 @@ pub use button::{
     SplitButton, ToggleButton,
 };
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
+pub use combobox::Combobox;
 pub use divider::{Divider, DividerAlignContent, DividerAppearance, Orientation};
+pub use dropdown::{Dropdown, DropdownOptionSelect};
 pub use skeleton::{Skeleton, SkeletonAppearance, SkeletonShape};
 pub use spinner::{Spinner, SpinnerLabelPosition, SpinnerSize};
 pub use text::{Text, TextAlign, TextFont, TextSize, TextWeight};

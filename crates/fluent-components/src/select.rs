@@ -39,9 +39,9 @@ type OpenHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 /// 一个选项。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectOption {
-    value: SharedString,
-    label: SharedString,
-    disabled: bool,
+    pub(crate) value: SharedString,
+    pub(crate) label: SharedString,
+    pub(crate) disabled: bool,
 }
 
 impl SelectOption {
@@ -241,7 +241,7 @@ fn by_first_char(options: &[SelectOption], current: Option<usize>, ch: char) -> 
 
 /// 选项行:16px 勾选位 + 文本;选中/键盘高亮/按下三种底色。
 #[allow(clippy::too_many_arguments)]
-fn option_row(
+pub(crate) fn option_row(
     list_id: &ElementId,
     index: usize,
     option: &SelectOption,

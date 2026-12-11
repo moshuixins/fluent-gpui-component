@@ -146,6 +146,10 @@ cx.open_window(options, |window, cx| {
 | `esc` | InfoButton 关闭 Popover,焦点回到按钮 |
 | `tab` → `down` → `enter` | Select 打开、移动高亮并提交 |
 | `tab` → `down` → `esc` | Select 关闭且不提交 |
+| `tab` → `down` → `enter` | Dropdown 单选提交并关闭 |
+| 多选 Enter/Space | Dropdown 切换且保持展开 |
+| 输入 + `enter` | Combobox 提交高亮项,单选关闭 |
+| 输入 + `esc` | Combobox 关闭并恢复选择文本 |
 
 注意测试里的 `tap()` 辅助函数要**补发 keyup**:测试框架只提供 keydown 模拟,
 而键盘点击在 keyup 才触发。
@@ -271,6 +275,8 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `InfoLabel` | Label + `ⓘ` 按钮(Popover Small/12px 内边距);图标 16px、Foreground3,hover 转 Foreground1;可 Tab 聚焦,Enter/Space 开合,Esc 关闭并归还焦点 |
 | `Image` | `fit` default / center / contain / cover / none、`shape` square / rounded / circular、`bordered`、`shadow`(shadow4)、`block`;圆角裁剪由外层容器负责 |
 | `Select` | 与 Input 同源的 appearance × size、invalid / disabled;`value` / `defaultValue` / `onChange`;自绘 Listbox(4px 圆角、shadow16、宽度跟随触发器);Down/Up 打开并移动高亮,Home/End 与字母 typeahead,Enter/Space 提交,Esc 取消并归还焦点 |
+| `Dropdown` | 组合式下拉:`multiselect` / `clearable` / `OptionGroup` / `Divider`;`selectedOptions` / `defaultSelectedOptions` / `onOptionSelect(optionValue, optionText, selectedOptions)`;单选提交后关闭,多选保持展开;悬停触发器把箭头换成清除按钮 |
+| `Combobox` | 可编辑输入框 + Listbox:appearance × size、`multiselect` / `freeform` / `clearable` / `selectedOptions` / `on_option_select` / `on_change`(文本过滤);Down/Up 移动、Enter 提交、Esc 恢复输入、点击外部关闭;输入用真实 `InputState`,组件按 id 自建缓存 |
 | `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)与 `contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6),hover 底边/描边用对应 token |
 | `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗;`appearance` 同上(无 Textarea 的 underline 限制,SpinButton 官方支持 underline) |
 | `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;新增 `alignContent`(start/end 侧线限制 8px);纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
@@ -391,10 +397,10 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 13 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 17 个集成测试覆盖。
 
 ### 已知限制
 

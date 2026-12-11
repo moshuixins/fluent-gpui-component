@@ -19,7 +19,7 @@ pub mod theme;
 pub use gpui_base::Root;
 // 行为层整体来自 gpui-kit 的 gpui-base(Apache-2.0),见 README 致谢。
 // 本项目的组件只在其上加 Fluent 外观,不重写交互行为。
-pub use gpui_base::A11yDisabledExt;
+pub use gpui_base::{A11yDisabledExt, RoleOverride};
 pub use gpui_base::{
     Button as BaseButton, Checkbox as BaseCheckbox, CheckboxIndicator as BaseCheckboxIndicator,
     AlertDialog as BaseAlertDialog, Dialog as BaseDialog, Input as BaseInput, Link as BaseLink,

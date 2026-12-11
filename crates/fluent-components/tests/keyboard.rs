@@ -12,7 +12,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
-use fluent_components::{Checkbox, Checked, InfoLabel, Radio, RadioGroup, Select, Switch};
+use fluent_components::{
+    Checkbox, Checked, Combobox, Dropdown, DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select,
+    Switch,
+};
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
     ParentElement, Render, Styled, TestApp, TestAppContext, TestAppWindow, Window, div, px,
@@ -426,4 +429,272 @@ fn select_mouse_opens_and_click_commits_an_option(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(cx.debug_bounds("select-listbox").is_none());
     assert_eq!(&*changes.borrow(), &[gpui::SharedString::from("apple")]);
+}
+
+// ---------------------------------------------------------------------------
+// Dropdown:单选提交 / 多选切换保持展开 / clearable
+// ---------------------------------------------------------------------------
+
+struct DropdownHarness {
+    events: Rc<RefCell<Vec<DropdownOptionSelect>>>,
+    multiselect: bool,
+    clearable: bool,
+}
+
+impl Render for DropdownHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let events = self.events.clone();
+        Dropdown::new("dropdown")
+            .placeholder("Pick a fruit")
+            .multiselect(self.multiselect)
+            .clearable(self.clearable)
+            .option("apple", "Apple")
+            .option("banana", "Banana")
+            .option("cherry", "Cherry")
+            .on_option_select(move |data, _, _| {
+                events.borrow_mut().push(data);
+            })
+    }
+}
+
+#[gpui::test]
+fn dropdown_single_select_commits_and_closes(cx: &mut TestAppContext) {
+    cx.update(init);
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let events_for_view = events.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| DropdownHarness {
+            events: events_for_view,
+            multiselect: false,
+            clearable: false,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("down");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("dropdown-listbox").is_some(), "Down opens");
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("dropdown-listbox").is_none(),
+        "single select closes after Enter"
+    );
+    let last = events.borrow().last().cloned().expect("one event");
+    assert_eq!(last.option_value.as_deref(), Some("banana"));
+    assert_eq!(last.option_text.as_deref(), Some("Banana"));
+    assert_eq!(last.selected_options, vec![gpui::SharedString::from("banana")]);
+
+    // 重新打开后 Esc 不产生新事件。
+    cx.simulate_keystrokes("down");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("dropdown-listbox").is_none());
+    assert_eq!(events.borrow().len(), 1, "Escape must not commit");
+}
+
+#[gpui::test]
+fn dropdown_multiselect_toggles_and_clearable_clears(cx: &mut TestAppContext) {
+    cx.update(init);
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let events_for_view = events.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| DropdownHarness {
+            events: events_for_view,
+            multiselect: true,
+            clearable: true,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("down");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("dropdown-listbox").is_some(),
+        "multiselect stays open after Enter"
+    );
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("space");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("dropdown-listbox").is_some());
+    {
+        let events = events.borrow();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].option_value.as_deref(), Some("apple"));
+        assert_eq!(
+            events[1].selected_options,
+            vec![
+                gpui::SharedString::from("apple"),
+                gpui::SharedString::from("banana")
+            ]
+        );
+    }
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("dropdown-listbox").is_none());
+
+    // 悬停触发器后出现清除按钮;点它清空且不上报 optionValue。
+    let trigger = cx
+        .debug_bounds("dropdown-trigger")
+        .expect("the trigger is laid out");
+    cx.simulate_mouse_move(trigger.center(), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let clear = cx
+        .debug_bounds("dropdown-clear")
+        .expect("hovering shows the clear button");
+    cx.simulate_click(clear.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let last = events.borrow().last().cloned().expect("clear event");
+    assert_eq!(last.option_value, None);
+    assert!(last.selected_options.is_empty());
+    assert!(
+        cx.debug_bounds("dropdown-clear").is_none(),
+        "clear disappears once nothing is selected"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Combobox:输入框 + 列表;Enter 提交、typing 触发 on_change、Esc 恢复
+// ---------------------------------------------------------------------------
+
+struct ComboboxHarness {
+    events: Rc<RefCell<Vec<DropdownOptionSelect>>>,
+    changes: Rc<RefCell<Vec<gpui::SharedString>>>,
+    multiselect: bool,
+}
+
+impl Render for ComboboxHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let events = self.events.clone();
+        let changes = self.changes.clone();
+        Combobox::new("combo")
+            .placeholder("Pick a fruit")
+            .multiselect(self.multiselect)
+            .clearable(true)
+            .option("apple", "Apple")
+            .option("banana", "Banana")
+            .option("cherry", "Cherry")
+            .on_option_select(move |data, _, _| {
+                events.borrow_mut().push(data);
+            })
+            .on_change(move |text, _, _| {
+                changes.borrow_mut().push(text);
+            })
+    }
+}
+
+#[gpui::test]
+fn combobox_commits_with_enter_and_reports_input(cx: &mut TestAppContext) {
+    cx.update(init);
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let (events_for_view, changes_for_view) = (events.clone(), changes.clone());
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| ComboboxHarness {
+            events: events_for_view,
+            changes: changes_for_view,
+            multiselect: false,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| {
+        assert!(window.focused(cx).is_some(), "Tab focuses the input");
+    });
+    if cx.debug_bounds("combobox-listbox").is_none() {
+        cx.simulate_keystrokes("down");
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    assert!(
+        cx.debug_bounds("combobox-listbox").is_some(),
+        "focus/Down opens the listbox"
+    );
+
+    // 焦点进入时高亮第一项;Down 移到 Banana,Enter 提交并关闭。
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("combobox-listbox").is_none());
+    let last = events.borrow().last().cloned().expect("one option event");
+    assert_eq!(last.option_value.as_deref(), Some("banana"));
+
+    // 清空后输入:on_change 收到逐次文本。
+    let clear = cx
+        .debug_bounds("combobox-clear")
+        .expect("clear is visible while focused with a selection");
+    cx.simulate_click(clear.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_input("che");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last().map(|text| text.as_ref()),
+        Some("che"),
+        "on_change should see the typed text"
+    );
+
+    // Esc 关闭并清空未提交的输入(没有选择可恢复)。
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("combobox-listbox").is_none());
+}
+
+#[gpui::test]
+fn combobox_multiselect_toggles_and_restores_labels(cx: &mut TestAppContext) {
+    cx.update(init);
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let (events_for_view, changes_for_view) = (events.clone(), changes.clone());
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| ComboboxHarness {
+            events: events_for_view,
+            changes: changes_for_view,
+            multiselect: true,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    if cx.debug_bounds("combobox-listbox").is_none() {
+        cx.simulate_keystrokes("down");
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("combobox-listbox").is_some(),
+        "multiselect stays open after Enter"
+    );
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    {
+        let events = events.borrow();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].option_value.as_deref(), Some("apple"));
+        assert_eq!(
+            events[1].selected_options,
+            vec![
+                gpui::SharedString::from("apple"),
+                gpui::SharedString::from("banana")
+            ]
+        );
+    }
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("combobox-listbox").is_none());
 }

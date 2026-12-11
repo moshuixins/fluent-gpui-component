@@ -11,11 +11,11 @@ use fluent_base::{
 };
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
-    Checkbox, CheckboxShape, CheckboxSize, Checked, CompoundButton, Dialog, Divider,
-    DividerAlignContent, Field,
+    Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox, CompoundButton, Dialog, Divider,
+    DividerAlignContent, Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, NumberInput,
-    OtpInput, Popover,
+    OtpInput, Popover, SelectOption,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
@@ -376,6 +376,112 @@ impl Gallery {
                                 .disabled(true)
                                 .placeholder("Disabled")
                                 .option("x", "X"),
+                        )
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(240.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Dropdown::new("dropdown-single")
+                                .clearable(true)
+                                .default_selected_options(["banana"])
+                                .placeholder("Single")
+                                .option("apple", "Apple")
+                                .option("banana", "Banana")
+                                .option("cherry", "Cherry")
+                                .on_option_select(|_, _, _| {}),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(240.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Dropdown::new("dropdown-multi")
+                                .multiselect(true)
+                                .clearable(true)
+                                .default_selected_options(["apple", "cherry"])
+                                .placeholder("Multiselect")
+                                .option("apple", "Apple")
+                                .option("banana", "Banana")
+                                .option("cherry", "Cherry")
+                                .on_option_select(|_, _, _| {}),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(240.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Dropdown::new("dropdown-grouped")
+                                .placeholder("Grouped")
+                                .group(
+                                    "Fruits",
+                                    [
+                                        SelectOption::new("apple", "Apple"),
+                                        SelectOption::new("banana", "Banana"),
+                                    ],
+                                )
+                                .divider()
+                                .option("cherry", "Cherry")
+                                .on_option_select(|_, _, _| {}),
+                        )
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(240.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Combobox::new("combobox-demo")
+                                .clearable(true)
+                                .placeholder("Search fruit")
+                                .option("apple", "Apple")
+                                .option("banana", "Banana")
+                                .option("cherry", "Cherry")
+                                .on_change(|_, _, _| {})
+                                .on_option_select(|_, _, _| {}),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(240.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Combobox::new("combobox-multi")
+                                .multiselect(true)
+                                .clearable(true)
+                                .placeholder("Multiselect")
+                                .option("apple", "Apple")
+                                .option("banana", "Banana")
+                                .option("cherry", "Cherry")
+                                .on_option_select(|_, _, _| {}),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(240.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Combobox::new("combobox-freeform")
+                                .freeform(true)
+                                .clearable(true)
+                                .placeholder("Freeform")
+                                .option("apple", "Apple")
+                                .option("banana", "Banana")
+                                .on_option_select(|_, _, _| {}),
                         )
                         .into_any_element(),
                 ])

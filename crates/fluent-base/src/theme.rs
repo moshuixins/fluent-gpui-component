@@ -37,6 +37,15 @@ impl<T> ActiveTheme for Context<'_, T> {
 /// 全局状态与浮层基础设施,输入框等控件依赖这些。
 pub fn init(cx: &mut App) {
     gpui_base::init(cx);
+    // Combobox 的输入框位于 Popover 触发器里,而 Popover 在触发器上下文把
+    // Space/Enter 绑成 Confirm、Esc 绑成 Cancel。更具体的嵌套上下文用
+    // NoAction 盖掉它们:空格回到编辑器,Enter/Esc 由 Combobox 的捕获监听
+    // 处理(否则按键会在监听器之前被 Popover 消费)。
+    cx.bind_keys([
+        gpui::KeyBinding::new("space", gpui::NoAction, Some("Popover > ComboboxInput")),
+        gpui::KeyBinding::new("enter", gpui::NoAction, Some("Popover > ComboboxInput")),
+        gpui::KeyBinding::new("escape", gpui::NoAction, Some("Popover > ComboboxInput")),
+    ]);
     cx.set_global(ThemeGlobal(Theme::light()));
 }
 
