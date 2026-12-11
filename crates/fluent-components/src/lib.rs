@@ -27,7 +27,7 @@ pub mod text_input;
 pub mod toggles;
 pub mod tooltip;
 
-pub use badge::{Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize};
+pub use badge::{Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, CounterBadge};
 pub use button::{Appearance, Button, ButtonColor, ButtonShape, IconPosition};
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
 pub use divider::{Divider, DividerAlignContent, DividerAppearance, Orientation};

@@ -8,7 +8,7 @@
 //! | `weight` | regular(默认)/ medium / semibold / bold |
 //! | `align` | start(默认)/ center / end / justify |
 //! | `font` | base(默认)/ monospace / numeric |
-//! | 装饰 | `italic` / `underline` / `strikethrough` / `truncate` / `block` |
+//! | 装饰 | `italic` / `underline` / `strikethrough` / `truncate` / `block` / `wrap` |
 //!
 //! `size` 对应 Fluent 的 `fontSizeBase*` 档位(10/12/14/16/20/24),行高取同档
 //! 的 `lineHeightBase*`(14/16/20/22/28/32),与官方 `typographyStyles` 逐档一致;
@@ -101,6 +101,7 @@ pub struct Text {
     strikethrough: bool,
     truncate: bool,
     block: bool,
+    wrap: bool,
 }
 
 impl Text {
@@ -117,6 +118,7 @@ impl Text {
             strikethrough: false,
             truncate: false,
             block: false,
+            wrap: true,
         }
     }
 
@@ -171,6 +173,12 @@ impl Text {
         self.block = true;
         self
     }
+
+    /// 是否换行。Fluent 的 `wrap`,默认 true;false 时 white-space: nowrap。
+    pub fn wrap(mut self, wrap: bool) -> Self {
+        self.wrap = wrap;
+        self
+    }
 }
 
 impl RenderOnce for Text {
@@ -194,6 +202,7 @@ impl RenderOnce for Text {
             .when(self.underline, |this| this.underline())
             .when(self.strikethrough, |this| this.line_through())
             .when(self.truncate, |this| this.truncate())
+            .when(!self.wrap, |this| this.whitespace_nowrap())
             .when(self.block, |this| this.block());
 
         el = match self.align {

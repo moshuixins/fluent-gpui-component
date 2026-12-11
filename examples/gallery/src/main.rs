@@ -13,9 +13,10 @@ use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
     Checkbox, CheckboxShape, CheckboxSize, Checked, Dialog, Divider, DividerAlignContent, Field,
     IconPosition, InputAppearance, LabelPosition, Menu, MenuItem, NumberInput, OtpInput, Popover,
-    Progress, Radio,
+    CounterBadge, Progress, Radio,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
-    SwitchLabelPosition, SwitchSize, Tabs, Text, TextInput, TextSize, TextWeight, Textarea,
+    SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, Text, TextInput, TextSize, TextWeight,
+    Textarea,
     ValidationState,
 };
 use fluent_tokens::{BrandRamp, TextRole, Theme};
@@ -552,6 +553,20 @@ fn tabs_section(theme: &Theme, selected: usize, entity: gpui::Entity<Gallery>) -
                 .tab("Privacy")
                 .tab("Advanced")
                 .into_any_element(),
+            Tabs::new("demo-tabs-subtle-circular")
+                .appearance(TabsAppearance::SubtleCircular)
+                .selected(0)
+                .tab("Day")
+                .tab("Week")
+                .tab("Month")
+                .into_any_element(),
+            Tabs::new("demo-tabs-filled-circular")
+                .appearance(TabsAppearance::FilledCircular)
+                .selected(1)
+                .tab("Small")
+                .tab("Medium")
+                .tab("Large")
+                .into_any_element(),
         ],
         10.0,
     )
@@ -585,6 +600,9 @@ fn display(theme: &Theme) -> impl IntoElement {
         Badge::new("Square").shape(BadgeShape::Square).color(BadgeColor::Subtle).into_any_element(),
         Badge::new("Large").size(BadgeSize::Large).into_any_element(),
         Badge::dot(BadgeColor::Danger).into_any_element(),
+        CounterBadge::new(120).into_any_element(),
+        CounterBadge::new(0).show_zero(true).into_any_element(),
+        CounterBadge::new(0).dot(true).color(BadgeColor::Danger).into_any_element(),
     ]);
 
     let cards = row(vec![

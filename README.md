@@ -267,23 +267,23 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
 | `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;`labelPosition` 补 `above`;1.5s 整环旋转 + 弧长 30°..255° 往返 |
 | `Skeleton` | API 改为 `animation` / `appearance` / `shape` / `size`;用 `NeutralStencil1/2`;wave 3s、pulse 1s |
-| `Tabs` | 新增 `size` / `appearance`;padding 6/6、12/10、16/10;选中文字是 `Foreground1`(不是品牌色);指示条 3px `CompoundBrandStroke` 并两端缩进;悬停浮出待选条;选中指示条由 strip 层统一绘制,测量 tab 位置后用 spring 跨 tab 滑动(300ms) |
+| `Tabs` | 新增 `size` / `appearance`(transparent / subtle / subtle-circular / filled-circular);padding 6/6、12/10、16/10;选中文字是 `Foreground1`(不是品牌色);指示条 3px `CompoundBrandStroke` 并两端缩进;悬停浮出待选条;选中指示条由 strip 层统一绘制,测量 tab 位置后用 spring 跨 tab 滑动(300ms);胶囊外观无下划线,自带 pill 底色与 6/8px 间距 |
 | `Label` | 尺寸直接对应字号(12/16、14/20、16/22),默认 regular;large 固定 semibold;必填星号 4px 间距;`required_text` 支持自定义必填标记 |
-| `Field` | 横向布局 33% / 1fr;竖向标签 2px 内边距 + 2px 外边距;校验消息用 palette 前景色 |
+| `Field` | 横向布局 33% / 1fr;竖向标签 2px 内边距 + 2px 外边距;校验消息用 palette 前景色并带 12px 状态图标 |
 | `Card` | 圆角 2 / 4 / 6;gap 与 padding 同值;filled 用 shadow4,outline/subtle 无阴影 |
 | `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;shadow8;显示延迟 250ms(官方 `showDelay`) |
 | `Popover` | 半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入(滑动因无 transform 未做) |
 | `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;新增 `MenuItem` 的 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)与 `MenuGroupHeader`(32 高、12px semibold) |
 | `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入(缩放 0.85→1 因无 transform 未做) |
 | `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
-| `Text` | 逐档核对官方 `typographyStyles`:100–600 的字号/行高 10/14、12/16、14/20、16/22、20/28、24/32 全部一致;weight regular/medium/semibold/bold、font base/monospace/numeric 也对齐。gpui 没有 text-justify,`align="justify"` 退化为 start |
+| `Text` | 新增 `wrap`(默认 true,false 时 nowrap);逐档核对官方 `typographyStyles`:100–600 的字号/行高 10/14、12/16、14/20、16/22、20/28、24/32 全部一致;weight regular/medium/semibold/bold、font base/monospace/numeric 也对齐。gpui 没有 text-justify,`align="justify"` 退化为 start |
 | `OtpInput` | Fluent 2 的 React v9 与 WinUI 3 都**没有 OTP 组件**,无上游可对照;按通用输入框规则自定为 40×48 格、1px `NeutralStroke1`、当前格 2px 品牌描边、Body2 居中 |
 
 | 尚未覆盖 | 说明 |
 |---|---|
 | 弃用的 shadow 外观 | `filled-darker-shadow` / `filled-lighter-shadow` 未实现(官方已标记 deprecated) |
 | Textarea 的 underline | Fluent 的 Textarea 本身没有 underline;传入会得到无描边透明框 |
-| Tabs 胶囊外观 | `subtle-circular` / `filled-circular` 未实现 |
+
 | 图标 | Tooltip 箭头、菜单 checkmark 的图标字形(用 ✓/● 文字代替)、子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
 | 菜单子菜单 | `MenuItem` 的 `submenuIndicator` / 子菜单宿主未实现 |
 
@@ -377,15 +377,13 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`Field`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号)、`Divider`、`Badge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`Field`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Badge` / `CounterBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
 键盘路径由 `tests/keyboard.rs` 的 10 个集成测试覆盖。
 
 ### 已知限制
 
-- **Tabs 只实现了 `transparent` / `subtle`。** `subtle-circular` 与
-  `filled-circular` 两种胶囊外观还没做。
 - **没有图标集。** Tooltip 的箭头、Menu 的 checkmark/submenu 箭头、Field 的校验
   图标、Dialog 的关闭按钮都未绘制;菜单步进按钮用 `+` / `−` 字形代替 WinUI 的
   上下箭杆。

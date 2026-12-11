@@ -356,3 +356,92 @@ impl RenderOnce for Badge {
             .child(content)
     }
 }
+
+/// 计数徽标。Fluent 的 `CounterBadge`。
+///
+/// 默认 `count = 0` 且不显示 0;超过 `overflowCount`(默认 99)时显示 `99+`。
+#[derive(IntoElement)]
+pub struct CounterBadge {
+    count: u32,
+    overflow_count: u32,
+    show_zero: bool,
+    dot: bool,
+    appearance: BadgeAppearance,
+    color: BadgeColor,
+    shape: BadgeShape,
+    size: BadgeSize,
+}
+
+impl CounterBadge {
+    pub fn new(count: u32) -> Self {
+        Self {
+            count,
+            overflow_count: 99,
+            show_zero: false,
+            dot: false,
+            appearance: BadgeAppearance::Filled,
+            color: BadgeColor::Brand,
+            shape: BadgeShape::Circular,
+            size: BadgeSize::Medium,
+        }
+    }
+
+    pub fn overflow_count(mut self, overflow_count: u32) -> Self {
+        self.overflow_count = overflow_count;
+        self
+    }
+
+    pub fn show_zero(mut self, show_zero: bool) -> Self {
+        self.show_zero = show_zero;
+        self
+    }
+
+    /// 只显示一个圆点(不显示数字)。
+    pub fn dot(mut self, dot: bool) -> Self {
+        self.dot = dot;
+        self
+    }
+
+    pub fn appearance(mut self, appearance: BadgeAppearance) -> Self {
+        self.appearance = appearance;
+        self
+    }
+
+    pub fn color(mut self, color: BadgeColor) -> Self {
+        self.color = color;
+        self
+    }
+
+    pub fn shape(mut self, shape: BadgeShape) -> Self {
+        self.shape = shape;
+        self
+    }
+
+    pub fn size(mut self, size: BadgeSize) -> Self {
+        self.size = size;
+        self
+    }
+}
+
+impl RenderOnce for CounterBadge {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let _ = cx;
+        if self.dot {
+            return Badge::dot(self.color).into_any_element();
+        }
+        if self.count == 0 && !self.show_zero {
+            return div().into_any_element();
+        }
+        let content = if self.count > self.overflow_count {
+            format!("{}+", self.overflow_count)
+        } else {
+            self.count.to_string()
+        };
+        Badge::new(content)
+            .appearance(self.appearance)
+            .color(self.color)
+            .shape(self.shape)
+            .size(self.size)
+            .into_any_element()
+    }
+}

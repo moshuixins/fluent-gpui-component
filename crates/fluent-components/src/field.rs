@@ -22,7 +22,8 @@
 //!   success=green.shade10),不是 status 的 danger/success/warning。
 
 use fluent_base::{
-    ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement, padding_refinement,
+    ActiveTheme, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
+    gap_refinement, padding_refinement,
 };
 use fluent_tokens::palette::{DARK_ORANGE, GREEN, RED};
 use fluent_tokens::{TextRole, Theme};
@@ -206,7 +207,39 @@ impl RenderOnce for Field {
         });
 
         if let (Some(color), Some(text)) = (state_color, state_message) {
-            messages = messages.child(message(text, color.hsla(), &theme));
+            // Fluent 的校验消息前面有 12px 状态图标 + 4px gutter;
+            // 没有图标集,用带圈的文字字形代替。
+            let glyph = if self.validation_state == ValidationState::Success {
+                "✓"
+            } else {
+                "!"
+            };
+            let icon_color = color.hsla();
+            messages = messages.child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_start()
+                    .style_with(|s| s.gap = gap_refinement(4.0, 0.0))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .style_with(move |s| {
+                                s.size.width = Some(px(12.0).into());
+                                s.size.height = Some(px(12.0).into());
+                                s.margin.top = Some(px(2.0).into());
+                                s.border_widths = border_refinement(1.0);
+                                s.border_color = Some(icon_color);
+                                s.corner_radii = corners_refinement(6.0);
+                            })
+                            .text_size(px(8.0))
+                            .text_color(icon_color)
+                            .child(glyph),
+                    )
+                    .child(div().flex_1().child(message(text, icon_color, &theme))),
+            );
         }
         if let Some(hint) = self.hint {
             messages = messages.child(message(

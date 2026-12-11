@@ -7,7 +7,7 @@
 //!
 //! | 属性 | 取值 |
 //! |---|---|
-//! | `appearance` | transparent(默认)/ subtle |
+//! | `appearance` | transparent(默认)/ subtle / subtle-circular / filled-circular |
 //! | `size` | small / medium(默认)/ large |
 //! | `vertical` | 是否纵向 |
 //! | `selected` | 当前选中索引(受控) |
@@ -30,13 +30,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use fluent_base::{
-    ActiveTheme, BaseTab, BaseTabs, ColorExt, StyleBuilderExt, corners_refinement,
-    padding_refinement, spring_with_damping,
+    ActiveTheme, BaseTab, BaseTabs, ColorExt, StyleBuilderExt, border_refinement,
+    corners_refinement, gap_refinement, padding_refinement, spring_with_damping,
 };
-use fluent_tokens::{Duration, Radius, TextRole};
+use fluent_tokens::{Color, Duration, Radius, TextRole};
 use gpui::{
     AnimationExt as _, AnyElement, App, Axis, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, RenderOnce,
+    ParentElement, RenderOnce, StatefulInteractiveElement,
     SharedString, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
@@ -80,6 +80,19 @@ pub enum TabsAppearance {
     #[default]
     Transparent,
     Subtle,
+    /// 胶囊形,浅底;选中项为品牌浅底 + 品牌描边。
+    SubtleCircular,
+    /// 胶囊形,中性底;选中项为品牌实心。
+    FilledCircular,
+}
+
+impl TabsAppearance {
+    pub const fn is_circular(self) -> bool {
+        matches!(
+            self,
+            TabsAppearance::SubtleCircular | TabsAppearance::FilledCircular
+        )
+    }
 }
 
 /// 选项卡容器。
@@ -167,6 +180,7 @@ impl RenderOnce for Tabs {
         let vertical = self.axis == Axis::Vertical;
         let size = self.size;
         let subtle = self.appearance == TabsAppearance::Subtle;
+        let circular = self.appearance.is_circular();
         let selected = self.selected;
         let on_change = self.on_change;
         let id = self.id.clone();
@@ -198,57 +212,142 @@ impl RenderOnce for Tabs {
                 let handler = on_change.clone();
                 let element_id = gpui::ElementId::Name(format!("{}-{}", id, index).into());
                 let group: SharedString = format!("{}-tab-group-{}", id, index).into();
-                let (pv, ph) = size.padding(vertical);
+                let (mut pv, ph) = size.padding(vertical);
+                if circular {
+                    // 胶囊外观的 paddingBlock 是 size 档位再减 1px 边框。
+                    pv = match size {
+                        TabSize::Small => 1.0,
+                        TabSize::Medium => 5.0,
+                        TabSize::Large => 7.0,
+                    };
+                }
                 let metrics = size.role(is_selected).style();
-                let text_color = if is_selected {
-                    theme.colors.neutral_foreground_1
+                let family = theme.font_family;
+                let tab_radius = if circular {
+                    theme.radius(Radius::Circular)
                 } else {
-                    theme.colors.neutral_foreground_2
+                    radius
                 };
-                let hover_color = if is_selected {
+
+                // 非胶囊外观:透明底 + 底部指示条;胶囊外观:自身就是带底色的
+                // 药丸,选中态不再画下划线。
+                let (tab_bg, tab_fg, tab_border) = if circular {
+                    match self.appearance {
+                        TabsAppearance::SubtleCircular if is_selected => (
+                            theme.colors.brand_background_2,
+                            theme.colors.brand_foreground_2,
+                            theme.colors.compound_brand_stroke,
+                        ),
+                        TabsAppearance::SubtleCircular => (
+                            theme.colors.subtle_background,
+                            theme.colors.neutral_foreground_2,
+                            Color::TRANSPARENT,
+                        ),
+                        TabsAppearance::FilledCircular if is_selected => (
+                            theme.colors.brand_background,
+                            theme.colors.neutral_foreground_on_brand,
+                            Color::TRANSPARENT,
+                        ),
+                        _ => (
+                            theme.colors.neutral_background_3,
+                            theme.colors.neutral_foreground_2,
+                            Color::TRANSPARENT,
+                        ),
+                    }
+                } else {
+                    (
+                        Color::TRANSPARENT,
+                        if is_selected {
+                            theme.colors.neutral_foreground_1
+                        } else {
+                            theme.colors.neutral_foreground_2
+                        },
+                        Color::TRANSPARENT,
+                    )
+                };
+
+                let (hover_bg, hover_border, pressed_bg, pressed_border) = if !circular {
+                    (tab_bg, tab_border, tab_bg, tab_border)
+                } else {
+                    match self.appearance {
+                        TabsAppearance::SubtleCircular if is_selected => (
+                            theme.colors.brand_background_2_hover,
+                            theme.colors.compound_brand_stroke_hover,
+                            theme.colors.brand_background_2_pressed,
+                            theme.colors.compound_brand_stroke_pressed,
+                        ),
+                        TabsAppearance::SubtleCircular => (
+                            theme.colors.subtle_background_hover,
+                            theme.colors.neutral_stroke_1_hover,
+                            theme.colors.subtle_background_pressed,
+                            theme.colors.neutral_stroke_1_pressed,
+                        ),
+                        TabsAppearance::FilledCircular if is_selected => (
+                            theme.colors.brand_background_hover,
+                            Color::TRANSPARENT,
+                            theme.colors.brand_background_pressed,
+                            Color::TRANSPARENT,
+                        ),
+                        _ => (
+                            theme.colors.neutral_background_3_hover,
+                            Color::TRANSPARENT,
+                            theme.colors.neutral_background_3_pressed,
+                            Color::TRANSPARENT,
+                        ),
+                    }
+                };
+
+                let hover_color = if circular {
+                    tab_fg
+                } else if is_selected {
                     theme.colors.neutral_foreground_1_hover
                 } else {
                     theme.colors.neutral_foreground_2_hover
                 };
-                let family = theme.font_family;
 
-                // 待选条:任何 tab 悬停时浮出的灰条;选中态的品牌指示条由
+                // 非胶囊外观:悬停时浮出的待选灰条;选中态的品牌指示条由
                 // strip 层统一绘制(这样才能在 tab 之间滑动)。
-                let indicator = div()
-                    .absolute()
-                    .group_hover(group.clone(), move |mut s| {
-                        s.background = Some(pending_hover.into());
-                        s
-                    })
-                    .style_with(move |s| {
-                        s.background = Some(gpui::transparent_black().into());
-                        s.corner_radii = corners_refinement(thickness / 2.0);
-                        if vertical {
-                            s.inset.left = Some(px(0.0).into());
-                            s.inset.top = Some(px(inset).into());
-                            s.inset.bottom = Some(px(inset).into());
-                            s.size.width = Some(px(thickness).into());
-                        } else {
-                            s.inset.bottom = Some(px(0.0).into());
-                            s.inset.left = Some(px(inset).into());
-                            s.inset.right = Some(px(inset).into());
-                            s.size.height = Some(px(thickness).into());
-                        }
-                    });
+                let indicator = if circular {
+                    None
+                } else {
+                    Some(
+                        div()
+                            .absolute()
+                            .group_hover(group.clone(), move |mut s| {
+                                s.background = Some(pending_hover.into());
+                                s
+                            })
+                            .style_with(move |s| {
+                                s.background = Some(gpui::transparent_black().into());
+                                s.corner_radii = corners_refinement(thickness / 2.0);
+                                if vertical {
+                                    s.inset.left = Some(px(0.0).into());
+                                    s.inset.top = Some(px(inset).into());
+                                    s.inset.bottom = Some(px(inset).into());
+                                    s.size.width = Some(px(thickness).into());
+                                } else {
+                                    s.inset.bottom = Some(px(0.0).into());
+                                    s.inset.left = Some(px(inset).into());
+                                    s.inset.right = Some(px(inset).into());
+                                    s.size.height = Some(px(thickness).into());
+                                }
+                            }),
+                    )
+                };
 
                 let label_el = div()
                     .font_family(family)
                     .text_size(px(metrics.size()))
                     .line_height(px(metrics.line_height()))
                     .font_weight(FontWeight::from(metrics.weight.value() as f32))
-                    .text_color(text_color.hsla())
+                    .text_color(tab_fg.hsla())
                     .group_hover(group.clone(), move |mut s| {
                         s.text.color = Some(hover_color.hsla());
                         s
                     })
                     .child(label);
 
-                BaseTab::new(element_id)
+                let mut tab = BaseTab::new(element_id)
                     .selected(is_selected)
                     .set_position(index + 1, 0)
                     .when_some(handler, |this, handler| {
@@ -258,23 +357,47 @@ impl RenderOnce for Tabs {
                     .when(vertical, |this| this.justify_start())
                     .style_with(move |s| {
                         s.padding = padding_refinement(pv, ph);
-                        s.corner_radii = corners_refinement(radius);
+                        s.corner_radii = corners_refinement(tab_radius);
+                        s.background = Some(tab_bg.hsla().into());
+                        if circular {
+                            s.border_widths = border_refinement(1.0);
+                            s.border_color = Some(tab_border.hsla());
+                        }
                     })
                     .hover(move |mut s| {
-                        if subtle {
+                        if circular {
+                            s.background = Some(hover_bg.hsla().into());
+                            s.border_color = Some(hover_border.hsla());
+                        } else if subtle {
                             s.background = Some(subtle_hover.into());
                         }
                         s
-                    })
-                    .child(label_el)
-                    .child(indicator)
-                    .into_any_element()
+                    });
+
+                if circular {
+                    tab = tab.active(move |mut s| {
+                        s.background = Some(pressed_bg.hsla().into());
+                        s.border_color = Some(pressed_border.hsla());
+                        s
+                    });
+                }
+
+                let mut tab = tab.child(label_el);
+                if let Some(indicator) = indicator {
+                    tab = tab.child(indicator);
+                }
+                tab.into_any_element()
             })
             .collect::<Vec<AnyElement>>();
 
+        // 胶囊外观的 TabList 有 gap:small 6px,其余 8px。
+        let circular_gap = if size == TabSize::Small { 6.0 } else { 8.0 };
         let mut strip = div()
             .relative()
             .flex()
+            .when(circular, |this| {
+                this.style_with(move |s| s.gap = gap_refinement(circular_gap, circular_gap))
+            })
             .when(vertical, |this| this.flex_col())
             .when(!vertical, |this| this.flex_row())
             // 测量每个 tab 的位置;变化时 refresh 一次,下一帧指示条就有几何。
@@ -321,7 +444,7 @@ impl RenderOnce for Tabs {
 
         // 共享品牌指示条:两个 spring 分别驱动位置与长度,选中项变化时从
         // 上一个 tab 的位置滑到新位置(300ms,近似 curveDecelerateMax)。
-        if let Some((x, y, w, h)) = geometry {
+        if !circular && let Some((x, y, w, h)) = geometry {
             let spring = || {
                 gpui::SpringAnimation::new(spring_with_damping(
                     Duration::Slow,
