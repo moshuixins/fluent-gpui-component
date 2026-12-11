@@ -11,16 +11,18 @@ use fluent_base::{
 };
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
-    Accordion, AccordionItem, AccordionSize, Avatar, AvatarColor, AvatarShape, AvatarSize,
+    Accordion, AccordionItem, AccordionSize, Avatar, AvatarColor, AvatarGroup, AvatarGroupLayout,
+    AvatarShape, AvatarSize,
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
     CompoundButton, Dialog, Divider, DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
     Dropdown, Field,
-    IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
+    IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
+    InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
     Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, Rating, RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
-    ToastHost, ToastIntent, ToastOptions, Toolbar, ToolbarGroup,
+    TagGroup, ToastHost, ToastIntent, ToastOptions, Toolbar, ToolbarGroup,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
@@ -855,6 +857,106 @@ impl Gallery {
                         .into_any_element(),
                 ])
                 .into_any_element(),
+                row(vec![
+                    AvatarGroup::new("avatar-group-stack")
+                        .size(AvatarSize::Size32)
+                        .max(3)
+                        .avatar(
+                            Avatar::new("ag-1")
+                                .name("Ada Lovelace")
+                                .color(AvatarColor::Brand)
+                                .size(AvatarSize::Size32),
+                        )
+                        .avatar(
+                            Avatar::new("ag-2")
+                                .name("Grace Hopper")
+                                .color(AvatarColor::Colorful)
+                                .size(AvatarSize::Size32),
+                        )
+                        .avatar(
+                            Avatar::new("ag-3")
+                                .initials("FL")
+                                .color(AvatarColor::Berry)
+                                .size(AvatarSize::Size32),
+                        )
+                        .avatar(
+                            Avatar::new("ag-4")
+                                .initials("AT")
+                                .color(AvatarColor::Green)
+                                .size(AvatarSize::Size32),
+                        )
+                        .avatar(
+                            Avatar::new("ag-5")
+                                .initials("GH")
+                                .color(AvatarColor::Red)
+                                .size(AvatarSize::Size32),
+                        )
+                        .on_overflow_click(|_, _, _| {})
+                        .into_any_element(),
+                    AvatarGroup::new("avatar-group-spread")
+                        .layout(AvatarGroupLayout::Spread)
+                        .size(AvatarSize::Size32)
+                        .avatar(
+                            Avatar::new("ags-1")
+                                .name("Ada Lovelace")
+                                .color(AvatarColor::Brand)
+                                .size(AvatarSize::Size32),
+                        )
+                        .avatar(
+                            Avatar::new("ags-2")
+                                .name("Grace Hopper")
+                                .color(AvatarColor::Colorful)
+                                .size(AvatarSize::Size32),
+                        )
+                        .avatar(
+                            Avatar::new("ags-3")
+                                .initials("FL")
+                                .color(AvatarColor::Berry)
+                                .size(AvatarSize::Size32),
+                        )
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                TagGroup::new("interaction-tag-group")
+                    .aria_label("Filters")
+                    .child(
+                        InteractionTag::new("itag-filled", "Filled")
+                            .icon(div().child("★"))
+                            .on_click(|_, _, _| {}),
+                    )
+                    .child(
+                        InteractionTag::new("itag-outline", "Outline")
+                            .appearance(InteractionTagAppearance::Outline)
+                            .on_click(|_, _, _| {}),
+                    )
+                    .child(
+                        InteractionTag::new("itag-brand", "Brand")
+                            .appearance(InteractionTagAppearance::Brand)
+                            .on_click(|_, _, _| {}),
+                    )
+                    .child(
+                        InteractionTag::new("itag-selected", "Selected")
+                            .selected(true)
+                            .on_click(|_, _, _| {}),
+                    )
+                    .child(
+                        InteractionTag::new("itag-dismiss", "Dismissible")
+                            .secondary_text("secondary")
+                            .dismissible(true)
+                            .on_click(|_, _, _| {})
+                            .on_dismiss(|_, _| {}),
+                    )
+                    .child(
+                        InteractionTag::new("itag-small", "Small")
+                            .size(InteractionTagSize::Small)
+                            .on_click(|_, _, _| {}),
+                    )
+                    .child(
+                        InteractionTag::new("itag-disabled", "Disabled")
+                            .disabled(true)
+                            .on_click(|_, _, _| {}),
+                    )
+                    .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。
                 radio_group.into_any_element(),
                 RadioGroup::new("radio-group-horizontal")

@@ -5,6 +5,7 @@
 
 pub mod accordion;
 pub mod avatar;
+pub mod avatar_group;
 pub mod badge;
 pub mod breadcrumb;
 pub mod button;
@@ -19,6 +20,7 @@ pub mod field;
 pub mod image;
 pub mod info_label;
 pub mod input_appearance;
+pub mod interaction_tag;
 pub mod label;
 pub mod link;
 pub mod menu;
@@ -50,6 +52,7 @@ pub use accordion::{
     AccordionToggle,
 };
 pub use avatar::{Avatar, AvatarColor, AvatarShape, AvatarSize};
+pub use avatar_group::{AvatarGroup, AvatarGroupLayout};
 pub use breadcrumb::{Breadcrumb, BreadcrumbItem, BreadcrumbSize};
 pub use badge::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, CounterBadge, PresenceBadge,
@@ -73,6 +76,9 @@ pub use alert_dialog::AlertDialog;
 pub use dialog::Dialog;
 pub use field::{Field, FieldOrientation, FieldSize, ValidationState};
 pub use image::{Image, ImageFit, ImageShape};
+pub use interaction_tag::{
+    InteractionTag, InteractionTagAppearance, InteractionTagShape, InteractionTagSize, TagGroup,
+};
 pub use info_label::InfoLabel;
 pub use input_appearance::InputAppearance;
 pub use label::{Label, LabelSize, LabelWeight};

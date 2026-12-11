@@ -13,9 +13,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
-    Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Checkbox, Checked, Combobox, Drawer,
+    Accordion, AccordionItem, Avatar, AvatarGroup, AvatarSize, Breadcrumb, BreadcrumbItem, Checkbox,
+    Checked, Combobox, Drawer,
     Dropdown,
-    DropdownOptionSelect, InfoLabel, Nav, NavCategory, NavItem, Radio, RadioGroup, Rating, Select,
+    DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
+    Rating, Select,
     Slider,
     Switch, ToastHost,
     ToastOptions,
@@ -1088,4 +1090,91 @@ fn rating_steps_with_arrow_keys(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("home");
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert_eq!(changes.borrow().as_slice(), &[3, 4, 0]);
+}
+
+// ---------------------------------------------------------------------------
+// AvatarGroup:溢出头像可键盘激活
+// ---------------------------------------------------------------------------
+
+struct AvatarGroupHarness {
+    clicks: Rc<RefCell<Vec<usize>>>,
+}
+
+impl Render for AvatarGroupHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let clicks = self.clicks.clone();
+        div().size_full().child(
+            AvatarGroup::new("group-test")
+                .size(AvatarSize::Size32)
+                .max(2)
+                .avatar(Avatar::new("a1").initials("A").size(AvatarSize::Size32))
+                .avatar(Avatar::new("a2").initials("B").size(AvatarSize::Size32))
+                .avatar(Avatar::new("a3").initials("C").size(AvatarSize::Size32))
+                .on_overflow_click(move |hidden, _, _| clicks.borrow_mut().push(hidden)),
+        )
+    }
+}
+
+#[gpui::test]
+fn avatar_group_overflow_activates_with_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(Vec::new()));
+    let clicks_for_view = clicks.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| AvatarGroupHarness {
+            clicks: clicks_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("avatar-group-overflow").is_some());
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(&*clicks.borrow(), &[1], "hidden count is passed to the handler");
+}
+
+// ---------------------------------------------------------------------------
+// InteractionTag:主区域点击 + 关闭段
+// ---------------------------------------------------------------------------
+
+struct InteractionTagHarness {
+    clicks: Rc<RefCell<usize>>,
+    dismissals: Rc<RefCell<usize>>,
+}
+
+impl Render for InteractionTagHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let clicks = self.clicks.clone();
+        let dismissals = self.dismissals.clone();
+        div().size_full().child(
+            InteractionTag::new("itag-test", "Filter")
+                .dismissible(true)
+                .on_click(move |_, _, _| *clicks.borrow_mut() += 1)
+                .on_dismiss(move |_, _| *dismissals.borrow_mut() += 1),
+        )
+    }
+}
+
+#[gpui::test]
+fn interaction_tag_primary_and_dismiss_with_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(0));
+    let dismissals = Rc::new(RefCell::new(0));
+    let (clicks_for_view, dismissals_for_view) = (clicks.clone(), dismissals.clone());
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| InteractionTagHarness {
+            clicks: clicks_for_view,
+            dismissals: dismissals_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(*clicks.borrow(), 1, "primary area activates");
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(*dismissals.borrow(), 1, "dismiss segment activates");
 }
