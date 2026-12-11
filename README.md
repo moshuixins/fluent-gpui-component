@@ -267,7 +267,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
 | `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;`labelPosition` 补 `above`;1.5s 整环旋转 + 弧长 30°..255° 往返 |
 | `Skeleton` | API 改为 `animation` / `appearance` / `shape` / `size`;用 `NeutralStencil1/2`;wave 3s、pulse 1s |
-| `Tabs` | 新增 `size` / `appearance`;padding 6/6、12/10、16/10;选中文字是 `Foreground1`(不是品牌色);指示条 3px `CompoundBrandStroke` 并两端缩进;悬停浮出待选条;**滑动指示条动画尚未实现** |
+| `Tabs` | 新增 `size` / `appearance`;padding 6/6、12/10、16/10;选中文字是 `Foreground1`(不是品牌色);指示条 3px `CompoundBrandStroke` 并两端缩进;悬停浮出待选条;选中指示条由 strip 层统一绘制,测量 tab 位置后用 spring 跨 tab 滑动(300ms) |
 | `Label` | 尺寸直接对应字号(12/16、14/20、16/22),默认 regular;large 固定 semibold;必填星号 4px 间距;`required_text` 支持自定义必填标记 |
 | `Field` | 横向布局 33% / 1fr;竖向标签 2px 内边距 + 2px 外边距;校验消息用 palette 前景色 |
 | `Card` | 圆角 2 / 4 / 6;gap 与 padding 同值;filled 用 shadow4,outline/subtle 无阴影 |
@@ -283,7 +283,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 |---|---|
 | 弃用的 shadow 外观 | `filled-darker-shadow` / `filled-lighter-shadow` 未实现(官方已标记 deprecated) |
 | Textarea 的 underline | Fluent 的 Textarea 本身没有 underline;传入会得到无描边透明框 |
-| Tabs 胶囊外观与滑动指示条 | `subtle-circular` / `filled-circular` 未实现;指示条要从上一个 tab 的位置滑过来,需要测量兄弟元素位置,尚未接 |
+| Tabs 胶囊外观 | `subtle-circular` / `filled-circular` 未实现 |
 | 图标 | Tooltip 箭头、菜单 checkmark/子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
 
 ### 动效与交互态
@@ -296,7 +296,7 @@ Fluent 用 CSS `transition` 达成的效果,gpui 没有对应能力,本库用两
 | Switch thumb 滑动 | 200ms `curveEasyEase`,transform | `with_spring(Duration::Normal)` 定位 thumb,可中断/重定向 |
 | Dialog 遮罩/面板入场 | 250ms `curveDecelerateMid`,opacity + scale | 250ms 淡入(scale 没有 transform,未做) |
 | Popover 入场 | 400ms `curveDecelerateMid`,fade + 10px 方向滑动 | 400ms 淡入(滑动未做) |
-| Tab 指示条 | 300ms `curveDecelerateMax`,translate+scale | 未实现(见上表) |
+| Tab 指示条 | 300ms `curveDecelerateMax`,translate+scale | 测量 tab 位置后,共享指示条用两个 spring(位置/长度)从上一个 tab 滑到新位置 |
 | Checkbox/Radio/Switch 按下 | pressed token 换色 | 用 keyed state 记录 mouse down/up + `window.refresh()`,按下时切到 pressed token(不用 hover 近似) |
 | Spinner / Skeleton / Progress | 1.5s / 3s·1s / 3s 循环 | 已实现(`with_animation`) |
 
@@ -389,8 +389,8 @@ gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控�
   图标、Dialog 的关闭按钮都未绘制;菜单步进按钮用 `+` / `−` 字形代替 WinUI 的
   上下箭杆。
 - **gpui 没有 CSS transition/transform。** 颜色/位移过渡用 `with_spring` 近似
-  (Button 100ms、Switch 200ms);Dialog 的 scale、Popover 的 10px 滑动、Tabs
-  指示条的跨 tab 滑动受此限制尚未实现,文字色也仍是瞬时切换。
+  (Button 100ms、Switch 200ms、Tabs 300ms);Dialog 的 scale、Popover 的 10px
+  滑动受此限制尚未实现,文字色也仍是瞬时切换。
 - **`flex_wrap` 未能收缩容器。** 在 `gpui-fast 0.1.22` 上,子元素过多时
   flex 行仍会把父容器撑出窗口,`flex_wrap()` 没有按预期换行。当前在 gallery
   里通过手动分行规避。

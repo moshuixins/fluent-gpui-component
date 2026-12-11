@@ -26,15 +26,17 @@
 //! 注意:gpui 没有 `:active`,pressed 态用 hover 近似;`subtle-circular` /
 //! `filled-circular` 两种胶囊外观暂未实现。
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use fluent_base::{
     ActiveTheme, BaseTab, BaseTabs, ColorExt, StyleBuilderExt, corners_refinement,
-    padding_refinement,
+    padding_refinement, spring_with_damping,
 };
-use fluent_tokens::{Radius, TextRole};
+use fluent_tokens::{Duration, Radius, TextRole};
 use gpui::{
-    AnyElement, App, Axis, FontWeight, InteractiveElement, IntoElement, ParentElement, RenderOnce,
+    AnimationExt as _, AnyElement, App, Axis, FontWeight, InteractiveElement, IntoElement,
+    ParentElement, RenderOnce,
     SharedString, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
@@ -160,7 +162,7 @@ fn indicator_thickness(size: TabSize, vertical: bool) -> f32 {
 }
 
 impl RenderOnce for Tabs {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let vertical = self.axis == Axis::Vertical;
         let size = self.size;
@@ -170,6 +172,22 @@ impl RenderOnce for Tabs {
         let id = self.id.clone();
         let radius = theme.radius(Radius::Medium);
         let subtle_hover = theme.colors.subtle_background_hover.hsla();
+        let tab_count = self.labels.len();
+
+        // 每个 tab 相对整条 strip 的 (x, y, width, height)。由
+        // `on_children_prepainted` 测量后写入;首帧为空,下一帧再画指示条。
+        let metrics = window.use_keyed_state(
+            gpui::ElementId::Name(format!("{}-metrics", id).into()),
+            cx,
+            |_, _| Rc::new(RefCell::new(Vec::<(f32, f32, f32, f32)>::new())),
+        );
+        let geometry = metrics.read(cx).borrow().get(selected).copied();
+        let metrics_for_measure = metrics.clone();
+
+        let inset = indicator_inset(size, vertical);
+        let thickness = indicator_thickness(size, vertical);
+        let brand = theme.colors.compound_brand_stroke.hsla();
+        let pending_hover = theme.colors.neutral_stroke_1_hover.hsla();
 
         let tabs: Vec<AnyElement> = self
             .labels
@@ -194,28 +212,16 @@ impl RenderOnce for Tabs {
                 };
                 let family = theme.font_family;
 
-                // 指示条:选中是品牌色,未选中是一条悬停才显形的待选条。
-                let (indicator_base, indicator_hover) = if is_selected {
-                    (
-                        theme.colors.compound_brand_stroke.hsla(),
-                        theme.colors.compound_brand_stroke_hover.hsla(),
-                    )
-                } else {
-                    (
-                        gpui::transparent_black(),
-                        theme.colors.neutral_stroke_1_hover.hsla(),
-                    )
-                };
-                let inset = indicator_inset(size, vertical);
-                let thickness = indicator_thickness(size, vertical);
+                // 待选条:任何 tab 悬停时浮出的灰条;选中态的品牌指示条由
+                // strip 层统一绘制(这样才能在 tab 之间滑动)。
                 let indicator = div()
                     .absolute()
                     .group_hover(group.clone(), move |mut s| {
-                        s.background = Some(indicator_hover.into());
+                        s.background = Some(pending_hover.into());
                         s
                     })
                     .style_with(move |s| {
-                        s.background = Some(indicator_base.into());
+                        s.background = Some(gpui::transparent_black().into());
                         s.corner_radii = corners_refinement(thickness / 2.0);
                         if vertical {
                             s.inset.left = Some(px(0.0).into());
@@ -266,12 +272,119 @@ impl RenderOnce for Tabs {
             })
             .collect::<Vec<AnyElement>>();
 
-        let container = BaseTabs::new(gpui::ElementId::Name(id))
+        let mut strip = div()
+            .relative()
+            .flex()
+            .when(vertical, |this| this.flex_col())
+            .when(!vertical, |this| this.flex_row())
+            // 测量每个 tab 的位置;变化时 refresh 一次,下一帧指示条就有几何。
+            .on_children_prepainted(move |bounds, window, cx| {
+                let taken = bounds.iter().take(tab_count);
+                let mut min_x = f32::INFINITY;
+                let mut min_y = f32::INFINITY;
+                for bounds in taken.clone() {
+                    min_x = min_x.min(bounds.origin.x.as_f32());
+                    min_y = min_y.min(bounds.origin.y.as_f32());
+                }
+                if !min_x.is_finite() {
+                    return;
+                }
+                let next: Vec<(f32, f32, f32, f32)> = taken
+                    .map(|bounds| {
+                        (
+                            bounds.origin.x.as_f32() - min_x,
+                            bounds.origin.y.as_f32() - min_y,
+                            bounds.size.width.as_f32(),
+                            bounds.size.height.as_f32(),
+                        )
+                    })
+                    .collect();
+                let cell_rc = metrics_for_measure.read(cx).clone();
+                let mut cell = cell_rc.borrow_mut();
+                let changed = cell.len() != next.len()
+                    || cell
+                        .iter()
+                        .zip(next.iter())
+                        .any(|(a, b)| {
+                            (a.0 - b.0).abs() > 0.5
+                                || (a.1 - b.1).abs() > 0.5
+                                || (a.2 - b.2).abs() > 0.5
+                                || (a.3 - b.3).abs() > 0.5
+                        });
+                if changed {
+                    *cell = next;
+                    drop(cell);
+                    window.refresh();
+                }
+            })
+            .children(tabs);
+
+        // 共享品牌指示条:两个 spring 分别驱动位置与长度,选中项变化时从
+        // 上一个 tab 的位置滑到新位置(300ms,近似 curveDecelerateMax)。
+        if let Some((x, y, w, h)) = geometry {
+            let spring = || {
+                gpui::SpringAnimation::new(spring_with_damping(
+                    Duration::Slow,
+                    0.85,
+                ))
+            };
+            let (start, length) = if vertical {
+                (y + inset, (h - inset * 2.0).max(0.0))
+            } else {
+                (x + inset, (w - inset * 2.0).max(0.0))
+            };
+            let id_x = gpui::ElementId::Name(format!("{}-indicator-pos", id).into());
+            let id_len = gpui::ElementId::Name(format!("{}-indicator-len", id).into());
+
+            // 外层 spring 只负责位置,内层只负责长度(两个 spring 不能嵌套在
+            // 同一个元素上,因为 animator 收到的是 SpringAnimationElement)。
+            let pos = div()
+                .absolute()
+                .style_with(move |s| {
+                    if vertical {
+                        s.inset.left = Some(px(0.0).into());
+                    } else {
+                        s.inset.bottom = Some(px(0.0).into());
+                    }
+                })
+                .with_spring(id_x, spring().to(start), move |el, value| {
+                    el.style_with(move |s| {
+                        if vertical {
+                            s.inset.top = Some(px(value).into());
+                        } else {
+                            s.inset.left = Some(px(value).into());
+                        }
+                    })
+                });
+
+            let bar = div()
+                .style_with(move |s| {
+                    s.background = Some(brand.into());
+                    s.corner_radii = corners_refinement(thickness / 2.0);
+                    if vertical {
+                        s.size.width = Some(px(thickness).into());
+                    } else {
+                        s.size.height = Some(px(thickness).into());
+                    }
+                })
+                .with_spring(id_len, spring().to(length), move |el, value| {
+                    el.style_with(move |s| {
+                        if vertical {
+                            s.size.height = Some(px(value).into());
+                        } else {
+                            s.size.width = Some(px(value).into());
+                        }
+                    })
+                });
+
+            strip = strip.child(pos.child(bar));
+        }
+
+        BaseTabs::new(gpui::ElementId::Name(id))
             .axis(self.axis)
             .flex()
             .when(vertical, |this| this.flex_col())
-            .when(!vertical, |this| this.flex_row());
-
-        container.children(tabs)
+            .when(!vertical, |this| this.flex_row())
+            .child(strip)
     }
 }
