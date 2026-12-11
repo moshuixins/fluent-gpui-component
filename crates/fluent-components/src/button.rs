@@ -8,22 +8,28 @@
 //! | `color` | `neutral`(默认)/ `brand` / `danger` | 色相 |
 //! | `shape` | `rounded`(默认)/ `circular` / `square` | 圆角形状 |
 //!
+//! 另有 `icon` / `iconPosition`(icon-only 时自动用 24/32/40 的固定宽)与
+//! `disabledFocusable`(视觉禁用但仍可 Tab 聚焦)。
+//!
 //! 行为(role、禁用、Tab、Space/Enter 激活、点击回调)来自
 //! [`gpui_base::Button`];这里只把上述设计规则翻译成样式。
 //!
-//! Fluent 的交互规则:light 下 hover 变暗、pressed 更暗;**focus 不换色,
+//! Fluent 的交互规则:hover/pressed 用 100ms `durationFaster` +
+//! `curveEasyEase` 在 background/border 上过渡(spring 近似);**focus 不换色,
 //! 而是把描边加粗到 2px**。
 
 use fluent_base::{
-    ActiveTheme, BaseButton, ColorExt, ControlSize, border_refinement, corners_refinement,
-    padding_refinement,
+    ActiveTheme, BaseButton, ColorExt, ControlSize, StyleBuilderExt, border_refinement,
+    corners_refinement, padding_refinement, spring,
 };
-use fluent_tokens::{Color, Radius, Theme};
+use fluent_tokens::{Color, Duration, Radius, Theme, mix};
 use gpui::{
-    App, ClickEvent, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnimationExt as _, AnyElement, App, ClickEvent, ElementId, FontWeight,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
+use std::cell::Cell;
+use std::rc::Rc;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -59,6 +65,29 @@ pub enum ButtonShape {
     Rounded,
     Circular,
     Square,
+}
+
+/// 图标相对文字的位置。对应 Fluent 的 `iconPosition`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum IconPosition {
+    #[default]
+    Before,
+    After,
+}
+
+#[derive(Clone, Copy, Default)]
+struct ButtonInteraction {
+    hovered: bool,
+    pressed: bool,
+}
+
+/// 在 base → hover → pressed 三段色之间插值(spring 目标是 0/1/2)。
+fn lerp3(colors: (Color, Color, Color), t: f32) -> Color {
+    if t <= 1.0 {
+        mix(colors.0, colors.1, t.clamp(0.0, 1.0))
+    } else {
+        mix(colors.1, colors.2, (t - 1.0).clamp(0.0, 1.0))
+    }
 }
 
 /// 各交互态的配色。
@@ -189,6 +218,9 @@ pub struct Button {
     shape: ButtonShape,
     size: ControlSize,
     disabled: bool,
+    disabled_focusable: bool,
+    icon: Option<AnyElement>,
+    icon_position: IconPosition,
     tooltip: Option<SharedString>,
     on_click: Option<ClickHandler>,
 }
@@ -203,6 +235,9 @@ impl Button {
             shape: ButtonShape::Rounded,
             size: ControlSize::Medium,
             disabled: false,
+            disabled_focusable: false,
+            icon: None,
+            icon_position: IconPosition::Before,
             tooltip: None,
             on_click: None,
         }
@@ -239,6 +274,24 @@ impl Button {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// `disabledFocusable`:视觉上是禁用态,但仍可 Tab 聚焦(不响应点击)。
+    pub fn disabled_focusable(mut self, disabled_focusable: bool) -> Self {
+        self.disabled_focusable = disabled_focusable;
+        self
+    }
+
+    /// 图标。只有图标、没有文字时,按钮自动变成 icon-only 尺寸。
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// 图标在文字前(默认)还是后。
+    pub fn icon_position(mut self, position: IconPosition) -> Self {
+        self.icon_position = position;
         self
     }
 
@@ -292,7 +345,7 @@ impl Button {
 }
 
 impl RenderOnce for Button {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let size = self.size;
         let radius = match self.shape {
@@ -301,9 +354,26 @@ impl RenderOnce for Button {
             ButtonShape::Square => theme.radius(Radius::None),
         };
         let role = size.text_role().style();
-        let disabled = self.disabled;
+        let inactive = self.disabled || self.disabled_focusable;
+        let base_disabled = inactive && !self.disabled_focusable;
 
-        let colors = if disabled {
+        let interaction = window.use_keyed_state(
+            ElementId::NamedChild(std::sync::Arc::new(self.id.clone()), "interaction".into()),
+            cx,
+            |_, _| Rc::new(Cell::new(ButtonInteraction::default())),
+        );
+        let state = interaction.read(cx).get();
+        let target = if inactive {
+            0.0
+        } else if state.pressed {
+            2.0
+        } else if state.hovered {
+            1.0
+        } else {
+            0.0
+        };
+
+        let colors = if inactive {
             ButtonColors {
                 bg: theme.colors.neutral_background_disabled,
                 fg: theme.colors.neutral_foreground_disabled,
@@ -328,36 +398,89 @@ impl RenderOnce for Button {
         } else {
             FontWeight::from(role.weight.value() as f32)
         };
-        // minWidth 按尺寸:small 64px,medium/large 96px。
-        let min_width = if size == ControlSize::Small { 64.0 } else { 96.0 };
+        let has_label = !self.label.is_empty();
+        let icon_only = self.icon.is_some() && !has_label;
+        // 图标 20/20/24px;与文字的间距 4/6/6。
+        let icon_size = if size == ControlSize::Large { 24.0 } else { 20.0 };
+        let icon_gap = if size == ControlSize::Small { 4.0 } else { 6.0 };
+        // minWidth:带文字 64/96;icon-only 24/32/40(Fluent 的 icon-only 是固定宽)。
+        let (min_width, max_width, padding_h) = if icon_only {
+            match size {
+                ControlSize::Small => (24.0, Some(24.0), 1.0),
+                ControlSize::Medium => (32.0, Some(32.0), 5.0),
+                ControlSize::Large => (40.0, Some(40.0), 7.0),
+            }
+        } else {
+            let w = if size == ControlSize::Small { 64.0 } else { 96.0 };
+            (w, None, size.padding_horizontal())
+        };
         let label = self.label.clone();
+        let icon_position = self.icon_position;
+        let (before_icon, after_icon) = match (self.icon, icon_position) {
+            (Some(icon), IconPosition::Before) => (Some(icon), None),
+            (Some(icon), IconPosition::After) => (None, Some(icon)),
+            (None, _) => (None, None),
+        };
         let fg = colors.fg;
         let hover_fg = colors.hover_fg;
-        // 简化:hover 文字色挂在文字自身上(按钮的 hover 区域大于文字)。
-        // gpui 的子元素不会继承父元素的伪状态,真正的整块 hover 变色需要
-        // group hover,留待有需要时再接。
-        let hover_changes_text = hover_fg != fg;
+        // 文字色没有做插值(gpui 没有 transition),随 hover 立即切换。
+        let text_color = if !inactive && state.hovered {
+            hover_fg
+        } else {
+            fg
+        };
 
+        let button_id = self.id.clone();
         let tooltip = self.tooltip.clone();
-        let mut button = BaseButton::new(self.id)
-            .disabled(disabled)
-            .when_some(self.on_click, |this, handler| {
+        let mut button = BaseButton::new(button_id.clone())
+            // disabledFocusable:交给 gpui-base 时不算 disabled,这样仍可 Tab 聚焦;
+            // 点击/hover/active 都不挂,视觉用禁用色。
+            .disabled(base_disabled)
+            .when_some((!inactive).then_some(self.on_click).flatten(), |this, handler| {
                 this.on_click(move |event, window, cx| handler(event, window, cx))
             })
-            .when(!disabled, |this| {
-                this.hover(move |mut s| {
-                    s.background = Some(colors.hover_bg.hsla().into());
-                    s.border_color = Some(colors.hover_border.hsla());
-                    s
+            .when(!inactive, |this| {
+                let hover_state = interaction.clone();
+                let down_state = interaction.clone();
+                let up_state = interaction.clone();
+                let out_state = interaction;
+                this.on_hover(move |hovered, window, cx| {
+                    hover_state.update(cx, |cell, _| {
+                        let mut s = cell.get();
+                        s.hovered = *hovered;
+                        cell.set(s);
+                    });
+                    window.refresh();
                 })
-                .active(move |mut s| {
-                    s.background = Some(colors.pressed_bg.hsla().into());
-                    s.border_color = Some(colors.pressed_border.hsla());
-                    s
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    down_state.update(cx, |cell, _| {
+                        let mut s = cell.get();
+                        s.pressed = true;
+                        cell.set(s);
+                    });
+                    window.refresh();
                 })
+                .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                    up_state.update(cx, |cell, _| {
+                        let mut s = cell.get();
+                        s.pressed = false;
+                        cell.set(s);
+                    });
+                    window.refresh();
+                })
+                .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                    out_state.update(cx, |cell, _| {
+                        let mut s = cell.get();
+                        s.pressed = false;
+                        cell.set(s);
+                    });
+                    window.refresh();
+                })
+            })
+            .when(!base_disabled, |this| {
                 // Fluent 的焦点指示不是把边框加粗,而是:
                 // 1px 边框转为 colorStrokeFocus2,再叠 1px 的 inset 阴影。
-                .focus_visible(move |mut s| {
+                this.focus_visible(move |mut s| {
                     s.border_color = Some(focus_color.hsla());
                     s.box_shadow = Some(vec![gpui::BoxShadow {
                         color: focus_color.hsla(),
@@ -371,9 +494,7 @@ impl RenderOnce for Button {
             });
 
         if let Some(text) = tooltip {
-            button = crate::tooltip::TooltipExt::tooltip_text(button, text)
-                // Fluent 的 tooltip 出现得快:300ms 足够区分"路过"和"停留"。
-                .tooltip_show_delay(std::time::Duration::from_millis(300));
+            button = crate::tooltip::TooltipExt::tooltip_text(button, text);
         }
 
         {
@@ -382,25 +503,74 @@ impl RenderOnce for Button {
             s.border_widths = border_refinement(1.0);
             s.border_color = Some(colors.border.hsla());
             s.corner_radii = corners_refinement(radius);
-            s.padding = padding_refinement(0.0, size.padding_horizontal());
+            s.padding = padding_refinement(0.0, padding_h);
             s.size.height = Some(px(size.height()).into());
             s.min_size.width = Some(px(min_width).into());
+            if let Some(max) = max_width {
+                s.max_size.width = Some(px(max).into());
+            }
         }
 
-        button.child(
-            div()
-                .font_family(family)
-                .text_size(text_size)
-                .line_height(line_height)
-                .font_weight(weight)
-                .text_color(fg.hsla())
-                .when(hover_changes_text, |this| {
-                    this.hover(move |mut s| {
-                        s.text.color = Some(hover_fg.hsla());
-                        s
+        let bg_states = (colors.bg, colors.hover_bg, colors.pressed_bg);
+        let border_states = (colors.border, colors.hover_border, colors.pressed_border);
+        // Fluent 的 hover/pressed 是 100ms 的 background/border/color transition;
+        // gpui 没有 CSS transition,这里用 spring 在 base→hover→pressed 三段色
+        // 之间插值,由输入状态重定向。
+        let button = button.with_spring(
+            ElementId::NamedChild(std::sync::Arc::new(button_id), "transition".into()),
+            gpui::SpringAnimation::new(spring(Duration::Faster)).to(target),
+            move |mut el, t| {
+                let s = el.style();
+                s.background = Some(lerp3(bg_states, t).hsla().into());
+                s.border_color = Some(lerp3(border_states, t).hsla());
+                el
+            },
+        );
+
+        let mut content = div().flex().flex_row().items_center();
+        if let Some(icon) = before_icon {
+            content = content.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .style_with(move |s| {
+                        s.size.width = Some(px(icon_size).into());
+                        s.size.height = Some(px(icon_size).into());
+                        if has_label {
+                            s.margin.right = Some(px(icon_gap).into());
+                        }
                     })
-                })
-                .child(label),
-        )
+                    .child(icon),
+            );
+        }
+        if has_label {
+            content = content.child(
+                div()
+                    .font_family(family)
+                    .text_size(text_size)
+                    .line_height(line_height)
+                    .font_weight(weight)
+                    .text_color(text_color.hsla())
+                    .child(label),
+            );
+        }
+        if let Some(icon) = after_icon {
+            content = content.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .style_with(move |s| {
+                        s.size.width = Some(px(icon_size).into());
+                        s.size.height = Some(px(icon_size).into());
+                        if has_label {
+                            s.margin.left = Some(px(icon_gap).into());
+                        }
+                    })
+                    .child(icon),
+            );
+        }
+        button.child(content)
     }
 }

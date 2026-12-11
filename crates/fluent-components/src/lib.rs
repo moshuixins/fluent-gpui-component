@@ -27,24 +27,27 @@ pub mod toggles;
 pub mod tooltip;
 
 pub use badge::{Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize};
-pub use button::{Appearance, Button, ButtonColor, ButtonShape};
+pub use button::{Appearance, Button, ButtonColor, ButtonShape, IconPosition};
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
-pub use divider::{Divider, DividerAppearance, Orientation};
+pub use divider::{Divider, DividerAlignContent, DividerAppearance, Orientation};
 pub use skeleton::{Skeleton, SkeletonAppearance, SkeletonShape};
 pub use spinner::{Spinner, SpinnerLabelPosition, SpinnerSize};
 pub use text::{Text, TextAlign, TextFont, TextSize, TextWeight};
 pub use alert_dialog::AlertDialog;
 pub use dialog::Dialog;
-pub use field::{Field, FieldOrientation, ValidationState};
+pub use field::{Field, FieldOrientation, FieldSize, ValidationState};
 pub use label::{Label, LabelSize, LabelWeight};
 pub use menu::{Menu, MenuItem};
 pub use number_input::NumberInput;
 pub use otp_input::OtpInput;
-pub use popover::Popover;
-pub use progress::Progress;
+pub use popover::{Popover, PopoverSize};
+pub use progress::{Progress, ProgressColor, ProgressShape, ProgressThickness};
 pub use radio_group::RadioGroup;
-pub use tabs::Tabs;
+pub use tabs::{TabSize, Tabs, TabsAppearance};
 pub use text_input::TextInput;
 pub use textarea::Textarea;
-pub use toggles::{Checked, Checkbox, LabelPosition, Radio, Switch};
-pub use tooltip::{FluentTooltip, TooltipExt};
+pub use toggles::{
+    Checkbox, CheckboxShape, CheckboxSize, Checked, LabelPosition, Radio, RadioLabelPosition,
+    Switch, SwitchLabelPosition, SwitchSize,
+};
+pub use tooltip::{FluentTooltip, TooltipAppearance, TooltipExt};

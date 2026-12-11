@@ -18,10 +18,10 @@
 use fluent_base::{
     ActiveTheme, BasePopover, ColorExt, StyleBuilderExt, corners_refinement, padding_refinement,
 };
-use fluent_tokens::{Radius, TextRole, Theme};
+use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole, Theme};
 use gpui::{
-    AnyElement, App, BoxShadow, ElementId, IntoElement, ParentElement, RenderOnce, Window,
-    div, point, px,
+    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ElementId, IntoElement,
+    ParentElement, RenderOnce, Styled, Window, div, point, px,
 };
 
 type TriggerBuilder = Box<dyn FnOnce(bool, &Window, &App) -> AnyElement>;
@@ -159,6 +159,7 @@ impl RenderOnce for Popover {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let content = self.content;
         let padding = self.padding.unwrap_or_else(|| self.size.padding());
+        let popover_id = self.id.clone();
 
         let mut popover = BasePopover::new(self.id)
             .trigger_with(self.trigger)
@@ -167,9 +168,22 @@ impl RenderOnce for Popover {
             .content(move |_state, window, cx| {
                 // 面板主题在闭包里取:这里的 cx 是 PopoverState 的上下文。
                 let theme = *cx.theme();
+                // PopoverSurfaceMotion:400ms 淡入(React 还带 10px 方向滑动;
+                // gpui 没有 transform,这里只做淡入)。
                 div()
                     .style_with(panel_style(&theme, padding))
                     .child(content(window, cx))
+                    .with_animation(
+                        ElementId::NamedChild(
+                            std::sync::Arc::new(popover_id.clone()),
+                            "surface".into(),
+                        ),
+                        Animation::new(std::time::Duration::from_millis(
+                            MotionDuration::Slower.ms(),
+                        ))
+                        .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                        |el, delta| el.opacity(delta),
+                    )
                     .into_any_element()
             });
 

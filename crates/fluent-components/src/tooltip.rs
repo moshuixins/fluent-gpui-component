@@ -122,12 +122,15 @@ impl Render for FluentTooltip {
 /// 输入框底层都是它。
 pub trait TooltipExt: gpui::StatefulInteractiveElement + Sized {
     /// 鼠标悬停时显示 Fluent 工具提示(浅色,默认外观)。
+    ///
+    /// 默认显示延迟 250ms,与 Fluent 的 `showDelay` 一致。
     fn tooltip_text(self, text: impl Into<SharedString>) -> Self {
         let text: SharedString = text.into();
         self.tooltip(move |_, cx| {
             let tooltip = FluentTooltip::new(text.clone());
             AnyView::from(cx.new(|_| tooltip))
         })
+        .tooltip_show_delay(std::time::Duration::from_millis(250))
     }
 
     /// 鼠标悬停时显示深色 Fluent 工具提示(`appearance="inverted"`)。
@@ -138,6 +141,7 @@ pub trait TooltipExt: gpui::StatefulInteractiveElement + Sized {
                 FluentTooltip::new(text.clone()).appearance(TooltipAppearance::Inverted);
             AnyView::from(cx.new(|_| tooltip))
         })
+        .tooltip_show_delay(std::time::Duration::from_millis(250))
     }
 }
 

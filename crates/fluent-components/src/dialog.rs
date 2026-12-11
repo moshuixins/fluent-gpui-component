@@ -19,10 +19,11 @@ use fluent_base::{
     ActiveTheme, BaseDialog, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
     padding_refinement,
 };
-use fluent_tokens::{Radius, TextRole, Theme};
+use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole, Theme};
 use gpui::{
-    AnyElement, App, BoxShadow, ClickEvent, FontWeight, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, Window, div, point, prelude::FluentBuilder as _, px,
+    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ClickEvent, FontWeight, IntoElement,
+    ParentElement, RenderOnce, SharedString, Styled, Window, div, point,
+    prelude::FluentBuilder as _, px,
 };
 
 type CloseHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
@@ -147,9 +148,18 @@ impl RenderOnce for Dialog {
             });
 
         // 遮罩:overlay 色(light 下 black 40%)。
+        // DialogBackdropMotion:遮罩淡入(250ms)。
         let backdrop = div()
             .size_full()
             .bg(theme.colors.background_overlay.hsla())
+            .with_animation(
+                "fluent-dialog-backdrop",
+                Animation::new(std::time::Duration::from_millis(
+                    MotionDuration::Gentle.ms(),
+                ))
+                .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                |el, delta| el.opacity(delta),
+            )
             .into_any_element();
 
         // Fluent Surface:8px 圆角、1px 描边、shadow64。
@@ -182,6 +192,16 @@ impl RenderOnce for Dialog {
             ])
             })
             .child(content)
+            // DialogSurfaceMotion:250ms 淡入 + 缩放(0.85→1)。gpui 的普通元素
+            // 没有 transform,这里只能做淡入;缩放差异记录在 README。
+            .with_animation(
+                "fluent-dialog-surface",
+                Animation::new(std::time::Duration::from_millis(
+                    MotionDuration::Gentle.ms(),
+                ))
+                .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                |el, delta| el.opacity(delta),
+            )
             .into_any_element();
 
         BaseDialog::new(cx)

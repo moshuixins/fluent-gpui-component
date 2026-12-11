@@ -258,23 +258,23 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 
 | 组件 | 对照后修正 |
 |---|---|
-| `Button` | appearance × color × shape 三轴(见下节);minWidth 64/96;焦点是 1px 描边 + 1px inset,不改底色 |
+| `Button` | appearance × color × shape 三轴(见下节);minWidth 64/96;`icon` / `iconPosition` / `disabledFocusable`;icon-only 24/32/40;焦点是 1px 描边 + 1px inset,不改底色;hover/pressed 用 100ms `durationFaster` + `curveEasyEase` 过渡(spring 实现) |
 | `Badge` | 尺寸表改为 6 / 10 / 16 / 20 / 24 / 32;padding 4 / 6 / 6 / 8 |
-| `Checkbox` / `Switch` / `Radio` | 选中态改用 `colorCompoundBrand*`(dark 下比 `colorBrandBackground` 更亮);indicator/track 四周 8px 外边距、label 8px 内边距,行高 32(switch 36) |
+| `Checkbox` / `Switch` / `Radio` | 选中态改用 `colorCompoundBrand*`;新增 Checkbox 的 `size`(16/20)与 `shape`(square/circular)、Switch 的 `size`(40×20 / 32×16)与 `labelPosition`(above/after/before)、Radio 的 `labelPosition`(after/below);indicator/track 四周 8px 外边距、label 8px 内边距,行高 32(switch 36);hover/pressed 全部走对应 token;switch 未选中轨道改为 1px 描边透明胶囊,thumb 200ms `durationNormal` + `curveEasyEase` 滑动 |
 | `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320 |
 | `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗 |
-| `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
+| `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;新增 `alignContent`(start/end 侧线限制 8px);纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
 | `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
-| `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;1.5s 整环旋转 + 弧长 30°..255° 往返 |
+| `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;`labelPosition` 补 `above`;1.5s 整环旋转 + 弧长 30°..255° 往返 |
 | `Skeleton` | API 改为 `animation` / `appearance` / `shape` / `size`;用 `NeutralStencil1/2`;wave 3s、pulse 1s |
-| `Tabs` | 新增 `size` / `appearance`;padding 6/6、12/10、16/10;选中文字是 `Foreground1`(不是品牌色);指示条 3px `CompoundBrandStroke` 并两端缩进;悬停浮出待选条 |
-| `Label` | 尺寸直接对应字号(12/16、14/20、16/22),默认 regular;large 固定 semibold;必填星号 4px 间距 |
+| `Tabs` | 新增 `size` / `appearance`;padding 6/6、12/10、16/10;选中文字是 `Foreground1`(不是品牌色);指示条 3px `CompoundBrandStroke` 并两端缩进;悬停浮出待选条;**滑动指示条动画尚未实现** |
+| `Label` | 尺寸直接对应字号(12/16、14/20、16/22),默认 regular;large 固定 semibold;必填星号 4px 间距;`required_text` 支持自定义必填标记 |
 | `Field` | 横向布局 33% / 1fr;竖向标签 2px 内边距 + 2px 外边距;校验消息用 palette 前景色 |
 | `Card` | 圆角 2 / 4 / 6;gap 与 padding 同值;filled 用 shadow4,outline/subtle 无阴影 |
-| `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;shadow8 |
-| `Popover` | 半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;菜单用 `padding(4)` |
+| `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;shadow8;显示延迟 250ms(官方 `showDelay`) |
+| `Popover` | 半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入(滑动因无 transform 未做) |
 | `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘 |
-| `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1` |
+| `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入(缩放 0.85→1 因无 transform 未做) |
 | `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
 | `Text` | 逐档核对官方 `typographyStyles`:100–600 的字号/行高 10/14、12/16、14/20、16/22、20/28、24/32 全部一致;weight regular/medium/semibold/bold、font base/monospace/numeric 也对齐。gpui 没有 text-justify,`align="justify"` 退化为 start |
 | `OtpInput` | Fluent 2 的 React v9 与 WinUI 3 都**没有 OTP 组件**,无上游可对照;按通用输入框规则自定为 40×48 格、1px `NeutralStroke1`、当前格 2px 品牌描边、Body2 居中 |
@@ -282,8 +282,25 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | 尚未覆盖 | 说明 |
 |---|---|
 | Input/Textarea/SpinButton 的 `appearance` | `underline` / `filled-darker` / `filled-lighter` 未实现 |
-| Tabs 胶囊外观 | `subtle-circular` / `filled-circular` 未实现 |
+| Tabs 胶囊外观与滑动指示条 | `subtle-circular` / `filled-circular` 未实现;指示条要从上一个 tab 的位置滑过来,需要测量兄弟元素位置,尚未接 |
 | 图标 | Tooltip 箭头、菜单 checkmark/子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
+
+### 动效与交互态
+
+Fluent 用 CSS `transition` 达成的效果,gpui 没有对应能力,本库用两种办法逼近:
+
+| Fluent 动效 | React 参数 | 本库实现 |
+|---|---|---|
+| Button hover/pressed 变色 | 100ms `curveEasyEase`,background/border/color | `with_spring(Duration::Faster)` 在 base→hover→pressed 三段色之间插值;文字色即时切换 |
+| Switch thumb 滑动 | 200ms `curveEasyEase`,transform | `with_spring(Duration::Normal)` 定位 thumb,可中断/重定向 |
+| Dialog 遮罩/面板入场 | 250ms `curveDecelerateMid`,opacity + scale | 250ms 淡入(scale 没有 transform,未做) |
+| Popover 入场 | 400ms `curveDecelerateMid`,fade + 10px 方向滑动 | 400ms 淡入(滑动未做) |
+| Tab 指示条 | 300ms `curveDecelerateMax`,translate+scale | 未实现(见上表) |
+| Checkbox/Radio/Switch 按下 | pressed token 换色 | 用 keyed state 记录 mouse down/up + `window.refresh()`,按下时切到 pressed token(不用 hover 近似) |
+| Spinner / Skeleton / Progress | 1.5s / 3s·1s / 3s 循环 | 已实现(`with_animation`) |
+
+Spring 参数在 `fluent-base::motion` 里由 Fluent 的 `Duration` 反推(临界阻尼),
+`Curve` 则提供精确的 cubic-bezier 缓动函数;新组件应复用这两个入口,不要手写毫秒数。
 
 ## API 设计原则
 
@@ -295,6 +312,8 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `appearance` | `secondary`(默认)/ `primary` / `outline` / `subtle` / `transparent` | 填充方式 |
 | `color` | `neutral`(默认)/ `brand` / `danger` | 色相 |
 | `shape` | `rounded`(默认)/ `circular` / `square` | 圆角形状 |
+| `icon` / `iconPosition` | 任意元素 / `before`(默认)或 `after` | 图标;只有图标时自动变 icon-only 尺寸 |
+| `disabledFocusable` | bool | 视觉禁用但仍可 Tab 聚焦 |
 
 ```rust
 Button::new("delete").label("Delete").primary().danger()   // 红色实心
@@ -370,9 +389,9 @@ gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控�
 - **没有图标集。** Tooltip 的箭头、Menu 的 checkmark/submenu 箭头、Field 的校验
   图标、Dialog 的关闭按钮都未绘制;菜单步进按钮用 `+` / `−` 字形代替 WinUI 的
   上下箭杆。
-- **gpui 没有 `:active` 与 CSS transition。** pressed 态用 hover 近似,状态切换
-  没有过渡动画;Toggle 类组件的内部 hover 由 gpui-base 固定为 `opacity(0.9)`,
-  无法换成 Fluent 的 hover token。
+- **gpui 没有 CSS transition/transform。** 颜色/位移过渡用 `with_spring` 近似
+  (Button 100ms、Switch 200ms);Dialog 的 scale、Popover 的 10px 滑动、Tabs
+  指示条的跨 tab 滑动受此限制尚未实现,文字色也仍是瞬时切换。
 - **`flex_wrap` 未能收缩容器。** 在 `gpui-fast 0.1.22` 上,子元素过多时
   flex 行仍会把父容器撑出窗口,`flex_wrap()` 没有按预期换行。当前在 gallery
   里通过手动分行规避。

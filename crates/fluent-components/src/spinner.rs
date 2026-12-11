@@ -95,8 +95,12 @@ pub enum SpinnerAppearance {
 /// 标签位置。对应 Fluent 的 `labelPosition`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum SpinnerLabelPosition {
+    /// 标签在圆环上方。
+    Above,
+    /// 标签在圆环右侧(默认)。
     #[default]
     After,
+    /// 标签在圆环下方。
     Below,
 }
 
@@ -243,25 +247,32 @@ impl RenderOnce for Spinner {
                 },
             );
 
-        let horizontal = self.label_position == SpinnerLabelPosition::After;
-        let mut container = div().flex();
-        container = if horizontal {
-            container.flex_row().items_center()
-        } else {
-            container.flex_col().items_center()
+        let mut label_el = self.label.map(|text| {
+            label_text(text, self.size.label_role(), label_color, &theme).into_any_element()
+        });
+        let mut container = div()
+            .flex()
+            .style_with(move |s| s.gap = gap_refinement(8.0, 8.0));
+        container = match self.label_position {
+            SpinnerLabelPosition::After => {
+                container.flex_row().items_center().child(ring)
+            }
+            SpinnerLabelPosition::Below => {
+                container.flex_col().items_center().child(ring)
+            }
+            // Fluent 的 above:标签在上,圆环在下。
+            SpinnerLabelPosition::Above => {
+                let mut c = container.flex_col().items_center();
+                if let Some(label) = label_el.take() {
+                    c = c.child(label);
+                }
+                c.child(ring)
+            }
         };
-        container = container
-            .style_with(move |s| s.gap = gap_refinement(8.0, 8.0))
-            .child(ring);
-
-        match self.label {
-            Some(text) => container.child(label_text(
-                text,
-                self.size.label_role(),
-                label_color,
-                &theme,
-            )),
-            None => container,
+        match (self.label_position, label_el) {
+            (SpinnerLabelPosition::Above, _) => container,
+            (_, Some(label)) => container.child(label),
+            (_, None) => container,
         }
     }
 }

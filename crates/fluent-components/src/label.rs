@@ -64,6 +64,7 @@ impl LabelWeight {
 pub struct Label {
     text: SharedString,
     required: bool,
+    required_text: Option<SharedString>,
     disabled: bool,
     size: LabelSize,
     weight: LabelWeight,
@@ -74,6 +75,7 @@ impl Label {
         Self {
             text: text.into(),
             required: false,
+            required_text: None,
             disabled: false,
             size: LabelSize::Medium,
             weight: LabelWeight::Regular,
@@ -83,6 +85,12 @@ impl Label {
     /// 必填:在文字后追加红色 `*`。
     pub fn required(mut self, required: bool) -> Self {
         self.required = required;
+        self
+    }
+
+    /// 自定义必填标记文本(Fluent 允许 `required` 是字符串)。
+    pub fn required_text(mut self, marker: impl Into<SharedString>) -> Self {
+        self.required_text = Some(marker.into());
         self
     }
 
@@ -124,6 +132,10 @@ impl RenderOnce for Label {
         // Fluent 的必填星号是 palette red foreground3(light/dark 都是 #d13438),
         // 不是 status 的 danger。
         let required_color = RED.primary.hsla();
+        let required_marker = self
+            .required_text
+            .clone()
+            .unwrap_or_else(|| SharedString::from("*"));
         // large 固定 semibold(React 的 `large` 规则里直接带了 fontWeight)。
         let weight = if self.size == LabelSize::Large {
             LabelWeight::Semibold.value()
@@ -140,7 +152,7 @@ impl RenderOnce for Label {
                 this.child(
                     text_style(role, weight, required_color, &theme)
                         .style_with(|s| s.padding.left = Some(px(4.0).into()))
-                        .child("*"),
+                        .child(required_marker),
                 )
             })
     }

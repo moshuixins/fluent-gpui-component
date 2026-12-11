@@ -38,11 +38,24 @@ pub enum Orientation {
     Vertical,
 }
 
+/// 带内容时的对齐方式。对应 Fluent 的 `alignContent`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum DividerAlignContent {
+    /// 内容靠近起点:起点侧只留 8px 短线。
+    Start,
+    /// 两侧平分(默认)。
+    #[default]
+    Center,
+    /// 内容靠近终点:终点侧只留 8px 短线。
+    End,
+}
+
 /// Fluent 分隔线。
 #[derive(IntoElement)]
 pub struct Divider {
     appearance: DividerAppearance,
     orientation: Orientation,
+    align_content: DividerAlignContent,
     inset: bool,
     content: Option<AnyElement>,
 }
@@ -52,6 +65,7 @@ impl Divider {
         Self {
             appearance: DividerAppearance::Default,
             orientation: Orientation::Horizontal,
+            align_content: DividerAlignContent::Center,
             inset: false,
             content: None,
         }
@@ -69,6 +83,12 @@ impl Divider {
 
     pub fn horizontal(mut self) -> Self {
         self.orientation = Orientation::Horizontal;
+        self
+    }
+
+    /// 内容对齐。Fluent 的 `alignContent`,仅在有内容时生效。
+    pub fn align_content(mut self, align: DividerAlignContent) -> Self {
+        self.align_content = align;
         self
     }
 
@@ -106,7 +126,8 @@ impl RenderOnce for Divider {
         let metrics = TextRole::Caption1.style();
 
         // Fluent 的 ::before / ::after 是两段可伸缩的线。
-        let segment = move |grow: bool| {
+        // 对应 start/end 对齐时被限制到 8px 的那一段。
+        let segment = move |grow: bool, max: Option<f32>| {
             div().style_with(move |s| {
                 s.background = Some(color.hsla().into());
                 if horizontal {
@@ -116,12 +137,18 @@ impl RenderOnce for Divider {
                     } else {
                         s.size.width = Some(relative(1.0).into());
                     }
+                    if let Some(max) = max {
+                        s.max_size.width = Some(px(max).into());
+                    }
                 } else {
                     s.size.width = Some(px(1.0).into());
                     if grow {
                         s.flex_grow = Some(1.0);
                     } else {
                         s.size.height = Some(px(20.0).into());
+                    }
+                    if let Some(max) = max {
+                        s.max_size.height = Some(px(max).into());
                     }
                 }
             })
@@ -143,14 +170,19 @@ impl RenderOnce for Divider {
                     // Fluent:纵向且带子节点时 minHeight 84px。
                     container.flex_col().min_h(px(84.0))
                 };
+                let (before_max, after_max) = match self.align_content {
+                    DividerAlignContent::Start => (Some(8.0), None),
+                    DividerAlignContent::Center => (None, None),
+                    DividerAlignContent::End => (None, Some(8.0)),
+                };
                 container
                     .text_color(content_color.hsla())
                     .font_family(theme.font_family)
                     .text_size(px(metrics.size()))
                     .line_height(px(metrics.line_height()))
-                    .child(segment(true))
+                    .child(segment(true, before_max))
                     .child(content)
-                    .child(segment(true))
+                    .child(segment(true, after_max))
                     .into_any_element()
             }
             None => {
@@ -172,7 +204,7 @@ impl RenderOnce for Divider {
                         }
                     });
                 }
-                el.child(segment(false)).into_any_element()
+                el.child(segment(false, None)).into_any_element()
             }
         }
     }

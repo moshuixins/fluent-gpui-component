@@ -10,6 +10,7 @@
 //! `ClickEvent`、读屏器报 `role=button`)只有一份实现;换成 Windows 高对比
 //! 主题或完全另一套视觉时,不需要重写这些行为。
 
+pub mod motion;
 pub mod size;
 pub mod styled;
 pub mod theme;
@@ -33,6 +34,7 @@ pub use gpui_base::Tab as BaseTab;
 pub use gpui_base::{NumberInputEvent, NumberStep, StepAction};
 pub use gpui_base::OtpInput as BaseOtpInput;
 pub use gpui_base::{OtpEvent, OtpState};
+pub use motion::{easing, spring, spring_with_damping};
 pub use size::ControlSize;
 pub use styled::{
     ColorExt, StyleBuilderExt, border, border_refinement, corners, corners_refinement, corners_top,

@@ -10,10 +10,12 @@ use fluent_base::{
     toggle_scheme,
 };
 use fluent_components::{
-    Button, Checkbox, Checked, Dialog, LabelPosition, Menu, Popover, Progress, Radio, Switch,
-    Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Card, CardAppearance, Divider,
-    Field, NumberInput, OtpInput, RadioGroup, Skeleton, SkeletonShape, Spinner, Tabs, Text,
-    TextSize, TextWeight, TextInput, Textarea, ValidationState,
+    Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
+    Checkbox, CheckboxShape, CheckboxSize, Checked, Dialog, Divider, DividerAlignContent, Field,
+    IconPosition, LabelPosition, Menu, NumberInput, OtpInput, Popover, Progress, Radio,
+    RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
+    SwitchLabelPosition, SwitchSize, Tabs, Text, TextInput, TextSize, TextWeight, Textarea,
+    ValidationState,
 };
 use fluent_tokens::{BrandRamp, TextRole, Theme};
 use gpui::{
@@ -122,6 +124,26 @@ impl Gallery {
                     Button::new("disabled").label("Disabled").disabled(true).into_any_element(),
                 ])
                 .into_any_element(),
+                row(vec![
+                    Button::new("icon-before")
+                        .label("New")
+                        .icon(div().child("+"))
+                        .into_any_element(),
+                    Button::new("icon-after")
+                        .label("Open")
+                        .icon(div().child("⌄"))
+                        .icon_position(IconPosition::After)
+                        .into_any_element(),
+                    Button::new("icon-only")
+                        .icon(div().child("+"))
+                        .into_any_element(),
+                    Button::new("disabled-focusable")
+                        .label("Disabled focusable")
+                        .disabled(true)
+                        .disabled_focusable(true)
+                        .into_any_element(),
+                ])
+                .into_any_element(),
             ],
             10.0,
         )
@@ -182,6 +204,21 @@ impl Gallery {
                         .label("Disabled")
                         .checked(true)
                         .disabled(true)
+                        .into_any_element(),
+                    Checkbox::new("checkbox-large")
+                        .label("Large circular")
+                        .checked(true)
+                        .size(CheckboxSize::Large)
+                        .shape(CheckboxShape::Circular)
+                        .into_any_element(),
+                    Switch::new("switch-small")
+                        .label("Small")
+                        .size(SwitchSize::Small)
+                        .into_any_element(),
+                    Switch::new("switch-above")
+                        .label("Above")
+                        .checked(true)
+                        .label_position(SwitchLabelPosition::Above)
                         .into_any_element(),
                 ])
                 .into_any_element(),
@@ -268,6 +305,10 @@ impl Gallery {
                         .child(Progress::indeterminate())
                         .into_any_element(),
                     Spinner::new().label("Loading").into_any_element(),
+                    Spinner::new()
+                        .label("Above")
+                        .label_position(SpinnerLabelPosition::Above)
+                        .into_any_element(),
                     div()
                         .style_with(|s| s.size.width = Some(px(140.0).into()))
                         .child(Skeleton::new().size(16.0))
@@ -538,6 +579,14 @@ fn display(theme: &Theme) -> impl IntoElement {
             section_title("Badge", theme).into_any_element(),
             badges.into_any_element(),
             Divider::new().content(Text::new("with content").size(TextSize::S200)).into_any_element(),
+            Divider::new()
+                .content(Text::new("align start").size(TextSize::S200))
+                .align_content(DividerAlignContent::Start)
+                .into_any_element(),
+            Divider::new()
+                .content(Text::new("align end").size(TextSize::S200))
+                .align_content(DividerAlignContent::End)
+                .into_any_element(),
             section_title("Card", theme).into_any_element(),
             cards.into_any_element(),
         ],

@@ -12,10 +12,11 @@ use fluent_base::{
     ActiveTheme, BaseAlertDialog, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
     gap_refinement, padding_refinement,
 };
-use fluent_tokens::{Radius, TextRole, Theme};
+use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole, Theme};
 use gpui::{
-    AnyElement, App, BoxShadow, ClickEvent, FontWeight, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, Window, div, point, prelude::FluentBuilder as _, px,
+    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ClickEvent, FontWeight, IntoElement,
+    ParentElement, RenderOnce, SharedString, Styled, Window, div, point,
+    prelude::FluentBuilder as _, px,
 };
 
 type CloseHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
@@ -132,9 +133,18 @@ impl RenderOnce for AlertDialog {
                 )
             });
 
+        // DialogBackdropMotion:遮罩淡入(250ms)。
         let backdrop = div()
             .size_full()
             .bg(theme.colors.background_overlay.hsla())
+            .with_animation(
+                "fluent-alert-dialog-backdrop",
+                Animation::new(std::time::Duration::from_millis(
+                    MotionDuration::Gentle.ms(),
+                ))
+                .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                |el, delta| el.opacity(delta),
+            )
             .into_any_element();
 
         let panel = div()
@@ -164,6 +174,15 @@ impl RenderOnce for AlertDialog {
                 ]);
             })
             .child(content)
+            // DialogSurfaceMotion:250ms 淡入(无法缩放,见 README)。
+            .with_animation(
+                "fluent-alert-dialog-surface",
+                Animation::new(std::time::Duration::from_millis(
+                    MotionDuration::Gentle.ms(),
+                ))
+                .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                |el, delta| el.opacity(delta),
+            )
             .into_any_element();
 
         BaseAlertDialog::new(cx)
