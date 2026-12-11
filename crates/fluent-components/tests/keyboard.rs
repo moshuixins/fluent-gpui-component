@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
     Accordion, AccordionItem, Avatar, AvatarGroup, AvatarSize, Breadcrumb, BreadcrumbItem, Checkbox,
+    ColorPicker, ColorSwatchSize, SwatchPicker,
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
@@ -1406,5 +1407,85 @@ fn table_sorts_header_and_selects_row(cx: &mut TestAppContext) {
             .last()
             .map(|rows| rows.iter().map(|row| row.as_ref()).collect::<Vec<_>>()),
         Some(vec!["r2"])
+    );
+}
+
+// ---------------------------------------------------------------------------
+// ColorPicker / SwatchPicker
+// ---------------------------------------------------------------------------
+
+struct ColorPickerHarness;
+
+impl Render for ColorPickerHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(
+            ColorPicker::new("color-test")
+                .default_value(gpui::hsla(0.56, 0.83, 0.42, 1.0))
+                .on_color_change(|_, _, _| {}),
+        )
+    }
+}
+
+#[gpui::test]
+fn color_picker_opens_and_closes_with_escape(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let harness = cx.new(|_| ColorPickerHarness);
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let trigger = cx
+        .debug_bounds("color-picker-trigger")
+        .expect("color picker trigger is laid out");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("color-picker-panel").is_some(),
+        "clicking the swatch opens the picker"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("color-picker-panel").is_none(),
+        "Escape closes the picker"
+    );
+}
+
+struct SwatchHarness {
+    selected: Rc<RefCell<Vec<gpui::Hsla>>>,
+}
+
+impl Render for SwatchHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let selected = self.selected.clone();
+        div().size_full().child(
+            SwatchPicker::new("swatches")
+                .size(ColorSwatchSize::Medium)
+                .color(gpui::hsla(0.0, 0.8, 0.5, 1.0))
+                .color(gpui::hsla(0.33, 0.8, 0.5, 1.0))
+                .on_select(move |color, _, _| selected.borrow_mut().push(color)),
+        )
+    }
+}
+
+#[gpui::test]
+fn swatch_picker_selects_with_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selected = Rc::new(RefCell::new(Vec::new()));
+    let selected_for_view = selected.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| SwatchHarness {
+            selected: selected_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        selected.borrow().last().copied(),
+        Some(gpui::hsla(0.0, 0.8, 0.5, 1.0))
     );
 }

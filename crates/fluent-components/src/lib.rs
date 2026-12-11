@@ -10,6 +10,7 @@ pub mod badge;
 pub mod breadcrumb;
 pub mod button;
 pub mod card;
+pub mod color_picker;
 pub mod combobox;
 pub mod divider;
 pub mod drawer;
@@ -66,6 +67,9 @@ pub use button::{
     SplitButton, ToggleButton,
 };
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
+pub use color_picker::{
+    ColorPicker, ColorPickerSize, ColorSwatch, ColorSwatchShape, ColorSwatchSize, SwatchPicker,
+};
 pub use combobox::Combobox;
 pub use divider::{Divider, DividerAlignContent, DividerAppearance, Orientation};
 pub use drawer::{Drawer, DrawerPosition, DrawerSize};

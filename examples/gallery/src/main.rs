@@ -14,7 +14,8 @@ use fluent_components::{
     Accordion, AccordionItem, AccordionSize, Avatar, AvatarColor, AvatarGroup, AvatarGroupLayout,
     AvatarShape, AvatarSize,
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
-    CompoundButton, Dialog, Divider, DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
+    ColorPicker, ColorPickerSize, ColorSwatch, ColorSwatchShape, ColorSwatchSize, CompoundButton,
+    Dialog, Divider, DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
     Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
@@ -23,7 +24,8 @@ use fluent_components::{
     Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, Rating, RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
-    Table, TableColumn, TableRow, TableSelectionMode, TagGroup, ToastHost, ToastIntent, ToastOptions,
+    SwatchPicker, Table, TableColumn, TableRow, TableSelectionMode, TagGroup, ToastHost, ToastIntent,
+    ToastOptions,
     Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
@@ -1054,6 +1056,35 @@ impl Gallery {
                             .on_sort_change(|_, _, _| {}),
                     )
                     .into_any_element(),
+                row(vec![
+                    ColorPicker::new("color-picker-demo")
+                        .default_value(gpui::hsla(0.56, 0.83, 0.42, 1.0))
+                        .on_color_change(|_, _, _| {})
+                        .into_any_element(),
+                    ColorPicker::new("color-picker-small")
+                        .size(ColorPickerSize::Small)
+                        .shape(ColorSwatchShape::Circular)
+                        .default_value(gpui::hsla(0.08, 0.92, 0.53, 1.0))
+                        .on_color_change(|_, _, _| {})
+                        .into_any_element(),
+                    SwatchPicker::new("swatch-picker-demo")
+                        .size(ColorSwatchSize::Large)
+                        .shape(ColorSwatchShape::Circular)
+                        .selected(gpui::hsla(0.56, 0.83, 0.42, 1.0))
+                        .color(gpui::hsla(0.56, 0.83, 0.42, 1.0))
+                        .color(gpui::hsla(0.33, 0.72, 0.45, 1.0))
+                        .color(gpui::hsla(0.08, 0.92, 0.53, 1.0))
+                        .color(gpui::hsla(0.95, 0.72, 0.52, 1.0))
+                        .color(gpui::hsla(0.78, 0.55, 0.55, 1.0))
+                        .on_select(|_, _, _| {})
+                        .into_any_element(),
+                    ColorSwatch::new("swatch-demo", gpui::hsla(0.78, 0.55, 0.55, 1.0))
+                        .size(ColorSwatchSize::Large)
+                        .selected(true)
+                        .shape(ColorSwatchShape::Rounded)
+                        .into_any_element(),
+                ])
+                .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。
                 radio_group.into_any_element(),
                 RadioGroup::new("radio-group-horizontal")
