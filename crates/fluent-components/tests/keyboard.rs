@@ -18,8 +18,9 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    List, ListItem, ListSelectionMode, Overflow, OverflowItem, Rating, Select, Table, TableColumn,
-    TableRow,
+    Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, List, ListItem, ListSelectionMode,
+    Overflow,
+    OverflowItem, Rating, Select, Table, TableColumn, TableRow,
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
@@ -27,6 +28,7 @@ use fluent_components::{
 };
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
+    MouseButton,
     ParentElement, Render, Styled, TestApp, TestAppContext, TestAppWindow, VisualTestContext, Window,
     div, px,
 };
@@ -1621,4 +1623,209 @@ fn overflow_collapses_items_and_menu_selects(cx: &mut TestAppContext) {
         "clicking a hidden item runs its handler"
     );
     assert!(cx.debug_bounds("overflow-menu").is_none());
+}
+
+// ---------------------------------------------------------------------------
+// Carousel:上一页/下一页、页码键盘与循环
+// ---------------------------------------------------------------------------
+
+struct CarouselHarness {
+    changes: Rc<RefCell<Vec<usize>>>,
+    circular: bool,
+    autoplay: bool,
+}
+
+impl Render for CarouselHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let changes = self.changes.clone();
+        let mut carousel = Carousel::new("carousel-test")
+            .group_size(1)
+            .draggable(true)
+            .circular(self.circular)
+            .nav_layout(CarouselNavLayout::Inline)
+            .autoplay_button(self.autoplay)
+            .autoplay_interval(std::time::Duration::from_millis(50))
+            .on_active_index_change(move |index, _, _| changes.borrow_mut().push(index));
+        for index in 0..3 {
+            carousel = carousel.card(
+                CarouselCard::new().child(
+                    div()
+                        .style_with(|s| s.size.height = Some(px(80.0).into()))
+                        .child(format!("Slide {index}")),
+                ),
+            );
+        }
+        div()
+            .size_full()
+            .style_with(|s| s.size.width = Some(px(400.0).into()))
+            .child(carousel)
+    }
+}
+
+fn carousel_window(
+    cx: &mut TestAppContext,
+    changes: Rc<RefCell<Vec<usize>>>,
+    circular: bool,
+    autoplay: bool,
+) -> &mut gpui::VisualTestContext {
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| CarouselHarness {
+            changes,
+            circular,
+            autoplay,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx
+}
+
+#[gpui::test]
+fn carousel_navigates_with_buttons_and_nav_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let cx = carousel_window(cx, changes.clone(), false, false);
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let next = cx.debug_bounds("carousel-next").expect("next button");
+    cx.simulate_click(next.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*changes.borrow(), &[1], "next moves to page 2");
+
+    let first = cx.debug_bounds("carousel-nav-0").expect("first nav button");
+    cx.simulate_click(first.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(changes.borrow().last(), Some(&0), "nav dot jumps to page 1");
+
+    // 焦点在第一个点上:右键移到第二个点,Enter 选择。
+    cx.simulate_keystrokes("right");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last(),
+        Some(&1),
+        "arrow keys move nav focus and Enter selects"
+    );
+}
+
+#[gpui::test]
+fn carousel_circular_prev_and_autoplay(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let cx = carousel_window(cx, changes.clone(), true, true);
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let prev = cx.debug_bounds("carousel-prev").expect("previous button");
+    cx.simulate_click(prev.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last(),
+        Some(&2),
+        "circular previous wraps to the last page"
+    );
+
+    let autoplay = cx
+        .debug_bounds("carousel-autoplay")
+        .expect("autoplay button");
+    cx.simulate_click(autoplay.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let before = *changes.borrow().last().unwrap();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(80));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_ne!(
+        changes.borrow().last(),
+        Some(&before),
+        "autoplay advances after the configured interval"
+    );
+}
+
+#[gpui::test]
+fn carousel_fade_and_group_size(cx: &mut TestAppContext) {
+    struct FadeHarness {
+        changes: Rc<RefCell<Vec<usize>>>,
+    }
+
+    impl Render for FadeHarness {
+        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            let changes = self.changes.clone();
+            let mut carousel = Carousel::new("carousel-fade-test")
+                .group_size(2)
+                .motion(CarouselMotion::Fade)
+                .on_active_index_change(move |index, _, _| changes.borrow_mut().push(index));
+            for index in 0..3 {
+                carousel = carousel.card(
+                    CarouselCard::new().child(
+                        div()
+                            .style_with(|s| s.size.height = Some(px(80.0).into()))
+                            .child(format!("Slide {index}")),
+                    ),
+                );
+            }
+            div()
+                .size_full()
+                .style_with(|s| s.size.width = Some(px(400.0).into()))
+                .child(carousel)
+        }
+    }
+
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| FadeHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("carousel-nav-1").is_some());
+    assert!(
+        cx.debug_bounds("carousel-nav-2").is_none(),
+        "groupSize 2 makes three cards take two pages"
+    );
+
+    let next = cx.debug_bounds("carousel-next").expect("next button");
+    cx.simulate_click(next.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*changes.borrow(), &[1]);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let viewport = cx.debug_bounds("carousel-viewport").expect("viewport");
+    let card = cx.debug_bounds("carousel-card-2").expect("last page card");
+    assert!(
+        (card.size.width.as_f32() - viewport.size.width.as_f32() / 2.0).abs() < 2.0,
+        "groupSize 2 gives each card half the viewport"
+    );
+}
+
+#[gpui::test]
+fn carousel_drag_advances(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let cx = carousel_window(cx, changes.clone(), false, false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let viewport = cx.debug_bounds("carousel-viewport").expect("viewport");
+    let start = viewport.center();
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(
+        gpui::point(start.x - px(80.0), start.y),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    cx.simulate_mouse_up(
+        gpui::point(start.x - px(80.0), start.y),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last(),
+        Some(&1),
+        "dragging past 15% of a page advances"
+    );
 }

@@ -10,6 +10,7 @@ pub mod badge;
 pub mod breadcrumb;
 pub mod button;
 pub mod card;
+pub mod carousel;
 pub mod color_picker;
 pub mod combobox;
 pub mod divider;
@@ -69,6 +70,10 @@ pub use button::{
     SplitButton, ToggleButton,
 };
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
+pub use carousel::{
+    Carousel, CarouselAlign, CarouselAppearance, CarouselCard, CarouselGroupSize, CarouselMotion,
+    CarouselNavAppearance, CarouselNavLayout,
+};
 pub use color_picker::{
     ColorPicker, ColorPickerSize, ColorSwatch, ColorSwatchShape, ColorSwatchSize, SwatchPicker,
 };

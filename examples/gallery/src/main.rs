@@ -15,7 +15,8 @@ use fluent_components::{
     AvatarShape, AvatarSize,
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
     ColorPicker, ColorPickerSize, ColorSwatch, ColorSwatchShape, ColorSwatchSize, CompoundButton,
-    Dialog, Divider, DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
+    Carousel, CarouselAppearance, CarouselCard, CarouselNavLayout, Dialog, Divider,
+    DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
     Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
@@ -1125,6 +1126,52 @@ impl Gallery {
                                 OverflowItem::new("ov-archive", "Archive")
                                     .icon("▥")
                                     .disabled(true),
+                            ),
+                    )
+                    .into_any_element(),
+                div()
+                    .style_with(|s| {
+                        s.size.width = Some(px(420.0).into());
+                        s.min_size.width = Some(px(0.0).into());
+                    })
+                    .child(
+                        Carousel::new("carousel-demo")
+                            .appearance(CarouselAppearance::Elevated)
+                            .nav_layout(CarouselNavLayout::OverlayWide)
+                            .autoplay_button(true)
+                            .gap(8.0)
+                            .card(
+                                CarouselCard::new().child(
+                                    div()
+                                        .style_with(|s| {
+                                            s.size.height = Some(px(120.0).into());
+                                            s.background =
+                                                Some(gpui::hsla(0.56, 0.83, 0.42, 1.0).into());
+                                        })
+                                        .child("Slide 1"),
+                                ),
+                            )
+                            .card(
+                                CarouselCard::new().child(
+                                    div()
+                                        .style_with(|s| {
+                                            s.size.height = Some(px(120.0).into());
+                                            s.background =
+                                                Some(gpui::hsla(0.08, 0.92, 0.53, 1.0).into());
+                                        })
+                                        .child("Slide 2"),
+                                ),
+                            )
+                            .card(
+                                CarouselCard::new().child(
+                                    div()
+                                        .style_with(|s| {
+                                            s.size.height = Some(px(120.0).into());
+                                            s.background =
+                                                Some(gpui::hsla(0.78, 0.55, 0.55, 1.0).into());
+                                        })
+                                        .child("Slide 3"),
+                                ),
                             ),
                     )
                     .into_any_element(),
