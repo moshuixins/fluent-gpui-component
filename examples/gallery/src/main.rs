@@ -18,7 +18,8 @@ use fluent_components::{
     Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
-    LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
+    LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
+    MessageBarIntent, MessageBarLayout,
     Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, Rating, RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
@@ -984,6 +985,37 @@ impl Gallery {
                             )
                             .on_select(|_, _, _| {})
                             .on_expand(|_, _, _, _| {}),
+                    )
+                    .into_any_element(),
+                div()
+                    .style_with(|s| {
+                        s.size.width = Some(px(320.0).into());
+                        s.min_size.width = Some(px(0.0).into());
+                    })
+                    .child(
+                        List::new("list-demo")
+                            .height(180.0)
+                            .selection_mode(ListSelectionMode::Multiselect)
+                            .default_selected_items(["inbox"])
+                            .item(
+                                ListItem::new("home", "Home")
+                                    .icon("⌂"),
+                            )
+                            .item(
+                                ListItem::new("inbox", "Inbox")
+                                    .icon("✉")
+                                    .secondary_text("12 unread"),
+                            )
+                            .item(
+                                ListItem::new("files", "Files")
+                                    .icon("▤"),
+                            )
+                            .item(
+                                ListItem::new("archive", "Archive")
+                                    .icon("▥")
+                                    .disabled(true),
+                            )
+                            .on_selection_change(|_, _, _| {}),
                     )
                     .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。

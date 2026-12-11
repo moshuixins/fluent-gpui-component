@@ -17,7 +17,7 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    Rating, Select,
+    List, ListItem, ListSelectionMode, Rating, Select,
     Slider,
     Switch, ToastHost, ToastOptions, Tree, TreeNode,
 };
@@ -1248,5 +1248,68 @@ fn tree_selects_and_expands_with_keyboard(cx: &mut TestAppContext) {
         expansions.borrow().last().map(|(id, open)| (id.as_ref(), *open)),
         Some(("src", true)),
         "Right expands the selected folder"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// List:Enter/Space 选择,Up/Down 移动活动行
+// ---------------------------------------------------------------------------
+
+struct ListHarness {
+    selections: Rc<RefCell<Vec<Vec<gpui::SharedString>>>>,
+}
+
+impl Render for ListHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let selections = self.selections.clone();
+        div().size_full().child(
+            List::new("list-test")
+                .height(160.0)
+                .selection_mode(ListSelectionMode::Multiselect)
+                .item(ListItem::new("a", "Alpha"))
+                .item(ListItem::new("b", "Beta"))
+                .item(ListItem::new("c", "Gamma"))
+                .on_selection_change(move |selected, _, _| {
+                    selections.borrow_mut().push(selected);
+                }),
+        )
+    }
+}
+
+#[gpui::test]
+fn list_selects_with_enter_and_space(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| ListHarness {
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last().map(|items| items.iter().map(|item| item.as_ref()).collect::<Vec<_>>()),
+        Some(vec!["a"])
+    );
+
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("space");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last().map(|items| items.iter().map(|item| item.as_ref()).collect::<Vec<_>>()),
+        Some(vec!["a", "b"])
+    );
+
+    // 再按一次 Space 取消 Beta。
+    cx.simulate_keystrokes("space");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last().map(|items| items.iter().map(|item| item.as_ref()).collect::<Vec<_>>()),
+        Some(vec!["a"])
     );
 }
