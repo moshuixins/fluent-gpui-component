@@ -11,8 +11,9 @@ use fluent_base::{
 };
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
-    Avatar, AvatarColor, AvatarShape, AvatarSize, Checkbox, CheckboxShape, CheckboxSize, Checked,
-    Combobox, CompoundButton, Dialog, Divider, DividerAlignContent, Dropdown, Field,
+    Accordion, AccordionItem, AccordionSize, Avatar, AvatarColor, AvatarShape, AvatarSize,
+    Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
+    CompoundButton, Dialog, Divider, DividerAlignContent, Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
     NumberInput, OtpInput, Popover, SelectOption, Tag, TagAppearance, TagShape, TagSize,
@@ -585,6 +586,70 @@ impl Gallery {
                     ],
                     8.0,
                 )
+                .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(420.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Accordion::new("accordion-demo")
+                                .size(AccordionSize::Medium)
+                                .collapsible(true)
+                                .default_open_items(["basics"])
+                                .item(AccordionItem::new(
+                                    "basics",
+                                    "Basic settings",
+                                    div().child("Name, appearance and default size."),
+                                ))
+                                .item(AccordionItem::new(
+                                    "advanced",
+                                    "Advanced settings",
+                                    div().child("Keyboard, focus and accessibility options."),
+                                ))
+                                .item(
+                                    AccordionItem::new(
+                                        "danger",
+                                        "Danger zone",
+                                        div().child("This item is disabled."),
+                                    )
+                                    .disabled(true),
+                                ),
+                        )
+                        .into_any_element(),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .style_with(|s| {
+                            s.size.width = Some(px(420.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                            s.gap = gap_refinement(8.0, 0.0);
+                        })
+                        .child(
+                            Breadcrumb::new("breadcrumb-demo")
+                                .item(
+                                    BreadcrumbItem::new("crumb-home", "Home")
+                                        .on_click(|_, _, _| {}),
+                                )
+                                .item(
+                                    BreadcrumbItem::new("crumb-library", "Library")
+                                        .on_click(|_, _, _| {}),
+                                )
+                                .item(BreadcrumbItem::new("crumb-file", "Design tokens").current(true)),
+                        )
+                        .child(
+                            Breadcrumb::new("breadcrumb-small")
+                                .size(fluent_components::BreadcrumbSize::Small)
+                                .divider("/")
+                                .item(BreadcrumbItem::new("crumb-small-a", "Root"))
+                                .item(BreadcrumbItem::new("crumb-small-b", "Folder"))
+                                .item(
+                                    BreadcrumbItem::new("crumb-small-c", "File.png").current(true),
+                                ),
+                        )
+                        .into_any_element(),
+                ])
                 .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。
                 radio_group.into_any_element(),

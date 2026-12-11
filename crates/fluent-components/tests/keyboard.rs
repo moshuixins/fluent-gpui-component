@@ -13,12 +13,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
-    Checkbox, Checked, Combobox, Dropdown, DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select,
-    Switch,
+    Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Checkbox, Checked, Combobox, Dropdown,
+    DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select, Switch,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
-    ParentElement, Render, Styled, TestApp, TestAppContext, TestAppWindow, Window, div, px,
+    ParentElement, Render, Styled, TestApp, TestAppContext, TestAppWindow, VisualTestContext, Window,
+    div, px,
 };
 
 /// 记录回调次数,并渲染单个控件。
@@ -697,4 +698,117 @@ fn combobox_multiselect_toggles_and_restores_labels(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(cx.debug_bounds("combobox-listbox").is_none());
+}
+
+// ---------------------------------------------------------------------------
+// Accordion / Breadcrumb:键盘激活
+// ---------------------------------------------------------------------------
+
+fn tap_visual(cx: &mut VisualTestContext, key: &str) {
+    cx.simulate_keystrokes(key);
+    let keystroke = Keystroke {
+        modifiers: Modifiers::none(),
+        key: key.to_string(),
+        key_char: None,
+    };
+    cx.update(|window, cx| {
+        window.dispatch_event(KeyUpEvent { keystroke }.to_platform_input(), cx);
+        window.draw(cx).clear(cx);
+    });
+}
+
+struct AccordionHarness {
+    toggles: Rc<RefCell<Vec<(gpui::SharedString, bool)>>>,
+}
+
+impl Render for AccordionHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let toggles = self.toggles.clone();
+        Accordion::new("acc")
+            .collapsible(true)
+            .default_open_items(["one"])
+            .item(AccordionItem::new("one", "One", div().child("First panel")))
+            .item(AccordionItem::new("two", "Two", div().child("Second panel")))
+            .on_toggle(move |data, _, _| {
+                toggles.borrow_mut().push((data.value.clone(), data.open));
+            })
+    }
+}
+
+#[gpui::test]
+fn accordion_headers_toggle_with_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let toggles = Rc::new(RefCell::new(Vec::new()));
+    let toggles_for_view = toggles.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| AccordionHarness {
+            toggles: toggles_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("accordion-panel").is_some(),
+        "defaultOpenItems renders the first panel"
+    );
+
+    tap_visual(cx, "tab");
+    tap_visual(cx, "space");
+    assert!(
+        cx.debug_bounds("accordion-panel").is_none(),
+        "Space collapses the focused header (collapsible)"
+    );
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert!(
+        cx.debug_bounds("accordion-panel").is_some(),
+        "Enter opens the second header"
+    );
+    assert_eq!(
+        &*toggles.borrow(),
+        &[
+            (gpui::SharedString::from("one"), false),
+            (gpui::SharedString::from("two"), true)
+        ]
+    );
+}
+
+struct BreadcrumbHarness {
+    clicks: Rc<RefCell<Vec<gpui::SharedString>>>,
+}
+
+impl Render for BreadcrumbHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let clicks = self.clicks.clone();
+        Breadcrumb::new("crumb")
+            .item(
+                BreadcrumbItem::new("home", "Home").on_click(move |_, _, _| {
+                    clicks.borrow_mut().push(gpui::SharedString::from("home"));
+                }),
+            )
+            .item(BreadcrumbItem::new("current", "Current").current(true))
+    }
+}
+
+#[gpui::test]
+fn breadcrumb_items_activate_with_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(Vec::new()));
+    let clicks_for_view = clicks.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| BreadcrumbHarness {
+            clicks: clicks_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        &*clicks.borrow(),
+        &[gpui::SharedString::from("home")],
+        "Enter activates the focused breadcrumb"
+    );
 }

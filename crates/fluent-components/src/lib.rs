@@ -3,8 +3,10 @@
 //! Fluent 2 的视觉层。每个组件由 `fluent-base` 提供行为,这里只叠加 Fluent
 //! 的外观规则(变体、尺寸、状态色、焦点环)。
 
+pub mod accordion;
 pub mod avatar;
 pub mod badge;
+pub mod breadcrumb;
 pub mod button;
 pub mod card;
 pub mod combobox;
@@ -36,7 +38,12 @@ pub mod text_input;
 pub mod toggles;
 pub mod tooltip;
 
+pub use accordion::{
+    Accordion, AccordionAppearance, AccordionIconPosition, AccordionItem, AccordionSize,
+    AccordionToggle,
+};
 pub use avatar::{Avatar, AvatarColor, AvatarShape, AvatarSize};
+pub use breadcrumb::{Breadcrumb, BreadcrumbItem, BreadcrumbSize};
 pub use badge::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, CounterBadge, PresenceBadge,
     PresenceSize, PresenceStatus,
