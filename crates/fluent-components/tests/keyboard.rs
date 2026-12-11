@@ -19,6 +19,7 @@ use fluent_components::{
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     List, ListItem, ListSelectionMode, Rating, Select, Table, TableColumn, TableRow,
+    TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
     Switch, ToastHost, ToastOptions, Tree, TreeNode,
@@ -1487,5 +1488,64 @@ fn swatch_picker_selects_with_keyboard(cx: &mut TestAppContext) {
     assert_eq!(
         selected.borrow().last().copied(),
         Some(gpui::hsla(0.0, 0.8, 0.5, 1.0))
+    );
+}
+
+// ---------------------------------------------------------------------------
+// TeachingPopover:分步 Next / Finish
+// ---------------------------------------------------------------------------
+
+struct TeachingHarness {
+    steps: Rc<RefCell<Vec<usize>>>,
+    finishes: Rc<RefCell<usize>>,
+}
+
+impl Render for TeachingHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let steps = self.steps.clone();
+        let finishes = self.finishes.clone();
+        div().size_full().child(
+            TeachingPopover::new("teaching-test")
+                .target(div().child("Help"))
+                .default_open(true)
+                .step(TeachingStep::new("One", div().child("First step")))
+                .step(TeachingStep::new("Two", div().child("Second step")))
+                .on_step_change(move |step, _, _| steps.borrow_mut().push(step))
+                .on_finish(move |_, _| *finishes.borrow_mut() += 1),
+        )
+    }
+}
+
+#[gpui::test]
+fn teaching_popover_steps_and_finishes(cx: &mut TestAppContext) {
+    cx.update(init);
+    let steps = Rc::new(RefCell::new(Vec::new()));
+    let finishes = Rc::new(RefCell::new(0));
+    let (steps_for_view, finishes_for_view) = (steps.clone(), finishes.clone());
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| TeachingHarness {
+            steps: steps_for_view,
+            finishes: finishes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("teaching-popover-panel").is_some());
+    let next = cx
+        .debug_bounds("teaching-next")
+        .expect("Next button is laid out");
+    cx.simulate_click(next.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*steps.borrow(), &[1], "Next advances to step 2");
+    let next = cx
+        .debug_bounds("teaching-next")
+        .expect("Finish button is laid out");
+    cx.simulate_click(next.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(*finishes.borrow(), 1, "Finish fires at the last step");
+    assert!(
+        cx.debug_bounds("teaching-popover-panel").is_none(),
+        "Finish closes the teaching popover"
     );
 }

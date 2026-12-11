@@ -24,7 +24,8 @@ use fluent_components::{
     Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, Rating, RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
-    SwatchPicker, Table, TableColumn, TableRow, TableSelectionMode, TagGroup, ToastHost, ToastIntent,
+    SwatchPicker, Table, TableColumn, TableRow, TableSelectionMode, TagGroup, TeachingPopover,
+    TeachingPopoverAppearance, TeachingStep, ToastHost, ToastIntent,
     ToastOptions,
     Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
@@ -1659,6 +1660,30 @@ impl Gallery {
             vec![
                 section_title("Overlay", theme).into_any_element(),
                 toast_buttons.into_any_element(),
+                TeachingPopover::new("teaching-demo")
+                    .target(
+                        Button::new("teaching-target")
+                            .label("Teaching tip")
+                            .secondary(),
+                    )
+                    .appearance(TeachingPopoverAppearance::Neutral)
+                    .dont_show(true)
+                    .step(TeachingStep::new(
+                        "Welcome",
+                        div().child("This tour walks through the key parts of the gallery."),
+                    ))
+                    .step(TeachingStep::new(
+                        "Try the controls",
+                        div().child("Every component is live. Change theme or brand at the top."),
+                    ))
+                    .step(TeachingStep::new(
+                        "You're done",
+                        div().child("Use the source of each section as an API reference."),
+                    ))
+                    .on_step_change(|_, _, _| {})
+                    .on_finish(|_, _| {})
+                    .on_dont_show(|_, _| {})
+                    .into_any_element(),
                 row(vec![
                     Button::new("open-dialog-gallery")
                         .label("Open dialog")

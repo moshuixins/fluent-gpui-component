@@ -41,6 +41,7 @@ pub mod slider;
 pub mod spinner;
 pub mod table;
 pub mod tag;
+pub mod teaching_popover;
 pub mod text;
 pub mod textarea;
 pub mod toast;
@@ -108,6 +109,9 @@ pub use table::{
 };
 pub use tabs::{TabSize, Tabs, TabsAppearance};
 pub use tag::{Tag, TagAppearance, TagShape, TagSize};
+pub use teaching_popover::{
+    TeachingPopover, TeachingPopoverAppearance, TeachingStep,
+};
 pub use toolbar::{Toolbar, ToolbarGroup};
 pub use tree::{Tree, TreeNode, TreeSize};
 pub use text_input::{SearchBox, TextInput};
