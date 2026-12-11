@@ -274,6 +274,9 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Link` | `appearance` default / subtle、`inline`、`disabled`;默认品牌链接色,hover/pressed 换色并出下划线;焦点用下划线近似 Fluent 的双下划线 |
 | `InfoLabel` | Label + `ⓘ` 按钮(Popover Small/12px 内边距);图标 16px、Foreground3,hover 转 Foreground1;可 Tab 聚焦,Enter/Space 开合,Esc 关闭并归还焦点 |
 | `Image` | `fit` default / center / contain / cover / none、`shape` square / rounded / circular、`bordered`、`shadow`(shadow4)、`block`;圆角裁剪由外层容器负责 |
+| `Avatar` | 13 档尺寸(16…120)、circular / square;image → icon → initials → name 推导;color(brand/neutral/colorful/red/orange/yellow/marigold/green/berry);右下角可叠 PresenceBadge(尺寸随手像缩放) |
+| `Tag` | appearance filled / outline / brand、size extra-small / small / medium、shape rounded / circular;`icon`、`secondary_text`、`dismissible` + `on_dismiss`;filled 用 NeutralBackground3,outline 用 1px NeutralStroke1 |
+| `MessageBar` | intent info / success / warning / error、layout singleline / multiline、shape rounded / square;标题、正文、操作槽、关闭按钮;底色用 status subtle 背景,图标用字形近似 |
 | `Select` | 与 Input 同源的 appearance × size、invalid / disabled;`value` / `defaultValue` / `onChange`;自绘 Listbox(4px 圆角、shadow16、宽度跟随触发器);Down/Up 打开并移动高亮,Home/End 与字母 typeahead,Enter/Space 提交,Esc 取消并归还焦点 |
 | `Dropdown` | 组合式下拉:`multiselect` / `clearable` / `OptionGroup` / `Divider`;`selectedOptions` / `defaultSelectedOptions` / `onOptionSelect(optionValue, optionText, selectedOptions)`;单选提交后关闭,多选保持展开;悬停触发器把箭头换成清除按钮 |
 | `Combobox` | 可编辑输入框 + Listbox:appearance × size、`multiselect` / `freeform` / `clearable` / `selectedOptions` / `on_option_select` / `on_change`(文本过滤);Down/Up 移动、Enter 提交、Esc 恢复输入、点击外部关闭;输入用真实 `InputState`,组件按 id 自建缓存 |
@@ -397,7 +400,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`Tag`、`MessageBar`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
 键盘路径由 `tests/keyboard.rs` 的 17 个集成测试覆盖。

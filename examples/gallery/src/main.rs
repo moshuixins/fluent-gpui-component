@@ -11,11 +11,11 @@ use fluent_base::{
 };
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
-    Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox, CompoundButton, Dialog, Divider,
-    DividerAlignContent, Dropdown, Field,
+    Avatar, AvatarColor, AvatarShape, AvatarSize, Checkbox, CheckboxShape, CheckboxSize, Checked,
+    Combobox, CompoundButton, Dialog, Divider, DividerAlignContent, Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
-    LinkAppearance, Menu, MenuButton, MenuItem, NumberInput,
-    OtpInput, Popover, SelectOption,
+    LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
+    NumberInput, OtpInput, Popover, SelectOption, Tag, TagAppearance, TagShape, TagSize,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
@@ -485,6 +485,106 @@ impl Gallery {
                         )
                         .into_any_element(),
                 ])
+                .into_any_element(),
+                row(vec![
+                    Avatar::new("avatar-image")
+                        .name("Ada Lovelace")
+                        .image(std::path::PathBuf::from(concat!(
+                            env!("CARGO_MANIFEST_DIR"),
+                            "/resources/images/sample.png"
+                        )))
+                        .size(AvatarSize::Size40)
+                        .presence(PresenceStatus::Available)
+                        .into_any_element(),
+                    Avatar::new("avatar-brand")
+                        .name("Ada Lovelace")
+                        .color(AvatarColor::Brand)
+                        .size(AvatarSize::Size40)
+                        .into_any_element(),
+                    Avatar::new("avatar-colorful")
+                        .name("Grace Hopper")
+                        .color(AvatarColor::Colorful)
+                        .size(AvatarSize::Size48)
+                        .presence(PresenceStatus::Busy)
+                        .into_any_element(),
+                    Avatar::new("avatar-square")
+                        .initials("FL")
+                        .color(AvatarColor::Berry)
+                        .shape(AvatarShape::Square)
+                        .size(AvatarSize::Size48)
+                        .into_any_element(),
+                    Avatar::new("avatar-large")
+                        .name("Alan Turing")
+                        .color(AvatarColor::Green)
+                        .size(AvatarSize::Size72)
+                        .presence(PresenceStatus::Away)
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    Tag::new("tag-filled", "Filled").into_any_element(),
+                    Tag::new("tag-outline", "Outline")
+                        .appearance(TagAppearance::Outline)
+                        .into_any_element(),
+                    Tag::new("tag-brand", "Brand")
+                        .appearance(TagAppearance::Brand)
+                        .into_any_element(),
+                    Tag::new("tag-extra-small", "Extra small")
+                        .size(TagSize::ExtraSmall)
+                        .into_any_element(),
+                    Tag::new("tag-circular", "Circular")
+                        .shape(TagShape::Circular)
+                        .into_any_element(),
+                    Tag::new("tag-dismiss", "Dismissible")
+                        .dismissible(true)
+                        .on_dismiss(|_, _| {})
+                        .into_any_element(),
+                    Tag::new("tag-icon", "Icon")
+                        .icon(div().child("★"))
+                        .into_any_element(),
+                    Tag::new("tag-secondary", "Primary")
+                        .secondary_text("secondary")
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                column(
+                    vec![
+                        MessageBar::new("bar-info")
+                            .intent(MessageBarIntent::Info)
+                            .message("Info message with an action")
+                            .action(
+                                Button::new("bar-info-action")
+                                    .label("Action")
+                                    .subtle()
+                                    .size(ControlSize::Small),
+                            )
+                            .dismissible(true)
+                            .on_dismiss(|_, _| {})
+                            .into_any_element(),
+                        MessageBar::new("bar-success")
+                            .intent(MessageBarIntent::Success)
+                            .message("The changes were saved.")
+                            .into_any_element(),
+                        MessageBar::new("bar-warning")
+                            .intent(MessageBarIntent::Warning)
+                            .layout(MessageBarLayout::Multiline)
+                            .title("Storage almost full")
+                            .message("Free up space to keep syncing your files.")
+                            .action(
+                                Button::new("bar-warning-action")
+                                    .label("Manage")
+                                    .subtle()
+                                    .size(ControlSize::Small),
+                            )
+                            .into_any_element(),
+                        MessageBar::new("bar-error")
+                            .intent(MessageBarIntent::Error)
+                            .message("Could not connect to the server.")
+                            .dismissible(true)
+                            .into_any_element(),
+                    ],
+                    8.0,
+                )
                 .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。
                 radio_group.into_any_element(),

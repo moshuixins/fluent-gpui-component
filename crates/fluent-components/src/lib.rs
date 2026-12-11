@@ -3,6 +3,7 @@
 //! Fluent 2 的视觉层。每个组件由 `fluent-base` 提供行为,这里只叠加 Fluent
 //! 的外观规则(变体、尺寸、状态色、焦点环)。
 
+pub mod avatar;
 pub mod badge;
 pub mod button;
 pub mod card;
@@ -18,6 +19,7 @@ pub mod input_appearance;
 pub mod label;
 pub mod link;
 pub mod menu;
+pub mod message_bar;
 pub mod number_input;
 pub mod otp_input;
 pub mod popover;
@@ -26,6 +28,7 @@ pub mod radio_group;
 pub mod select;
 pub mod skeleton;
 pub mod spinner;
+pub mod tag;
 pub mod text;
 pub mod textarea;
 pub mod tabs;
@@ -33,6 +36,7 @@ pub mod text_input;
 pub mod toggles;
 pub mod tooltip;
 
+pub use avatar::{Avatar, AvatarColor, AvatarShape, AvatarSize};
 pub use badge::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, CounterBadge, PresenceBadge,
     PresenceSize, PresenceStatus,
@@ -57,6 +61,7 @@ pub use input_appearance::InputAppearance;
 pub use label::{Label, LabelSize, LabelWeight};
 pub use link::{Link, LinkAppearance};
 pub use menu::{Menu, MenuItem};
+pub use message_bar::{MessageBar, MessageBarIntent, MessageBarLayout, MessageBarShape};
 pub use number_input::NumberInput;
 pub use otp_input::OtpInput;
 pub use popover::{Popover, PopoverSize};
@@ -64,6 +69,7 @@ pub use progress::{Progress, ProgressColor, ProgressShape, ProgressThickness};
 pub use radio_group::RadioGroup;
 pub use select::{Select, SelectOption};
 pub use tabs::{TabSize, Tabs, TabsAppearance};
+pub use tag::{Tag, TagAppearance, TagShape, TagSize};
 pub use text_input::{SearchBox, TextInput};
 pub use textarea::Textarea;
 pub use toggles::{
