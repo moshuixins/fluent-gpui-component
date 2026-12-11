@@ -24,10 +24,13 @@ use fluent_base::{
 };
 use fluent_tokens::{Color, Radius, TextRole, Theme};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
+    Anchor, AnyElement, App, ClickEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
     Window, div, prelude::FluentBuilder as _, px,
 };
+use std::sync::Arc;
+
+use crate::popover::Popover;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 type ToggleHandler = Box<dyn Fn(bool, &mut App) + 'static>;
@@ -50,6 +53,7 @@ pub struct MenuItem {
     icon: Option<AnyElement>,
     kind: MenuItemKind,
     disabled: bool,
+    submenu: Option<Menu>,
     on_click: Option<ClickHandler>,
     on_toggle: Option<ToggleHandler>,
     on_select: Option<SelectHandler>,
@@ -64,6 +68,7 @@ impl MenuItem {
             icon: None,
             kind: MenuItemKind::Normal,
             disabled: false,
+            submenu: None,
             on_click: None,
             on_toggle: None,
             on_select: None,
@@ -109,6 +114,12 @@ impl MenuItem {
 
     pub fn sub_text(mut self, text: impl Into<SharedString>) -> Self {
         self.sub_text = Some(text.into());
+        self
+    }
+
+    /// 子菜单。父项右侧显示「›」,点击后向右展开。
+    pub fn submenu(mut self, submenu: Menu) -> Self {
+        self.submenu = Some(submenu);
         self
     }
 
@@ -243,7 +254,23 @@ impl Menu {
         self
     }
 
-    fn render_item(item: MenuItem, id: ElementId, group: SharedString, theme: &Theme) -> AnyElement {
+    /// 子菜单项。
+    pub fn submenu(mut self, label: impl Into<SharedString>, submenu: Menu) -> Self {
+        self.entries
+            .push(Entry::Item(MenuItem::new(label).submenu(submenu)));
+        self
+    }
+
+    fn render_item(
+        mut item: MenuItem,
+        id: ElementId,
+        group: SharedString,
+        theme: &Theme,
+    ) -> AnyElement {
+        let submenu = item.submenu.take();
+        let has_submenu = submenu.is_some();
+        let submenu_popover_id =
+            ElementId::NamedChild(Arc::new(id.clone()), "submenu".into());
         let style = TextRole::Body1.style();
         let caption1 = TextRole::Caption1.style();
         let caption2 = TextRole::Caption2.style();
@@ -453,6 +480,18 @@ impl Menu {
             );
         }
 
+        if has_submenu {
+            row = row.child(
+                div()
+                    .flex_none()
+                    .font_family(family)
+                    .text_size(px(style.size()))
+                    .line_height(px(style.line_height()))
+                    .text_color(muted.hsla())
+                    .child("›"),
+            );
+        }
+
         if let MenuItemKind::Switch(_) = item.kind {
             let track_bg = if checked {
                 if disabled {
@@ -506,7 +545,26 @@ impl Menu {
             );
         }
 
-        button.child(row).into_any_element()
+        let item_el = button.child(row).into_any_element();
+        if let Some(submenu) = submenu {
+            let trigger = div()
+                .debug_selector(|| "menu-submenu-trigger".into())
+                .child(item_el)
+                .into_any_element();
+            return Popover::new(submenu_popover_id)
+                .padding(4.0)
+                .offset(2.0)
+                .anchor(Anchor::RightCenter)
+                .trigger(move |_, _, _| trigger)
+                .content(move |_, _| {
+                    div()
+                        .debug_selector(|| "menu-submenu".into())
+                        .child(submenu)
+                        .into_any_element()
+                })
+                .into_any_element();
+        }
+        item_el
     }
 }
 

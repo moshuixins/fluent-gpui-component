@@ -75,7 +75,9 @@ pub use button::{
 pub use calendar::{
     Calendar, CalendarDate, CalendarView, DateRangeType, DayOfWeek, FirstWeekOfYear,
 };
-pub use card::{Card, CardAppearance, CardOrientation, CardSize};
+pub use card::{
+    Card, CardAppearance, CardFooter, CardHeader, CardOrientation, CardPreview, CardSize,
+};
 pub use date_picker::{DatePicker, DatePickerValidationError};
 pub use carousel::{
     Carousel, CarouselAlign, CarouselAppearance, CarouselCard, CarouselGroupSize, CarouselMotion,

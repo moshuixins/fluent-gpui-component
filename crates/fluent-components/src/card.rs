@@ -15,11 +15,11 @@ use fluent_base::{
     ActiveTheme, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
     gap_refinement, padding_refinement,
 };
-use fluent_tokens::{Color, Radius};
+use fluent_tokens::{Color, Radius, TextRole};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement, IntoElement, ParentElement,
-    RenderOnce, StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _,
-    px,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -278,5 +278,220 @@ impl RenderOnce for Card {
         }
 
         root.children(self.children)
+    }
+}
+
+/// 卡片头部(`CardHeader`):可选图片、标题、说明和右侧动作。
+///
+/// 有说明时 Fluent 用三列网格(图片跨两行、标题/说明在中间、动作跨两行);
+/// gpui 下用等效的两行文字列实现,间距 12。
+#[derive(IntoElement)]
+pub struct CardHeader {
+    image: Option<AnyElement>,
+    image_size: f32,
+    header: Option<SharedString>,
+    description: Option<SharedString>,
+    action: Option<AnyElement>,
+}
+
+impl CardHeader {
+    pub fn new() -> Self {
+        Self {
+            image: None,
+            image_size: 32.0,
+            header: None,
+            description: None,
+            action: None,
+        }
+    }
+
+    pub fn image(mut self, image: impl IntoElement) -> Self {
+        self.image = Some(image.into_any_element());
+        self
+    }
+
+    pub fn image_size(mut self, size: f32) -> Self {
+        self.image_size = size;
+        self
+    }
+
+    pub fn header(mut self, header: impl Into<SharedString>) -> Self {
+        self.header = Some(header.into());
+        self
+    }
+
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    pub fn action(mut self, action: impl IntoElement) -> Self {
+        self.action = Some(action.into_any_element());
+        self
+    }
+}
+
+impl Default for CardHeader {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RenderOnce for CardHeader {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let header_style = TextRole::Body1Strong.style();
+        let description_style = TextRole::Caption1.style();
+        let radius = theme.radius(Radius::Medium);
+        let mut root = div().flex().items_center().style_with(|s| {
+            s.gap = gap_refinement(12.0, 0.0);
+            s.size.width = Some(gpui::relative(1.0).into());
+        });
+        if let Some(image) = self.image {
+            let size = self.image_size;
+            root = root.child(
+                div()
+                    .flex_none()
+                    .overflow_hidden()
+                    .style_with(move |s| {
+                        s.size.width = Some(px(size).into());
+                        s.size.height = Some(px(size).into());
+                        s.corner_radii = corners_refinement(radius);
+                    })
+                    .child(image),
+            );
+        }
+        let mut text = div().flex().flex_col().flex_1().style_with(|s| {
+            s.gap = gap_refinement(0.0, 2.0);
+        });
+        if let Some(header) = self.header {
+            text = text.child(
+                div()
+                    .font_family(theme.font_family)
+                    .text_size(px(header_style.size()))
+                    .line_height(px(header_style.line_height()))
+                    .font_weight(gpui::FontWeight::from(
+                        header_style.weight.value() as f32
+                    ))
+                    .text_color(theme.colors.neutral_foreground_1.hsla())
+                    .child(header),
+            );
+        }
+        if let Some(description) = self.description {
+            text = text.child(
+                div()
+                    .font_family(theme.font_family)
+                    .text_size(px(description_style.size()))
+                    .line_height(px(description_style.line_height()))
+                    .text_color(theme.colors.neutral_foreground_3.hsla())
+                    .child(description),
+            );
+        }
+        root = root.child(text);
+        if let Some(action) = self.action {
+            root = root.child(div().flex_none().child(action));
+        }
+        root
+    }
+}
+
+/// 卡片预览区(`CardPreview`):通常放图片,内容自行撑满卡片宽度。
+#[derive(IntoElement)]
+pub struct CardPreview {
+    children: Vec<AnyElement>,
+}
+
+impl CardPreview {
+    pub fn new() -> Self {
+        Self {
+            children: Vec::new(),
+        }
+    }
+
+    pub fn child(mut self, child: impl IntoElement) -> Self {
+        self.children.push(child.into_any_element());
+        self
+    }
+
+    pub fn children<I, E>(mut self, children: I) -> Self
+    where
+        I: IntoIterator<Item = E>,
+        E: IntoElement,
+    {
+        self.children
+            .extend(children.into_iter().map(IntoElement::into_any_element));
+        self
+    }
+}
+
+impl Default for CardPreview {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RenderOnce for CardPreview {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .children(self.children)
+    }
+}
+
+/// 卡片底部(`CardFooter`):左侧内容 + 右侧动作,间距 12。
+#[derive(IntoElement)]
+pub struct CardFooter {
+    children: Vec<AnyElement>,
+    action: Option<AnyElement>,
+}
+
+impl CardFooter {
+    pub fn new() -> Self {
+        Self {
+            children: Vec::new(),
+            action: None,
+        }
+    }
+
+    pub fn child(mut self, child: impl IntoElement) -> Self {
+        self.children.push(child.into_any_element());
+        self
+    }
+
+    pub fn children<I, E>(mut self, children: I) -> Self
+    where
+        I: IntoIterator<Item = E>,
+        E: IntoElement,
+    {
+        self.children
+            .extend(children.into_iter().map(IntoElement::into_any_element));
+        self
+    }
+
+    pub fn action(mut self, action: impl IntoElement) -> Self {
+        self.action = Some(action.into_any_element());
+        self
+    }
+}
+
+impl Default for CardFooter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RenderOnce for CardFooter {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        let mut root = div()
+            .flex()
+            .items_center()
+            .style_with(|s| s.gap = gap_refinement(12.0, 0.0))
+            .children(self.children);
+        if let Some(action) = self.action {
+            root = root.child(div().flex_1()).child(action);
+        }
+        root
     }
 }

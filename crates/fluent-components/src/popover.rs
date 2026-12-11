@@ -87,6 +87,7 @@ pub struct Popover {
     trigger: TriggerBuilder,
     content: ContentBuilder,
     offset: f32,
+    anchor: Option<gpui::Anchor>,
     open: Option<bool>,
     default_open: bool,
     size: PopoverSize,
@@ -102,6 +103,7 @@ impl Popover {
             trigger: Box::new(|_, _, _| div().into_any_element()),
             content: Box::new(|_, _| div().into_any_element()),
             offset: 4.0,
+            anchor: None,
             open: None,
             default_open: false,
             size: PopoverSize::Medium,
@@ -130,6 +132,12 @@ impl Popover {
 
     pub fn offset(mut self, offset: f32) -> Self {
         self.offset = offset;
+        self
+    }
+
+    /// 弹层相对触发器的锚点(子菜单用 `Anchor::RightCenter`)。
+    pub fn anchor(mut self, anchor: gpui::Anchor) -> Self {
+        self.anchor = Some(anchor);
         self
     }
 
@@ -183,6 +191,7 @@ impl RenderOnce for Popover {
         let mut popover = BasePopover::new(self.id)
             .trigger_with(self.trigger)
             .offset(px(self.offset))
+            .when_some(self.anchor, |this, anchor| this.anchor(anchor))
             .default_open(self.default_open)
             .when_some(track_focus, |this, handle| this.track_focus(&handle))
             .when_some(on_open_change, |this, handler| {

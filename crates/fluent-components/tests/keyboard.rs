@@ -19,7 +19,7 @@ use fluent_components::{
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
-    ListItem, TimeOfDay, TimePicker,
+    ListItem, Menu, Popover, TimeOfDay, TimePicker,
     ListSelectionMode,
     Overflow,
     OverflowItem, Rating, Select, Table, TableColumn, TableRow,
@@ -29,7 +29,8 @@ use fluent_components::{
     Switch, ToastHost, ToastOptions, Tree, TreeNode,
 };
 use gpui::{
-    App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
+    App, AppContext, Context, InputEvent, InteractiveElement as _, IntoElement, KeyUpEvent,
+    Keystroke, Modifiers,
     MouseButton,
     ParentElement, Render, Styled, TestApp, TestAppContext, TestAppWindow, VisualTestContext, Window,
     div, px,
@@ -2212,5 +2213,72 @@ fn time_picker_freeform_parses_and_rejects_out_of_bounds(cx: &mut TestAppContext
         errors.borrow().last().map(|e| e.as_ref()),
         Some("OutOfBounds"),
         "a time outside startHour..endHour reports OutOfBounds"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Menu 子菜单:父项再次展开一层 Popover
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn menu_submenu_opens_nested_panel(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let harness = cx.new(|_| {
+            struct SubmenuHarness;
+            impl Render for SubmenuHarness {
+                fn render(
+                    &mut self,
+                    _window: &mut Window,
+                    _cx: &mut Context<Self>,
+                ) -> impl IntoElement {
+                    div().size_full().child(
+                        Popover::new("submenu-root")
+                            .padding(4.0)
+                            .trigger(|_, _, _| {
+                                div()
+                                    .id("submenu-root-trigger")
+                                    .debug_selector(|| "menu-open".into())
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .style_with(|s| {
+                                        s.size.width = Some(px(100.0).into());
+                                        s.size.height = Some(px(32.0).into());
+                                    })
+                                    .child("Open menu")
+                                    .into_any_element()
+                            })
+                            .content(|_, _| {
+                                Menu::new("submenu-parent")
+                                    .action("First", |_, _, _| {})
+                                    .submenu(
+                                        "More",
+                                        Menu::new("submenu-child")
+                                            .action("Nested one", |_, _, _| {})
+                                            .action("Nested two", |_, _, _| {}),
+                                    )
+                                    .into_any_element()
+                            }),
+                    )
+                }
+            }
+            SubmenuHarness
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let trigger = cx.debug_bounds("menu-open").expect("menu trigger");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let submenu = cx
+        .debug_bounds("menu-submenu-trigger")
+        .expect("submenu item");
+    cx.simulate_click(submenu.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_some(),
+        "clicking a submenu item opens the nested menu"
     );
 }

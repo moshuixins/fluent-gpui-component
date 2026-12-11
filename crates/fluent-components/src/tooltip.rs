@@ -25,8 +25,8 @@
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, corners_refinement, padding_refinement};
 use fluent_tokens::{Radius, TextRole};
 use gpui::{
-    AnyView, AppContext as _, IntoElement, ParentElement, Render, SharedString, Styled, Window, div,
-    point, px,
+    AnyView, AppContext as _, IntoElement, ParentElement, PathBuilder, Pixels, Render, SharedString,
+    Styled, Window, canvas, div, point, px,
 };
 
 /// 外观。对应 Fluent 的 `appearance`。
@@ -43,6 +43,7 @@ pub enum TooltipAppearance {
 pub struct FluentTooltip {
     text: SharedString,
     appearance: TooltipAppearance,
+    with_arrow: bool,
 }
 
 impl FluentTooltip {
@@ -50,6 +51,7 @@ impl FluentTooltip {
         Self {
             text: text.into(),
             appearance: TooltipAppearance::Normal,
+            with_arrow: false,
         }
     }
 
@@ -57,6 +59,27 @@ impl FluentTooltip {
         self.appearance = appearance;
         self
     }
+
+    /// 气泡下方的小三角。对应 Fluent 的 `withArrow`。
+    pub fn with_arrow(mut self, with_arrow: bool) -> Self {
+        self.with_arrow = with_arrow;
+        self
+    }
+}
+
+fn arrow_path(bounds: gpui::Bounds<Pixels>) -> Option<gpui::Path> {
+    let mut builder = PathBuilder::fill();
+    builder.move_to(bounds.origin);
+    builder.line_to(point(
+        bounds.origin.x + bounds.size.width,
+        bounds.origin.y,
+    ));
+    builder.line_to(point(
+        bounds.origin.x + bounds.size.width / 2.0,
+        bounds.origin.y + bounds.size.height,
+    ));
+    builder.close();
+    builder.build().ok()
 }
 
 impl Render for FluentTooltip {
@@ -78,7 +101,7 @@ impl Render for FluentTooltip {
         let shadow_key = theme.colors.shadow_key;
         let family = theme.font_family;
 
-        div()
+        let surface = div()
             .style_with(move |s| {
                 s.background = Some(bg.hsla().into());
                 s.corner_radii = corners_refinement(radius);
@@ -112,7 +135,32 @@ impl Render for FluentTooltip {
                     .line_height(px(role.line_height()))
                     .text_color(fg.hsla())
                     .child(self.text.clone()),
+            );
+        if !self.with_arrow {
+            return surface.into_any_element();
+        }
+        let arrow_color = bg.hsla();
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .child(surface)
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, window, _| {
+                        if let Some(path) = arrow_path(bounds) {
+                            window.paint_path(path, arrow_color);
+                        }
+                    },
+                )
+                .style_with(|s| {
+                    s.size.width = Some(px(10.0).into());
+                    s.size.height = Some(px(5.0).into());
+                    s.margin.top = Some(px(-1.0).into());
+                }),
             )
+            .into_any_element()
     }
 }
 
@@ -128,6 +176,28 @@ pub trait TooltipExt: gpui::StatefulInteractiveElement + Sized {
         let text: SharedString = text.into();
         self.tooltip(move |_, cx| {
             let tooltip = FluentTooltip::new(text.clone());
+            AnyView::from(cx.new(|_| tooltip))
+        })
+        .tooltip_show_delay(std::time::Duration::from_millis(250))
+    }
+
+    /// 浅色气泡 + 下方箭头(`withArrow`)。
+    fn tooltip_with_arrow(self, text: impl Into<SharedString>) -> Self {
+        let text: SharedString = text.into();
+        self.tooltip(move |_, cx| {
+            let tooltip = FluentTooltip::new(text.clone()).with_arrow(true);
+            AnyView::from(cx.new(|_| tooltip))
+        })
+        .tooltip_show_delay(std::time::Duration::from_millis(250))
+    }
+
+    /// 深色气泡 + 下方箭头。
+    fn tooltip_inverted_with_arrow(self, text: impl Into<SharedString>) -> Self {
+        let text: SharedString = text.into();
+        self.tooltip(move |_, cx| {
+            let tooltip = FluentTooltip::new(text.clone())
+                .appearance(TooltipAppearance::Inverted)
+                .with_arrow(true);
             AnyView::from(cx.new(|_| tooltip))
         })
         .tooltip_show_delay(std::time::Duration::from_millis(250))

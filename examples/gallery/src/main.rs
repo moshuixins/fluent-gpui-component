@@ -11,6 +11,7 @@ use fluent_base::{
 };
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
+    CardFooter, CardHeader, CardPreview, TooltipExt,
     Accordion, AccordionItem, AccordionSize, Avatar, AvatarColor, AvatarGroup, AvatarGroupLayout,
     AvatarShape, AvatarSize,
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
@@ -136,6 +137,20 @@ impl Gallery {
                 .tooltip_text("danger 是 color,不是 appearance")
                 .into_any_element(),
             Button::new("dgrp").label("Danger primary").primary().danger().into_any_element(),
+            div()
+                .id("tooltip-arrow-demo")
+                .flex()
+                .items_center()
+                .justify_center()
+                .style_with(|s| {
+                    s.size.width = Some(px(120.0).into());
+                    s.size.height = Some(px(32.0).into());
+                    s.background = Some(theme.colors.neutral_background_2.hsla().into());
+                    s.corner_radii = corners_refinement(theme.radius(fluent_tokens::Radius::Medium));
+                })
+                .tooltip_with_arrow("带箭头的 Fluent Tooltip")
+                .child("Arrow tooltip")
+                .into_any_element(),
             Button::new("circ").label("Circular").shape(fluent_components::ButtonShape::Circular).into_any_element(),
             Button::new("sq").label("Square").shape(fluent_components::ButtonShape::Square).into_any_element(),
         ]);
@@ -1669,11 +1684,42 @@ fn display(theme: &Theme) -> impl IntoElement {
             .into_any_element(),
     ]);
 
+    let card_slots = row(vec![
+        div()
+            .style_with(|s| s.size.width = Some(px(260.0).into()))
+            .child(
+                Card::new()
+                    .child(
+                        CardPreview::new().child(
+                            div()
+                                .style_with(|s| {
+                                    s.size.height = Some(px(96.0).into());
+                                    s.background =
+                                        Some(gpui::hsla(0.56, 0.83, 0.42, 1.0).into());
+                                }),
+                        ),
+                    )
+                    .child(
+                        CardHeader::new()
+                            .header("Card title")
+                            .description("CardHeader + CardPreview + CardFooter"),
+                    )
+                    .child(
+                        CardFooter::new()
+                            .child(Text::new("Updated now").size(TextSize::S200))
+                            .action(Button::new("card-open").label("Open").subtle()),
+                    ),
+            )
+            .into_any_element(),
+    ]);
+
     column(
         vec![
             section_title("Typography", theme).into_any_element(),
             text_row.into_any_element(),
             Divider::new().into_any_element(),
+            section_title("Card slots", theme).into_any_element(),
+            card_slots.into_any_element(),
             section_title("Badge", theme).into_any_element(),
             badges.into_any_element(),
             presence.into_any_element(),
@@ -1820,6 +1866,12 @@ impl Gallery {
                                 .checkbox("Show grid", true, |_, _| {})
                                 .radio("Comfortable", true, |_| {})
                                 .switch("Sync scroll", false, |_, _| {})
+                                .submenu(
+                                    "More",
+                                    Menu::new("demo-submenu")
+                                        .action("Duplicate", |_, _, _| {})
+                                        .action("Move to…", |_, _, _| {}),
+                                )
                                 .separator()
                                 .action("Delete", |_, _, _| {})
                                 .into_any_element()
