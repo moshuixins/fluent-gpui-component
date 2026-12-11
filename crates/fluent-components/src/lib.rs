@@ -38,6 +38,7 @@ pub mod select;
 pub mod skeleton;
 pub mod slider;
 pub mod spinner;
+pub mod table;
 pub mod tag;
 pub mod text;
 pub mod textarea;
@@ -97,6 +98,10 @@ pub use progress::{Progress, ProgressColor, ProgressShape, ProgressThickness};
 pub use rating::{Rating, RatingColor, RatingDisplay, RatingSize};
 pub use radio_group::RadioGroup;
 pub use select::{Select, SelectOption};
+pub use table::{
+    DataGrid, Table, TableColumn, TableRow, TableSelectionMode, TableSize, TableSort,
+    TableSortDirection,
+};
 pub use tabs::{TabSize, Tabs, TabsAppearance};
 pub use tag::{Tag, TagAppearance, TagShape, TagSize};
 pub use toolbar::{Toolbar, ToolbarGroup};

@@ -23,7 +23,8 @@ use fluent_components::{
     Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, Rating, RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
-    TagGroup, ToastHost, ToastIntent, ToastOptions, Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
+    Table, TableColumn, TableRow, TableSelectionMode, TagGroup, ToastHost, ToastIntent, ToastOptions,
+    Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
@@ -1016,6 +1017,41 @@ impl Gallery {
                                     .disabled(true),
                             )
                             .on_selection_change(|_, _, _| {}),
+                    )
+                    .into_any_element(),
+                div()
+                    .style_with(|s| {
+                        s.size.width = Some(px(620.0).into());
+                        s.min_size.width = Some(px(0.0).into());
+                    })
+                    .child(
+                        Table::new("table-demo")
+                            .height(240.0)
+                            .selection_mode(TableSelectionMode::Multiselect)
+                            .aria_label("Team members")
+                            .column(TableColumn::new("name", "Name").width(200.0).sortable(true))
+                            .column(TableColumn::new("role", "Role").sortable(true))
+                            .column(TableColumn::new("location", "Location"))
+                            .row(
+                                TableRow::new("ada")
+                                    .cell(div().child("Ada Lovelace"))
+                                    .cell(div().child("Mathematician"))
+                                    .cell(div().child("London")),
+                            )
+                            .row(
+                                TableRow::new("grace")
+                                    .cell(div().child("Grace Hopper"))
+                                    .cell(div().child("Rear Admiral"))
+                                    .cell(div().child("New York")),
+                            )
+                            .row(
+                                TableRow::new("alan")
+                                    .cell(div().child("Alan Turing"))
+                                    .cell(div().child("Computer Scientist"))
+                                    .cell(div().child("London")),
+                            )
+                            .on_selection_change(|_, _, _| {})
+                            .on_sort_change(|_, _, _| {}),
                     )
                     .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。

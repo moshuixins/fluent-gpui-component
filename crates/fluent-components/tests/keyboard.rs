@@ -17,7 +17,8 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    List, ListItem, ListSelectionMode, Rating, Select,
+    List, ListItem, ListSelectionMode, Rating, Select, Table, TableColumn, TableRow,
+    TableSelectionMode, TableSortDirection,
     Slider,
     Switch, ToastHost, ToastOptions, Tree, TreeNode,
 };
@@ -1311,5 +1312,99 @@ fn list_selects_with_enter_and_space(cx: &mut TestAppContext) {
     assert_eq!(
         selections.borrow().last().map(|items| items.iter().map(|item| item.as_ref()).collect::<Vec<_>>()),
         Some(vec!["a"])
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Table / DataGrid:表头排序与行选择
+// ---------------------------------------------------------------------------
+
+type SortLog = Rc<RefCell<Vec<Option<(gpui::SharedString, TableSortDirection)>>>>;
+
+struct TableHarness {
+    sorts: SortLog,
+    selections: Rc<RefCell<Vec<Vec<gpui::SharedString>>>>,
+}
+
+impl Render for TableHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let sorts = self.sorts.clone();
+        let selections = self.selections.clone();
+        div().size_full().child(
+            Table::new("table-test")
+                .height(220.0)
+                .selection_mode(TableSelectionMode::Multiselect)
+                .column(TableColumn::new("name", "Name").sortable(true))
+                .column(TableColumn::new("role", "Role"))
+                .row(
+                    TableRow::new("r1")
+                        .cell(div().child("Ada"))
+                        .cell(div().child("Mathematician")),
+                )
+                .row(
+                    TableRow::new("r2")
+                        .cell(div().child("Grace"))
+                        .cell(div().child("Admiral")),
+                )
+                .on_sort_change(move |sort, _, _| {
+                    sorts
+                        .borrow_mut()
+                        .push(sort.map(|sort| (sort.column, sort.direction)));
+                })
+                .on_selection_change(move |selected, _, _| {
+                    selections.borrow_mut().push(selected);
+                }),
+        )
+    }
+}
+
+#[gpui::test]
+fn table_sorts_header_and_selects_row(cx: &mut TestAppContext) {
+    cx.update(init);
+    let sorts = Rc::new(RefCell::new(Vec::new()));
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let (sorts_for_view, selections_for_view) = (sorts.clone(), selections.clone());
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| TableHarness {
+            sorts: sorts_for_view,
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let header = cx
+        .debug_bounds("table-sort-header")
+        .expect("sortable header is laid out");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        sorts.borrow().last().cloned().flatten(),
+        Some((
+            gpui::SharedString::from("name"),
+            TableSortDirection::Ascending
+        ))
+    );
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        sorts.borrow().last().cloned().flatten(),
+        Some((
+            gpui::SharedString::from("name"),
+            TableSortDirection::Descending
+        ))
+    );
+
+    let row = cx
+        .debug_bounds("table-row")
+        .expect("the last data row is laid out");
+    cx.simulate_click(row.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections
+            .borrow()
+            .last()
+            .map(|rows| rows.iter().map(|row| row.as_ref()).collect::<Vec<_>>()),
+        Some(vec!["r2"])
     );
 }

@@ -37,6 +37,10 @@ pub use gpui_base::Tabs as BaseTabs;
 pub use gpui_base::Tab as BaseTab;
 pub use gpui_base::{NumberInputEvent, NumberStep, StepAction};
 pub use gpui_base::{
+    Table as BaseTable, TableBody as BaseTableBody, TableCell as BaseTableCell,
+    TableHead as BaseTableHead, TableHeader as BaseTableHeader, TableRow as BaseTableRow,
+};
+pub use gpui_base::{
     Tree as BaseTree, TreeEntry as BaseTreeEntry, TreeEntryState as BaseTreeEntryState,
     TreeEvent as BaseTreeEvent, TreeItem as BaseTreeItem, TreeState as BaseTreeState,
 };
