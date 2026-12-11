@@ -46,6 +46,7 @@ pub mod text_input;
 pub mod toggles;
 pub mod toolbar;
 pub mod tooltip;
+pub mod tree;
 
 pub use accordion::{
     Accordion, AccordionAppearance, AccordionIconPosition, AccordionItem, AccordionSize,
@@ -97,6 +98,7 @@ pub use select::{Select, SelectOption};
 pub use tabs::{TabSize, Tabs, TabsAppearance};
 pub use tag::{Tag, TagAppearance, TagShape, TagSize};
 pub use toolbar::{Toolbar, ToolbarGroup};
+pub use tree::{Tree, TreeNode, TreeSize};
 pub use text_input::{SearchBox, TextInput};
 pub use textarea::Textarea;
 pub use toggles::{

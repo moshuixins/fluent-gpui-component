@@ -22,7 +22,7 @@ use fluent_components::{
     Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, Rating, RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
-    TagGroup, ToastHost, ToastIntent, ToastOptions, Toolbar, ToolbarGroup,
+    TagGroup, ToastHost, ToastIntent, ToastOptions, Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
@@ -955,6 +955,35 @@ impl Gallery {
                         InteractionTag::new("itag-disabled", "Disabled")
                             .disabled(true)
                             .on_click(|_, _, _| {}),
+                    )
+                    .into_any_element(),
+                div()
+                    .style_with(|s| {
+                        s.size.width = Some(px(300.0).into());
+                        s.min_size.width = Some(px(0.0).into());
+                    })
+                    .child(
+                        Tree::new("tree-demo")
+                            .height(220.0)
+                            .size(TreeSize::Medium)
+                            .node(
+                                TreeNode::new("src", "src")
+                                    .expanded(true)
+                                    .icon("▤")
+                                    .child(TreeNode::new("src/lib.rs", "lib.rs").icon("⌘"))
+                                    .child(
+                                        TreeNode::new("src/ui", "ui")
+                                            .child(TreeNode::new("src/ui/tree.rs", "tree.rs")),
+                                    ),
+                            )
+                            .node(TreeNode::new("readme", "README.md").icon("▤"))
+                            .node(
+                                TreeNode::new("license", "LICENSE")
+                                    .icon("▤")
+                                    .disabled(true),
+                            )
+                            .on_select(|_, _, _| {})
+                            .on_expand(|_, _, _, _| {}),
                     )
                     .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。

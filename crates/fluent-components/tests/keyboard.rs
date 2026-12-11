@@ -19,8 +19,7 @@ use fluent_components::{
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Rating, Select,
     Slider,
-    Switch, ToastHost,
-    ToastOptions,
+    Switch, ToastHost, ToastOptions, Tree, TreeNode,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
@@ -1177,4 +1176,77 @@ fn interaction_tag_primary_and_dismiss_with_keyboard(cx: &mut TestAppContext) {
     tap_visual(cx, "tab");
     tap_visual(cx, "enter");
     assert_eq!(*dismissals.borrow(), 1, "dismiss segment activates");
+}
+
+// ---------------------------------------------------------------------------
+// Tree:方向键选择、Right 展开、on_select / on_expand
+// ---------------------------------------------------------------------------
+
+struct TreeHarness {
+    selections: Rc<RefCell<Vec<gpui::SharedString>>>,
+    expansions: Rc<RefCell<Vec<(gpui::SharedString, bool)>>>,
+}
+
+impl Render for TreeHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let selections = self.selections.clone();
+        let expansions = self.expansions.clone();
+        div().size_full().child(
+            Tree::new("tree-test")
+                .height(200.0)
+                .node(
+                    TreeNode::new("src", "src")
+                        .child(TreeNode::new("src/lib.rs", "lib.rs")),
+                )
+                .node(TreeNode::new("readme", "README.md"))
+                .on_select(move |id, _, _| selections.borrow_mut().push(id.clone()))
+                .on_expand(move |id, open, _, _| {
+                    expansions.borrow_mut().push((id.clone(), open));
+                }),
+        )
+    }
+}
+
+#[gpui::test]
+fn tree_selects_and_expands_with_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let expansions = Rc::new(RefCell::new(Vec::new()));
+    let (selections_for_view, expansions_for_view) = (selections.clone(), expansions.clone());
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| TreeHarness {
+            selections: selections_for_view,
+            expansions: expansions_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("down");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        selections.borrow().last().map(|id| id.as_ref()),
+        Some("readme"),
+        "first Down moves to the second visible root"
+    );
+
+    cx.simulate_keystrokes("down");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        selections.borrow().last().map(|id| id.as_ref()),
+        Some("src"),
+        "second Down selects src"
+    );
+
+    cx.simulate_keystrokes("right");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        expansions.borrow().last().map(|(id, open)| (id.as_ref(), *open)),
+        Some(("src", true)),
+        "Right expands the selected folder"
+    );
 }
