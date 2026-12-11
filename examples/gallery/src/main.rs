@@ -622,6 +622,15 @@ fn display(theme: &Theme) -> impl IntoElement {
             .floating()
             .child(Text::new("Floating").weight(TextWeight::Semibold))
             .into_any_element(),
+        Card::new()
+            .appearance(CardAppearance::FilledAlternative)
+            .child(Text::new("Alternative").weight(TextWeight::Semibold))
+            .into_any_element(),
+        Card::new()
+            .selected(true)
+            .on_click(|_, _, _| {})
+            .child(Text::new("Selected").weight(TextWeight::Semibold))
+            .into_any_element(),
     ]);
 
     column(

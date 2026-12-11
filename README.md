@@ -270,7 +270,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Tabs` | 新增 `size` / `appearance`(transparent / subtle / subtle-circular / filled-circular);padding 6/6、12/10、16/10;选中文字是 `Foreground1`(不是品牌色);指示条 3px `CompoundBrandStroke` 并两端缩进;悬停浮出待选条;选中指示条由 strip 层统一绘制,测量 tab 位置后用 spring 跨 tab 滑动(300ms);胶囊外观无下划线,自带 pill 底色与 6/8px 间距 |
 | `Label` | 尺寸直接对应字号(12/16、14/20、16/22),默认 regular;large 固定 semibold;必填星号 4px 间距;`required_text` 支持自定义必填标记 |
 | `Field` | 横向布局 33% / 1fr;竖向标签 2px 内边距 + 2px 外边距;校验消息用 palette 前景色并带 12px 状态图标 |
-| `Card` | 圆角 2 / 4 / 6;gap 与 padding 同值;filled 用 shadow4,outline/subtle 无阴影 |
+| `Card` | 圆角 2 / 4 / 6;gap 与 padding 同值;filled / filled-alternative 用 shadow4(交互 hover 抬到 shadow8),outline/subtle 无阴影;新增 `selected` 与 `on_click`(hover/pressed 换色) |
 | `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;shadow8;显示延迟 250ms(官方 `showDelay`) |
 | `Popover` | 半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入(滑动因无 transform 未做) |
 | `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;新增 `MenuItem` 的 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)与 `MenuGroupHeader`(32 高、12px semibold) |
