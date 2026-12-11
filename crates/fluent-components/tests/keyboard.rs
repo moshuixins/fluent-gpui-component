@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
-use fluent_components::{Checked, Checkbox, InfoLabel, Radio, RadioGroup, Switch};
+use fluent_components::{Checkbox, Checked, InfoLabel, Radio, RadioGroup, Select, Switch};
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
     ParentElement, Render, Styled, TestApp, TestAppContext, TestAppWindow, Window, div, px,
@@ -159,7 +159,10 @@ fn disabled_control_cannot_be_activated_by_keyboard() {
 
 #[test]
 fn repeated_activation_accumulates() {
-    assert_eq!(run(Kind::Checkbox, false, &["tab", "space", "space", "space"]), 3);
+    assert_eq!(
+        run(Kind::Checkbox, false, &["tab", "space", "space", "space"]),
+        3
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -289,7 +292,10 @@ fn info_button_opens_with_tab_and_enter(cx: &mut TestAppContext) {
         "Escape closes the popover"
     );
     cx.update(|window, cx| {
-        assert!(window.focused(cx).is_some(), "focus returns to the info button");
+        assert!(
+            window.focused(cx).is_some(),
+            "focus returns to the info button"
+        );
     });
 
     // 鼠标打开;触发器在 mouse down 时获得焦点,Esc 后仍可键盘重开。
@@ -308,4 +314,116 @@ fn info_button_opens_with_tab_and_enter(cx: &mut TestAppContext) {
         cx.debug_bounds("info-label-popover-content").is_some(),
         "after mouse open + Escape, Enter reopens"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Select:Down 打开,方向键移动,Enter 提交,Esc 取消
+// ---------------------------------------------------------------------------
+
+struct SelectHarness {
+    changes: Rc<RefCell<Vec<gpui::SharedString>>>,
+}
+
+impl Render for SelectHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let changes = self.changes.clone();
+        Select::new("fruit")
+            .placeholder("Pick a fruit")
+            .option("apple", "Apple")
+            .option("banana", "Banana")
+            .option("cherry", "Cherry")
+            .on_change(move |value, _, _| {
+                changes.borrow_mut().push(value);
+            })
+    }
+}
+
+#[gpui::test]
+fn select_opens_with_down_and_commits_with_enter(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| SelectHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| {
+        assert!(
+            window.focused(cx).is_some(),
+            "Tab reaches the select trigger"
+        );
+    });
+
+    // Down 打开;再按一次 Down 高亮到第二项;Enter 提交。
+    cx.simulate_keystrokes("down");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("select-listbox").is_some(),
+        "Down opens the listbox"
+    );
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("select-listbox").is_none(),
+        "Enter closes the listbox"
+    );
+    assert_eq!(&*changes.borrow(), &[gpui::SharedString::from("banana")]);
+
+    // 重新打开后 Esc 关闭且不产生新值;焦点回到触发器。
+    cx.simulate_keystrokes("down");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("select-listbox").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("select-listbox").is_none());
+    assert_eq!(changes.borrow().len(), 1, "Escape must not commit");
+    cx.update(|window, cx| {
+        assert!(window.focused(cx).is_some(), "focus returns to the trigger");
+    });
+}
+
+#[gpui::test]
+fn select_mouse_opens_and_click_commits_an_option(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| SelectHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let trigger = cx
+        .debug_bounds("select-trigger")
+        .expect("the select trigger is laid out");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let list = cx
+        .debug_bounds("select-listbox")
+        .expect("clicking the trigger opens the listbox");
+    // 弹层宽度跟随触发器(减去 4px 内边距 + 1px 透明描边 ×2)。
+    let expected = trigger.size.width.as_f32() - 10.0;
+    assert!(
+        (list.size.width.as_f32() - expected).abs() < 1.0,
+        "listbox width {} should match trigger width {expected}",
+        list.size.width.as_f32()
+    );
+
+    // 第一行是 Apple;点击提交并关闭。
+    cx.simulate_click(
+        gpui::point(list.center().x, list.top() + px(16.0)),
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("select-listbox").is_none());
+    assert_eq!(&*changes.borrow(), &[gpui::SharedString::from("apple")]);
 }

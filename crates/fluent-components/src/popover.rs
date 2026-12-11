@@ -20,7 +20,7 @@ use fluent_base::{
 };
 use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole, Theme};
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ElementId, IntoElement,
+    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ElementId, FocusHandle, IntoElement,
     ParentElement, RenderOnce, Styled, Window, div, point, prelude::FluentBuilder as _, px,
 };
 
@@ -47,10 +47,7 @@ impl PopoverSize {
     }
 }
 
-fn panel_style(
-    theme: &Theme,
-    padding: f32,
-) -> impl FnOnce(&mut gpui::StyleRefinement) + 'static {
+fn panel_style(theme: &Theme, padding: f32) -> impl FnOnce(&mut gpui::StyleRefinement) + 'static {
     let theme = *theme;
     let metrics = TextRole::Body1.style();
     move |s: &mut gpui::StyleRefinement| {
@@ -95,6 +92,7 @@ pub struct Popover {
     size: PopoverSize,
     padding: Option<f32>,
     on_open_change: Option<OpenChangeHandler>,
+    track_focus: Option<FocusHandle>,
 }
 
 impl Popover {
@@ -109,6 +107,7 @@ impl Popover {
             size: PopoverSize::Medium,
             padding: None,
             on_open_change: None,
+            track_focus: None,
         }
     }
 
@@ -155,6 +154,12 @@ impl Popover {
         self
     }
 
+    /// 打开时把焦点移到这个句柄(通常是面板里的列表/第一个控件)。
+    pub fn track_focus(mut self, handle: &FocusHandle) -> Self {
+        self.track_focus = Some(handle.clone());
+        self
+    }
+
     /// 受控开合。
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
@@ -173,11 +178,13 @@ impl RenderOnce for Popover {
         let padding = self.padding.unwrap_or_else(|| self.size.padding());
         let popover_id = self.id.clone();
         let on_open_change = self.on_open_change;
+        let track_focus = self.track_focus;
 
         let mut popover = BasePopover::new(self.id)
             .trigger_with(self.trigger)
             .offset(px(self.offset))
             .default_open(self.default_open)
+            .when_some(track_focus, |this, handle| this.track_focus(&handle))
             .when_some(on_open_change, |this, handler| {
                 this.on_open_change(move |open, window, cx| handler(open, window, cx))
             })

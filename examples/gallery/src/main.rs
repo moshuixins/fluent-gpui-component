@@ -16,7 +16,7 @@ use fluent_components::{
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, NumberInput,
     OtpInput, Popover,
-    CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, SplitButton,
+    CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
     Textarea,
@@ -35,6 +35,8 @@ struct Gallery {
     switch_on: bool,
     /// 受控单选组的当前值。
     radio_value: gpui::SharedString,
+    /// 受控 Select 的当前值。
+    select_value: gpui::SharedString,
     /// 三个输入框组件(Entity:它们要随焦点自行重绘)。
     text_inputs: Vec<Entity<TextInput>>,
     textarea_field: Entity<Textarea>,
@@ -313,6 +315,68 @@ impl Gallery {
                         .fit(ImageFit::Cover)
                         .shape(ImageShape::Rounded)
                         .bordered(true)
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(220.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child({
+                            let entity = cx.entity();
+                            Select::new("select-fruit")
+                                .value(self.select_value.clone())
+                                .placeholder("Choose a fruit")
+                                .option("apple", "Apple")
+                                .option("banana", "Banana")
+                                .option("cherry", "Cherry")
+                                .on_change(move |value, _, cx| {
+                                    entity.update(cx, |this, cx| {
+                                        this.select_value = value;
+                                        cx.notify();
+                                    });
+                                })
+                        })
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(220.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Select::new("select-underline")
+                                .appearance(InputAppearance::Underline)
+                                .size(ControlSize::Small)
+                                .placeholder("Underline small")
+                                .option("one", "One")
+                                .option("two", "Two"),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(220.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Select::new("select-invalid")
+                                .invalid(true)
+                                .placeholder("Invalid")
+                                .option("ok", "Okay"),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(220.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Select::new("select-disabled")
+                                .disabled(true)
+                                .placeholder("Disabled")
+                                .option("x", "X"),
+                        )
                         .into_any_element(),
                 ])
                 .into_any_element(),
@@ -603,6 +667,7 @@ fn main() {
                     checked: Checked::Checked,
                     switch_on: true,
                     radio_value: "b".into(),
+                    select_value: "banana".into(),
                     text_inputs,
                     textarea_field,
                     number_field,
