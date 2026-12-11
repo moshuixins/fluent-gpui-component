@@ -21,7 +21,8 @@ pub use gpui_base::Root;
 // 本项目的组件只在其上加 Fluent 外观,不重写交互行为。
 pub use gpui_base::{A11yDisabledExt, RoleOverride};
 pub use gpui_base::{
-    Button as BaseButton, Checkbox as BaseCheckbox, CheckboxIndicator as BaseCheckboxIndicator,
+    Button as BaseButton,
+    Toolbar as BaseToolbar, Checkbox as BaseCheckbox, CheckboxIndicator as BaseCheckboxIndicator,
     AlertDialog as BaseAlertDialog, Dialog as BaseDialog, Input as BaseInput, Link as BaseLink,
     Popover as BasePopover, Radio as BaseRadio,
     RadioGroup as BaseRadioGroup, Root as BaseRoot,

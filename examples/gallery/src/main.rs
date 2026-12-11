@@ -16,7 +16,8 @@ use fluent_components::{
     CompoundButton, Dialog, Divider, DividerAlignContent, Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
-    NumberInput, OtpInput, Popover, SelectOption, Tag, TagAppearance, TagShape, TagSize,
+    NumberInput, OtpInput, Persona, Popover, SelectOption, Tag, TagAppearance, TagShape, TagSize,
+    Toolbar, ToolbarGroup,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
@@ -704,6 +705,88 @@ impl Gallery {
                             Slider::new("slider-disabled")
                                 .disabled(true)
                                 .default_value(30.0),
+                        )
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    Persona::new()
+                        .avatar(
+                            Avatar::new("persona-avatar")
+                                .name("Ada Lovelace")
+                                .color(AvatarColor::Brand)
+                                .size(AvatarSize::Size48),
+                        )
+                        .primary_text("Ada Lovelace")
+                        .secondary_text("Mathematician")
+                        .tertiary_text("London")
+                        .presence(
+                            PresenceBadge::new(PresenceStatus::Available)
+                                .size(fluent_components::PresenceSize::Small),
+                        )
+                        .into_any_element(),
+                    Persona::new()
+                        .avatar(
+                            Avatar::new("persona-center-avatar")
+                                .name("Grace Hopper")
+                                .color(AvatarColor::Colorful)
+                                .size(AvatarSize::Size56),
+                        )
+                        .primary_text("Grace Hopper")
+                        .secondary_text("Rear Admiral")
+                        .text_alignment(fluent_components::PersonaTextAlignment::Center)
+                        .into_any_element(),
+                    Toolbar::new("toolbar-demo")
+                        .child(
+                            Button::new("tb-undo")
+                                .label("Undo")
+                                .subtle()
+                                .size(ControlSize::Small),
+                        )
+                        .child(
+                            Button::new("tb-redo")
+                                .label("Redo")
+                                .subtle()
+                                .size(ControlSize::Small),
+                        )
+                        .divider()
+                        .group(
+                            ToolbarGroup::new()
+                                .child(
+                                    Button::new("tb-bold")
+                                        .label("B")
+                                        .subtle()
+                                        .size(ControlSize::Small),
+                                )
+                                .child(
+                                    Button::new("tb-italic")
+                                        .label("I")
+                                        .subtle()
+                                        .size(ControlSize::Small),
+                                ),
+                        )
+                        .divider()
+                        .child(
+                            Button::new("tb-delete")
+                                .label("Delete")
+                                .subtle()
+                                .danger()
+                                .size(ControlSize::Small),
+                        )
+                        .into_any_element(),
+                    Toolbar::new("toolbar-vertical")
+                        .vertical(true)
+                        .child(
+                            Button::new("tb-up")
+                                .label("Up")
+                                .subtle()
+                                .size(ControlSize::Small),
+                        )
+                        .child(
+                            Button::new("tb-down")
+                                .label("Down")
+                                .subtle()
+                                .size(ControlSize::Small),
                         )
                         .into_any_element(),
                 ])

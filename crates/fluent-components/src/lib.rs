@@ -24,6 +24,7 @@ pub mod menu;
 pub mod message_bar;
 pub mod number_input;
 pub mod otp_input;
+pub mod persona;
 pub mod popover;
 pub mod progress;
 pub mod radio_group;
@@ -37,6 +38,7 @@ pub mod textarea;
 pub mod tabs;
 pub mod text_input;
 pub mod toggles;
+pub mod toolbar;
 pub mod tooltip;
 
 pub use accordion::{
@@ -73,12 +75,14 @@ pub use menu::{Menu, MenuItem};
 pub use message_bar::{MessageBar, MessageBarIntent, MessageBarLayout, MessageBarShape};
 pub use number_input::NumberInput;
 pub use otp_input::OtpInput;
+pub use persona::{Persona, PersonaTextAlignment};
 pub use popover::{Popover, PopoverSize};
 pub use progress::{Progress, ProgressColor, ProgressShape, ProgressThickness};
 pub use radio_group::RadioGroup;
 pub use select::{Select, SelectOption};
 pub use tabs::{TabSize, Tabs, TabsAppearance};
 pub use tag::{Tag, TagAppearance, TagShape, TagSize};
+pub use toolbar::{Toolbar, ToolbarGroup};
 pub use text_input::{SearchBox, TextInput};
 pub use textarea::Textarea;
 pub use toggles::{
