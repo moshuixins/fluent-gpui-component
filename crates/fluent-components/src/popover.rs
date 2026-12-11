@@ -21,10 +21,11 @@ use fluent_base::{
 use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole, Theme};
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, BoxShadow, ElementId, IntoElement,
-    ParentElement, RenderOnce, Styled, Window, div, point, px,
+    ParentElement, RenderOnce, Styled, Window, div, point, prelude::FluentBuilder as _, px,
 };
 
 type TriggerBuilder = Box<dyn FnOnce(bool, &Window, &App) -> AnyElement>;
+type OpenChangeHandler = Box<dyn Fn(&bool, &mut Window, &mut App) + 'static>;
 type ContentBuilder = Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>;
 
 /// 面板尺寸。对应 Fluent `PopoverSurface` 的 `size`。
@@ -93,6 +94,7 @@ pub struct Popover {
     default_open: bool,
     size: PopoverSize,
     padding: Option<f32>,
+    on_open_change: Option<OpenChangeHandler>,
 }
 
 impl Popover {
@@ -106,6 +108,7 @@ impl Popover {
             default_open: false,
             size: PopoverSize::Medium,
             padding: None,
+            on_open_change: None,
         }
     }
 
@@ -137,6 +140,15 @@ impl Popover {
         self
     }
 
+    /// 开合状态变化回调(鼠标点击触发器、Esc、外部点击都会触发)。
+    pub fn on_open_change(
+        mut self,
+        handler: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Box::new(handler));
+        self
+    }
+
     /// 直接指定内边距(覆盖 `size`)。菜单面板用 4px。
     pub fn padding(mut self, padding: f32) -> Self {
         self.padding = Some(padding);
@@ -160,11 +172,15 @@ impl RenderOnce for Popover {
         let content = self.content;
         let padding = self.padding.unwrap_or_else(|| self.size.padding());
         let popover_id = self.id.clone();
+        let on_open_change = self.on_open_change;
 
         let mut popover = BasePopover::new(self.id)
             .trigger_with(self.trigger)
             .offset(px(self.offset))
             .default_open(self.default_open)
+            .when_some(on_open_change, |this, handler| {
+                this.on_open_change(move |open, window, cx| handler(open, window, cx))
+            })
             .content(move |_state, window, cx| {
                 // 面板主题在闭包里取:这里的 cx 是 PopoverState 的上下文。
                 let theme = *cx.theme();

@@ -12,10 +12,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
-use fluent_components::{Checked, Checkbox, Radio, RadioGroup, Switch};
+use fluent_components::{Checked, Checkbox, InfoLabel, Radio, RadioGroup, Switch};
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
-    ParentElement, Render, Styled, TestApp, TestAppWindow, Window, div, px,
+    ParentElement, Render, Styled, TestApp, TestAppContext, TestAppWindow, Window, div, px,
 };
 
 /// 记录回调次数,并渲染单个控件。
@@ -236,4 +236,76 @@ fn space_alone_does_not_change_selection() {
     // Space 在已选中项上不应产生新值。
     let changes = run_radio_group(&["tab", "space"]);
     assert!(changes.is_empty(), "unexpected changes: {changes:?}");
+}
+
+// ---------------------------------------------------------------------------
+// InfoLabel:Tab / Enter / Space / Esc
+// ---------------------------------------------------------------------------
+
+struct InfoHarness;
+
+impl Render for InfoHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        InfoLabel::new("info", "Label").info_text("More")
+    }
+}
+
+/// ⓘ 是真正的按钮:Tab 可达,Enter 打开,Esc 关闭并把焦点还回去;
+/// 鼠标打开同样聚焦触发器,所以之后还能用键盘重开。
+#[gpui::test]
+fn info_button_opens_with_tab_and_enter(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let harness = cx.new(|_| InfoHarness);
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("info-label-popover-content").is_none(),
+        "popover starts closed"
+    );
+
+    cx.simulate_keystrokes("tab");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| {
+        assert!(
+            window.focused(cx).is_some(),
+            "Tab reaches the info button (tab stop)"
+        );
+    });
+
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("info-label-popover-content").is_some(),
+        "Enter opens the popover"
+    );
+
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("info-label-popover-content").is_none(),
+        "Escape closes the popover"
+    );
+    cx.update(|window, cx| {
+        assert!(window.focused(cx).is_some(), "focus returns to the info button");
+    });
+
+    // 鼠标打开;触发器在 mouse down 时获得焦点,Esc 后仍可键盘重开。
+    let trigger = cx
+        .debug_bounds("info-label-trigger")
+        .expect("the info button is laid out");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("info-label-popover-content").is_some());
+
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("info-label-popover-content").is_some(),
+        "after mouse open + Escape, Enter reopens"
+    );
 }

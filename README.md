@@ -142,6 +142,8 @@ cx.open_window(options, |window, cx| {
 | 禁用控件 + `tab` → `space` | 不触发(不进 Tab 序列) |
 | `tab` → `space` ×3 | 切换三次 |
 | 直接 `focus_next()` | 焦点落到控件上 |
+| `tab` → `enter` | InfoButton 打开 Popover |
+| `esc` | InfoButton 关闭 Popover,焦点回到按钮 |
 
 注意测试里的 `tap()` 辅助函数要**补发 keyup**:测试框架只提供 keydown 模拟,
 而键盘点击在 keyup 才触发。
@@ -264,7 +266,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Checkbox` / `Switch` / `Radio` | 选中态改用 `colorCompoundBrand*`;新增 Checkbox 的 `size`(16/20)与 `shape`(square/circular)、Switch 的 `size`(40×20 / 32×16)与 `labelPosition`(above/after/before)、Radio 的 `labelPosition`(after/below);indicator/track 四周 8px 外边距、label 8px 内边距,行高 32(switch 36);hover/pressed 全部走对应 token;switch 未选中轨道改为 1px 描边透明胶囊,thumb 200ms `durationNormal` + `curveEasyEase` 滑动 |
 | `SearchBox` | Input + 搜索图标 `⌕` + 清除按钮 `×`(值非空时);最大宽 468,左右内边距 6/8/10,点击清除会清空 `InputState` |
 | `Link` | `appearance` default / subtle、`inline`、`disabled`;默认品牌链接色,hover/pressed 换色并出下划线;焦点用下划线近似 Fluent 的双下划线 |
-| `InfoLabel` | Label + `ⓘ` 按钮,点击弹 Popover(Small/12px 内边距);图标 16px、Foreground3,hover 转 Foreground1 |
+| `InfoLabel` | Label + `ⓘ` 按钮(Popover Small/12px 内边距);图标 16px、Foreground3,hover 转 Foreground1;可 Tab 聚焦,Enter/Space 开合,Esc 关闭并归还焦点 |
 | `Image` | `fit` default / center / contain / cover / none、`shape` square / rounded / circular、`bordered`、`shadow`(shadow4)、`block`;圆角裁剪由外层容器负责 |
 | `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)与 `contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6),hover 底边/描边用对应 token |
 | `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗;`appearance` 同上(无 Textarea 的 underline 限制,SpinButton 官方支持 underline) |
@@ -292,7 +294,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 
 | 图标 | Tooltip 箭头、菜单 checkmark 的图标字形(用 ✓/● 文字代替)、子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
 | 菜单子菜单 | `MenuItem` 的 `submenuIndicator` / 子菜单宿主未实现 |
-| SearchBox / InfoLabel 图标 | 用 `⌕` / `ⓘ` 字形代替图标集;InfoButton 只有鼠标开合,缺少键盘激活 |
+| SearchBox / InfoLabel 图标 | 用 `⌕` / `ⓘ` 字形代替图标集(gpui 没有图标组件) |
 | Image 的 alt | gpui `Img` 不支持无障碍标签,`alt` 未暴露 |
 
 ### 动效与交互态
@@ -389,7 +391,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`OtpInput`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Tooltip`(属性式) |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 10 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 11 个集成测试覆盖。
 
 ### 已知限制
 
