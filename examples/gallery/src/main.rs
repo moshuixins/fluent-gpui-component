@@ -239,6 +239,13 @@ impl Gallery {
                         })
                         .child(self.text_inputs[4].clone())
                         .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(self.text_inputs[5].clone())
+                        .into_any_element(),
                 ])
                 .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。
@@ -490,6 +497,7 @@ fn main() {
                     cx.new(|cx| InputState::new(window, cx).default_value("invalid")),
                     cx.new(|cx| InputState::new(window, cx).default_value("underline")),
                     cx.new(|cx| InputState::new(window, cx).default_value("filled")),
+                    cx.new(|cx| InputState::new(window, cx).placeholder("Search")),
                 ];
                 let dialog_open = std::env::args().any(|arg| arg == "--dialog");
                 let textarea = cx.new(|cx| TextareaState::new(window, cx));
@@ -506,6 +514,11 @@ fn main() {
                     cx.new(|cx| {
                         TextInput::new("input-filled", input_states[4].clone(), cx)
                             .appearance(InputAppearance::FilledDarker)
+                    }),
+                    cx.new(|cx| {
+                        TextInput::new("input-content", input_states[5].clone(), cx)
+                            .content_before(div().child("@"))
+                            .content_after(div().child("✓"))
                     }),
                 ];
                 let _ = &text_inputs;

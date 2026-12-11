@@ -29,8 +29,8 @@ use fluent_base::{
 };
 use crate::input_appearance::{self, InputAppearance};
 use gpui::{
-    Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    Styled, Subscription, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, Styled, Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
 
 /// Fluent 输入框。
@@ -42,6 +42,8 @@ pub struct TextInput {
     invalid: bool,
     size: ControlSize,
     appearance: InputAppearance,
+    content_before: Option<AnyElement>,
+    content_after: Option<AnyElement>,
     /// 状态变化时让自身重绘(焦点、内容、选区)。
     _observed: Subscription,
 }
@@ -60,6 +62,8 @@ impl TextInput {
             invalid: false,
             size: ControlSize::Medium,
             appearance: InputAppearance::Outline,
+            content_before: None,
+            content_after: None,
             _observed: observed,
         }
     }
@@ -83,6 +87,18 @@ impl TextInput {
     /// `appearance`:outline(默认)/ underline / filled-darker / filled-lighter。
     pub fn appearance(mut self, appearance: InputAppearance) -> Self {
         self.appearance = appearance;
+        self
+    }
+
+    /// 输入框左侧内容(图标、前缀)。Fluent 的 `contentBefore`。
+    pub fn content_before(mut self, content: impl IntoElement) -> Self {
+        self.content_before = Some(content.into_any_element());
+        self
+    }
+
+    /// 输入框右侧内容(图标、单位)。Fluent 的 `contentAfter`。
+    pub fn content_after(mut self, content: impl IntoElement) -> Self {
+        self.content_after = Some(content.into_any_element());
         self
     }
 }
@@ -133,6 +149,25 @@ impl Render for TextInput {
 
         let state_for_click = self.state.clone();
         let group: SharedString = format!("{}-input", self.id).into();
+        // Fluent:没有前后内容时用合并 padding(8/12/18);有内容时 root 用
+        // 6/10/12,编辑器侧再补 2/2/6,内容与编辑器之间 gap 2。
+        let has_content = self.content_before.is_some() || self.content_after.is_some();
+        let (combined_h, root_h, input_h) = match size {
+            ControlSize::Small => (8.0, 6.0, 2.0),
+            ControlSize::Medium => (12.0, 10.0, 2.0),
+            ControlSize::Large => (18.0, 12.0, 6.0),
+        };
+        let horizontal_padding = if has_content { root_h } else { combined_h };
+        let icon_size = match size {
+            ControlSize::Small => 16.0,
+            ControlSize::Medium => 20.0,
+            ControlSize::Large => 24.0,
+        };
+        let content_color = if self.disabled {
+            theme.colors.neutral_foreground_disabled
+        } else {
+            theme.colors.neutral_foreground_3
+        };
 
         let mut root = InputBase::new(gpui::ElementId::Name(self.id.clone()))
             .semantic_owner(self.state.entity_id())
@@ -146,7 +181,7 @@ impl Render for TextInput {
                 s.border_widths = border_refinement(frame.border_width);
                 s.border_color = Some(frame.border.hsla());
                 s.corner_radii = corners_refinement(frame.radius);
-                s.padding = padding_refinement(0.0, size.input_padding_horizontal());
+                s.padding = padding_refinement(0.0, horizontal_padding);
                 s.size.height = Some(px(size.height()).into());
                 s.size.width = Some(gpui::relative(1.0).into());
             })
@@ -170,12 +205,42 @@ impl Render for TextInput {
             });
         }
 
-        root = root.child(
-            div()
-                .relative()
-                .flex_1()
-                .child(BaseInput::new(&self.state)),
-        );
+        root = root
+            .when(has_content, |this| {
+                this.style_with(|s| s.gap = fluent_base::gap_refinement(2.0, 0.0))
+            })
+            .when_some(self.content_before.take(), |this, content| {
+                this.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .text_size(px(icon_size))
+                        .text_color(content_color.hsla())
+                        .child(content),
+                )
+            })
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .when(has_content, |this| {
+                        this.style_with(move |s| {
+                            s.padding.left = Some(px(input_h).into());
+                            s.padding.right = Some(px(input_h).into());
+                        })
+                    })
+                    .child(BaseInput::new(&self.state)),
+            )
+            .when_some(self.content_after.take(), |this, content| {
+                this.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .text_size(px(icon_size))
+                        .text_color(content_color.hsla())
+                        .child(content),
+                )
+            });
 
         // 底边强调条:outline/underline 常驻;filled-* 只在聚焦时出现。
         if let Some((color, height)) = frame.underline {
