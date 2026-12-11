@@ -17,7 +17,8 @@ use fluent_components::{
     Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
-    Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, SelectOption, Tag,
+    Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, Rating, RatingColor,
+    RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
     ToastHost, ToastIntent, ToastOptions, Toolbar, ToolbarGroup,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
@@ -828,6 +829,29 @@ impl Gallery {
                                 )
                                 .on_select(|_, _, _| {}),
                         )
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    Rating::new("rating-demo")
+                        .default_value(3)
+                        .on_change(|_, _, _| {})
+                        .into_any_element(),
+                    Rating::new("rating-small")
+                        .size(RatingSize::Small)
+                        .default_value(4)
+                        .color(RatingColor::Brand)
+                        .into_any_element(),
+                    Rating::new("rating-disabled")
+                        .disabled(true)
+                        .value(4)
+                        .into_any_element(),
+                    RatingDisplay::new("rating-display", 4.5)
+                        .count(1234)
+                        .into_any_element(),
+                    RatingDisplay::new("rating-display-compact", 4.2)
+                        .compact(true)
+                        .count(320)
                         .into_any_element(),
                 ])
                 .into_any_element(),

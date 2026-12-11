@@ -15,7 +15,8 @@ use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
     Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Checkbox, Checked, Combobox, Drawer,
     Dropdown,
-    DropdownOptionSelect, InfoLabel, Nav, NavCategory, NavItem, Radio, RadioGroup, Select, Slider,
+    DropdownOptionSelect, InfoLabel, Nav, NavCategory, NavItem, Radio, RadioGroup, Rating, Select,
+    Slider,
     Switch, ToastHost,
     ToastOptions,
 };
@@ -1044,4 +1045,47 @@ fn nav_selects_with_keyboard_and_expands_category(cx: &mut TestAppContext) {
         selected.borrow().last().map(|value| value.as_ref()),
         Some("recent")
     );
+}
+
+// ---------------------------------------------------------------------------
+// Rating:方向键增减
+// ---------------------------------------------------------------------------
+
+struct RatingHarness {
+    changes: Rc<RefCell<Vec<usize>>>,
+}
+
+impl Render for RatingHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let changes = self.changes.clone();
+        div().size_full().child(
+            Rating::new("rating-test")
+                .default_value(2)
+                .max(5)
+                .on_change(move |value, _, _| changes.borrow_mut().push(value)),
+        )
+    }
+}
+
+#[gpui::test]
+fn rating_steps_with_arrow_keys(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| RatingHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("right");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(changes.borrow().last().copied(), Some(3));
+    cx.simulate_keystrokes("right");
+    cx.simulate_keystrokes("home");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(changes.borrow().as_slice(), &[3, 4, 0]);
 }

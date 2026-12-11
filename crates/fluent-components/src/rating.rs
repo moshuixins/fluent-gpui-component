@@ -1,0 +1,453 @@
+//! Fluent 2 评分。
+//!
+//! 对应 React v9 `Rating` / `RatingDisplay`:
+//!
+//! | 属性 | 取值 |
+//! |---|---|
+//! | `value` / `defaultValue` | 0..max,受控 / 非受控 |
+//! | `max` | 星数,默认 5 |
+//! | `size` | small(16)/ medium(20)/ large(28) |
+//! | `color` | marigold(默认)/ neutral / brand |
+//! | `disabled` | 禁用 |
+//! | `readOnly` | 只读(Rating 仍可聚焦,但不改变值) |
+//!
+//! 悬停预览到指针所在星,点击设置值;整个控件是一个 Tab 停靠点,左右/上下
+//! 方向键加减一,Home/End 到 0/max。`RatingDisplay` 是只读展示,可带评价数,
+//! `compact` 时只显示一颗星 + 数值。
+
+use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement};
+use fluent_tokens::{Color, TextRole, palette::MARIGOLD};
+use gpui::{
+    App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
+};
+use std::cell::Cell;
+use std::rc::Rc;
+
+/// 尺寸。对应 Fluent 的 `size`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum RatingSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl RatingSize {
+    fn star(self) -> f32 {
+        match self {
+            RatingSize::Small => 16.0,
+            RatingSize::Medium => 20.0,
+            RatingSize::Large => 28.0,
+        }
+    }
+
+    fn gap(self) -> f32 {
+        match self {
+            RatingSize::Small => 2.0,
+            RatingSize::Medium => 4.0,
+            RatingSize::Large => 4.0,
+        }
+    }
+
+    fn text(self) -> TextRole {
+        match self {
+            RatingSize::Small => TextRole::Caption1,
+            RatingSize::Medium => TextRole::Body1,
+            RatingSize::Large => TextRole::Subtitle2,
+        }
+    }
+}
+
+/// 颜色。对应 Fluent 的 `color`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum RatingColor {
+    #[default]
+    Marigold,
+    Neutral,
+    Brand,
+}
+
+type ChangeHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
+/// Fluent 评分。
+#[derive(IntoElement)]
+pub struct Rating {
+    id: SharedString,
+    value: Option<usize>,
+    default_value: usize,
+    max: usize,
+    size: RatingSize,
+    color: RatingColor,
+    disabled: bool,
+    read_only: bool,
+    aria_label: Option<SharedString>,
+    on_change: Option<ChangeHandler>,
+}
+
+impl Rating {
+    pub fn new(id: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            value: None,
+            default_value: 0,
+            max: 5,
+            size: RatingSize::Medium,
+            color: RatingColor::Marigold,
+            disabled: false,
+            read_only: false,
+            aria_label: None,
+            on_change: None,
+        }
+    }
+
+    pub fn value(mut self, value: usize) -> Self {
+        self.value = Some(value);
+        self
+    }
+
+    pub fn default_value(mut self, value: usize) -> Self {
+        self.default_value = value;
+        self
+    }
+
+    pub fn max(mut self, max: usize) -> Self {
+        self.max = max.max(1);
+        self
+    }
+
+    pub fn size(mut self, size: RatingSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub fn color(mut self, color: RatingColor) -> Self {
+        self.color = color;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
+        self
+    }
+
+    pub fn on_change(
+        mut self,
+        handler: impl Fn(usize, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_change = Some(Rc::new(handler));
+        self
+    }
+}
+
+fn star_color(theme: &fluent_tokens::Theme, color: RatingColor) -> Color {
+    match color {
+        RatingColor::Marigold => MARIGOLD.primary,
+        RatingColor::Neutral => theme.colors.neutral_foreground_2,
+        RatingColor::Brand => theme.colors.brand_foreground_link,
+    }
+}
+
+impl RenderOnce for Rating {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let c = &theme.colors;
+        let current = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-rating-value", self.id).into()),
+                cx,
+                move |_, _| Rc::new(Cell::new(self.default_value.min(self.max))),
+            )
+            .read(cx)
+            .clone();
+        let hovered = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-rating-hover", self.id).into()),
+                cx,
+                |_, _| Rc::new(Cell::new(None::<usize>)),
+            )
+            .read(cx)
+            .clone();
+        let focus = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-rating-focus", self.id).into()),
+                cx,
+                |_, cx| cx.focus_handle(),
+            )
+            .read(cx)
+            .clone()
+            .tab_stop(!self.disabled);
+
+        let value = self
+            .value
+            .map(|value| value.min(self.max))
+            .unwrap_or_else(|| current.get().min(self.max));
+        let preview = hovered.get().map(|hover| hover.min(self.max));
+        let filled = preview.unwrap_or(value);
+        let star = self.size.star();
+        let gap = self.size.gap();
+        let active_color = star_color(&theme, self.color);
+        let empty_color = c.neutral_foreground_4;
+        let disabled_color = c.neutral_foreground_disabled;
+        let color = if self.disabled {
+            disabled_color
+        } else {
+            active_color
+        };
+        let focus_color = c.stroke_focus_2;
+        let role = self.size.text().style();
+        let family = theme.font_family;
+        let max = self.max;
+        let read_only = self.read_only;
+        let disabled = self.disabled;
+        let id = self.id.clone();
+
+        let change: ChangeHandler = Rc::new({
+            let current = current.clone();
+            let on_change = self.on_change.clone();
+            move |value, window, cx| {
+                if read_only || disabled {
+                    return;
+                }
+                current.set(value);
+                if let Some(handler) = on_change.as_ref() {
+                    handler(value, window, cx);
+                }
+                window.refresh();
+            }
+        });
+
+        let mut root = div()
+            .id(ElementId::Name(format!("{id}-rating").into()))
+            .debug_selector(|| "rating".into())
+            .role(Role::Slider)
+            .aria_label(self.aria_label.clone().unwrap_or_else(|| "Rating".into()))
+            .aria_numeric_value(value as f64)
+            .aria_min_numeric_value(0.0)
+            .aria_max_numeric_value(max as f64)
+            .aria_numeric_value_step(1.0)
+            .when(!disabled, |this| {
+                this.track_focus(&focus)
+                    .on_mouse_down(gpui::MouseButton::Left, {
+                        let focus = focus.clone();
+                        move |_, window, cx| focus.focus(window, cx)
+                    })
+                    .focus_visible(move |mut s| {
+                        s.box_shadow = Some(vec![gpui::BoxShadow {
+                            color: focus_color.hsla(),
+                            offset: gpui::point(px(0.0), px(0.0)),
+                            blur_radius: px(0.0),
+                            spread_radius: px(2.0),
+                            inset: false,
+                        }]);
+                        s
+                    })
+                    .on_key_down({
+                        let change = change.clone();
+                        move |event, window, cx| {
+                            let key = event.keystroke.key.as_str();
+                            let next = match key {
+                                "left" | "down" => value.checked_sub(1),
+                                "right" | "up" => Some((value + 1).min(max)),
+                                "home" => Some(0),
+                                "end" => Some(max),
+                                _ => None,
+                            };
+                            if let Some(next) = next {
+                                change(next, window, cx);
+                                window.prevent_default();
+                            }
+                        }
+                    })
+            })
+            .flex()
+            .items_center()
+            .style_with(move |s| {
+                s.gap = gap_refinement(gap, 0.0);
+                s.padding = fluent_base::padding_refinement(2.0, 2.0);
+                s.corner_radii = fluent_base::corners_refinement(4.0);
+            })
+            .font_family(family)
+            .text_size(px(role.size()))
+            .line_height(px(role.line_height()));
+
+        for index in 0..max {
+            let star_filled = index < filled;
+            let hovered = hovered.clone();
+            let change = change.clone();
+            let hover_value = index + 1;
+            let mut star_el = div()
+                .id(ElementId::NamedChild(
+                    std::sync::Arc::new(ElementId::Name(format!("{id}-rating").into())),
+                    format!("star-{index}").into(),
+                ))
+                .debug_selector(|| "rating-star".into())
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .line_height(gpui::relative(1.0))
+                .text_size(px(star))
+                .text_color(if star_filled { color } else { empty_color }.hsla())
+                .child(if star_filled { "★" } else { "☆" });
+            if !disabled && !read_only {
+                star_el = star_el
+                    .cursor_pointer()
+                    .on_hover({
+                        let hovered = hovered.clone();
+                        move |is_hovered, window, _cx| {
+                            let next = if *is_hovered {
+                                Some(hover_value)
+                            } else if hovered.get() == Some(hover_value) {
+                                None
+                            } else {
+                                return;
+                            };
+                            if hovered.get() != next {
+                                hovered.set(next);
+                                window.refresh();
+                            }
+                        }
+                    })
+                    .on_click(move |_, window, cx| change(hover_value, window, cx));
+            }
+            root = root.child(star_el);
+        }
+
+        root
+    }
+}
+
+/// 只读评分展示。
+#[derive(IntoElement)]
+pub struct RatingDisplay {
+    id: SharedString,
+    value: f32,
+    max: usize,
+    count: Option<usize>,
+    compact: bool,
+    size: RatingSize,
+    color: RatingColor,
+}
+
+impl RatingDisplay {
+    pub fn new(id: impl Into<SharedString>, value: f32) -> Self {
+        Self {
+            id: id.into(),
+            value,
+            max: 5,
+            count: None,
+            compact: false,
+            size: RatingSize::Medium,
+            color: RatingColor::Marigold,
+        }
+    }
+
+    pub fn max(mut self, max: usize) -> Self {
+        self.max = max.max(1);
+        self
+    }
+
+    /// 评价数量,例如 `(1,234)`。
+    pub fn count(mut self, count: usize) -> Self {
+        self.count = Some(count);
+        self
+    }
+
+    /// 只显示一颗星 + 数值。
+    pub fn compact(mut self, compact: bool) -> Self {
+        self.compact = compact;
+        self
+    }
+
+    pub fn size(mut self, size: RatingSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    pub fn color(mut self, color: RatingColor) -> Self {
+        self.color = color;
+        self
+    }
+}
+
+impl RenderOnce for RatingDisplay {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let star = self.size.star();
+        let gap = self.size.gap();
+        let active = star_color(&theme, self.color);
+        let empty = theme.colors.neutral_foreground_4;
+        let muted = theme.colors.neutral_foreground_3;
+        let role = self.size.text().style();
+        let family = theme.font_family;
+        let filled = self.value.round().clamp(0.0, self.max as f32) as usize;
+        let count_text = self.count.map(format_count);
+
+        let mut root = div()
+            .id(ElementId::Name(format!("{}-rating-display", self.id).into()))
+            .debug_selector(|| "rating-display".into())
+            .role(Role::Label)
+            .flex()
+            .items_center()
+            .style_with(move |s| s.gap = gap_refinement(gap, 0.0))
+            .font_family(family)
+            .text_size(px(role.size()))
+            .line_height(px(role.line_height()));
+
+        let stars = if self.compact { 1 } else { self.max };
+        for index in 0..stars {
+            let is_filled = if self.compact { true } else { index < filled };
+            root = root.child(
+                div()
+                    .flex_none()
+                    .line_height(gpui::relative(1.0))
+                    .text_size(px(star))
+                    .text_color(if is_filled { active } else { empty }.hsla())
+                    .child(if is_filled { "★" } else { "☆" }),
+            );
+        }
+
+        if self.compact {
+            root = root.child(
+                div()
+                    .text_color(active.hsla())
+                    .font_weight(gpui::FontWeight::from(600.0))
+                    .child(format!("{:.1}", self.value)),
+            );
+        }
+        if let Some(count_text) = count_text {
+            root = root.child(
+                div()
+                    .text_size(px(role.size() * 0.9))
+                    .text_color(muted.hsla())
+                    .child(count_text),
+            );
+        }
+
+        root
+    }
+}
+
+fn format_count(count: usize) -> SharedString {
+    let digits = count.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 2);
+    let bytes = digits.as_bytes();
+    for (index, byte) in bytes.iter().enumerate() {
+        if index > 0 && (bytes.len() - index).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(*byte as char);
+    }
+    format!("({out})").into()
+}
