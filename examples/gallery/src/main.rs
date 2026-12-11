@@ -16,6 +16,7 @@ use fluent_components::{
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
     ColorPicker, ColorPickerSize, ColorSwatch, ColorSwatchShape, ColorSwatchSize, CompoundButton,
     Calendar, CalendarDate, Carousel, CarouselAppearance, CarouselCard, CarouselNavLayout, DatePicker,
+    HourCycle, TimeOfDay, TimePicker,
     Dialog, Divider,
     DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
     Dropdown, Field,
@@ -1244,6 +1245,12 @@ impl Gallery {
                         .today(CalendarDate::new(2026, 12, 12).unwrap())
                         .default_value(CalendarDate::new(2026, 12, 12).unwrap())
                         .allow_text_input(true)
+                        .into_any_element(),
+                    TimePicker::new("time-picker-demo")
+                        .default_value(TimeOfDay::new(9, 30).unwrap())
+                        .hour_cycle(HourCycle::H12)
+                        .freeform(true)
+                        .on_time_change(|_, _, _| {})
                         .into_any_element(),
                 ])
                 .into_any_element(),

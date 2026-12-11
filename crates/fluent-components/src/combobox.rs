@@ -37,6 +37,8 @@ type ChangeHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 type ToggleHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type ActionHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 type OpenListHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
+type OpenChangeHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
+type SubmitTextHandler = Rc<dyn Fn(SharedString, &mut Window, &mut App)>;
 
 struct ComboboxOwned {
     input: Entity<InputState>,
@@ -125,8 +127,13 @@ pub struct Combobox {
     disabled: bool,
     invalid: bool,
     aria_label: Option<SharedString>,
+    width: Option<f32>,
+    open: Option<bool>,
+    default_open: bool,
     on_option_select: Option<OptionSelectHandler>,
     on_change: Option<ChangeHandler>,
+    on_open_change: Option<OpenChangeHandler>,
+    on_submit_text: Option<SubmitTextHandler>,
 }
 
 impl Combobox {
@@ -145,8 +152,13 @@ impl Combobox {
             disabled: false,
             invalid: false,
             aria_label: None,
+            width: None,
+            open: None,
+            default_open: false,
             on_option_select: None,
             on_change: None,
+            on_open_change: None,
+            on_submit_text: None,
         }
     }
 
@@ -224,11 +236,45 @@ impl Combobox {
         self
     }
 
+    /// 固定输入框宽度;默认填满父容器。
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    /// 受控开合。
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = Some(open);
+        self
+    }
+
+    pub fn default_open(mut self, open: bool) -> Self {
+        self.default_open = open;
+        self
+    }
+
     pub fn on_option_select(
         mut self,
         handler: impl Fn(DropdownOptionSelect, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_option_select = Some(Rc::new(handler));
+        self
+    }
+
+    /// freeform 文本按 Enter 提交时回调(用于 TimePicker 解析时间)。
+    pub fn on_submit_text(
+        mut self,
+        handler: impl Fn(SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_submit_text = Some(Rc::new(handler));
+        self
+    }
+
+    pub fn on_open_change(
+        mut self,
+        handler: impl Fn(bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Rc::new(handler));
         self
     }
 
@@ -258,8 +304,13 @@ impl RenderOnce for Combobox {
             disabled,
             invalid,
             aria_label,
+            width,
+            open: controlled_open,
+            default_open,
             on_option_select,
             on_change,
+            on_open_change,
+            on_submit_text,
         } = self;
         let theme = *cx.theme();
         let c = &theme.colors;
@@ -295,6 +346,7 @@ impl RenderOnce for Combobox {
                 move |_, _| {
                     Rc::new(RefCell::new(ComboboxState {
                         internal: default_selected_options,
+                        open: default_open,
                         ..ComboboxState::default()
                     }))
                 },
@@ -388,6 +440,15 @@ impl RenderOnce for Combobox {
             window.defer(cx, move |window, cx| handler(value, window, cx));
         }
 
+        if let Some(open) = controlled_open {
+            let mut state = state.borrow_mut();
+            if state.open != open {
+                state.open = open;
+                if !open {
+                    state.active = None;
+                }
+            }
+        }
         let (open, active) = {
             let state = state.borrow();
             (state.open, state.active)
@@ -583,6 +644,7 @@ impl RenderOnce for Combobox {
             let input = input.clone();
             let input_focus = input_focus.clone();
             let on_option_select = on_option_select.clone();
+            let submit_text = on_submit_text.clone();
             let text = text.clone();
             move |window, cx| {
                 if text.trim().is_empty() {
@@ -628,6 +690,9 @@ impl RenderOnce for Combobox {
                         cx,
                     );
                 }
+                if let Some(handler) = submit_text.as_ref() {
+                    handler(text.clone(), window, cx);
+                }
                 input_focus.focus(window, cx);
                 window.refresh();
             }
@@ -660,7 +725,10 @@ impl RenderOnce for Combobox {
                 s.corner_radii = corners_refinement(frame.radius);
                 s.padding = padding_refinement(0.0, padding_h);
                 s.size.height = Some(px(size.height()).into());
-                s.size.width = Some(gpui::relative(1.0).into());
+                s.size.width = Some(match width {
+                    Some(width) => px((width - padding_h * 2.0).max(40.0)).into(),
+                    None => gpui::relative(1.0).into(),
+                });
                 s.gap = gap_refinement(4.0, 0.0);
             })
             .when(!disabled, |this| {
@@ -887,6 +955,7 @@ impl RenderOnce for Combobox {
         let options_for_open = options.clone();
         let input_for_open = input.clone();
         let revert_for_open = display.clone();
+        let on_open_change = on_open_change.clone();
         let close_on_open_change = move |is_open: &bool, window: &mut Window, _cx: &mut App| {
             {
                 let mut state = state_for_open.borrow_mut();
@@ -906,6 +975,9 @@ impl RenderOnce for Combobox {
                         state.set_value(revert, window, cx);
                     }
                 });
+            }
+            if let Some(handler) = on_open_change.as_ref() {
+                handler(*is_open, window, _cx);
             }
             window.refresh();
         };

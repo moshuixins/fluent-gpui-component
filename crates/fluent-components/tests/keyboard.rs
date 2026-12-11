@@ -19,7 +19,7 @@ use fluent_components::{
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
-    ListItem,
+    ListItem, TimeOfDay, TimePicker,
     ListSelectionMode,
     Overflow,
     OverflowItem, Rating, Select, Table, TableColumn, TableRow,
@@ -2106,4 +2106,111 @@ fn date_picker_accepts_typed_dates(cx: &mut TestAppContext) {
         "typed date is parsed and committed on Enter"
     );
     assert!(cx.debug_bounds("calendar").is_none());
+}
+
+// ---------------------------------------------------------------------------
+// TimePicker:选项、空闲输入与越界校验
+// ---------------------------------------------------------------------------
+
+struct TimePickerHarness {
+    values: Rc<RefCell<Vec<Option<TimeOfDay>>>>,
+    errors: Rc<RefCell<Vec<gpui::SharedString>>>,
+    freeform: bool,
+}
+
+impl Render for TimePickerHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let values = self.values.clone();
+        let errors = self.errors.clone();
+        div().size_full().child(
+            TimePicker::new("time-picker-test")
+                .default_value(TimeOfDay::new(9, 30).unwrap())
+                .start_hour(9)
+                .end_hour(17)
+                .increment(30)
+                .freeform(self.freeform)
+                .width(240.0)
+                .on_time_change(move |value, _, _| values.borrow_mut().push(value))
+                .on_validation_result(move |error, _, _| {
+                    errors.borrow_mut().push(format!("{error:?}").into())
+                }),
+        )
+    }
+}
+
+fn time_picker_window(
+    cx: &mut TestAppContext,
+    values: Rc<RefCell<Vec<Option<TimeOfDay>>>>,
+    errors: Rc<RefCell<Vec<gpui::SharedString>>>,
+    freeform: bool,
+) -> &mut gpui::VisualTestContext {
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| TimePickerHarness {
+            values,
+            errors,
+            freeform,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx
+}
+
+#[gpui::test]
+fn time_picker_selects_option_with_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let values = Rc::new(RefCell::new(Vec::new()));
+    let errors = Rc::new(RefCell::new(Vec::new()));
+    let cx = time_picker_window(cx, values.clone(), errors, false);
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("time-picker").expect("time picker");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("combobox-listbox").is_some());
+
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        values.borrow().last(),
+        Some(&Some(TimeOfDay::new(10, 0).unwrap())),
+        "Down + Enter selects the next 30-minute option"
+    );
+    assert!(cx.debug_bounds("combobox-listbox").is_none());
+}
+
+#[gpui::test]
+fn time_picker_freeform_parses_and_rejects_out_of_bounds(cx: &mut TestAppContext) {
+    cx.update(init);
+    let values = Rc::new(RefCell::new(Vec::new()));
+    let errors = Rc::new(RefCell::new(Vec::new()));
+    let cx = time_picker_window(cx, values.clone(), errors.clone(), true);
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("time-picker").expect("time picker");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    cx.simulate_input("14:45");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        values.borrow().last(),
+        Some(&Some(TimeOfDay::new(14, 45).unwrap()))
+    );
+
+    let field = cx.debug_bounds("time-picker").expect("time picker");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..5 {
+        cx.simulate_keystrokes("backspace");
+    }
+    cx.simulate_input("18:00");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        errors.borrow().last().map(|e| e.as_ref()),
+        Some("OutOfBounds"),
+        "a time outside startHour..endHour reports OutOfBounds"
+    );
 }
