@@ -15,10 +15,13 @@ use fluent_base::{
     ActiveTheme, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
     padding_refinement,
 };
+use fluent_tokens::palette::{DARK_ORANGE, GREEN, RED, YELLOW};
 use fluent_tokens::{Color, Radius, TextRole, Theme};
 use gpui::{
-    App, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
+    AnyElement, App, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
 };
+
+use crate::button::IconPosition;
 
 /// 填充方式。对应 Fluent 的 `appearance`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -91,49 +94,100 @@ impl BadgeSize {
 
     fn text_role(self) -> TextRole {
         match self {
-            BadgeSize::Tiny | BadgeSize::ExtraSmall => TextRole::Caption2Strong,
-            BadgeSize::Small => TextRole::Caption2Strong,
-            BadgeSize::Medium => TextRole::Caption1Strong,
-            BadgeSize::Large => TextRole::Body1Strong,
-            BadgeSize::ExtraLarge => TextRole::Body2,
+            // Fluent 的 Badge 只有两档字号:small 及以下 caption2Strong,
+            // medium 及以上 caption1Strong。
+            BadgeSize::Tiny | BadgeSize::ExtraSmall | BadgeSize::Small => TextRole::Caption2Strong,
+            BadgeSize::Medium | BadgeSize::Large | BadgeSize::ExtraLarge => {
+                TextRole::Caption1Strong
+            }
         }
+    }
+
+    fn icon_size(self) -> f32 {
+        match self {
+            BadgeSize::Tiny => 6.0,
+            BadgeSize::ExtraSmall => 10.0,
+            BadgeSize::Small | BadgeSize::Medium => 12.0,
+            BadgeSize::Large => 16.0,
+            BadgeSize::ExtraLarge => 20.0,
+        }
+    }
+
+    /// tiny / extra-small 是纯色圆点:固定宽高、没有内边距。
+    fn is_dot(self) -> bool {
+        matches!(self, BadgeSize::Tiny | BadgeSize::ExtraSmall)
     }
 }
 
-/// 一组(实心色、浅底色、深色文字)。
-struct Palette {
-    solid: Color,
-    soft: Color,
-    text: Color,
-}
-
-fn palette(color: BadgeColor, theme: &Theme) -> Palette {
+/// 按 appearance × color 解析 (背景, 文字, 描边)。
+///
+/// 官方 Badge 用的是 `colorPalette*`(red/darkOrange/green/yellow)而不是
+/// status 的 danger/success/warning,`important` / `informative` 则是中性色。
+fn colors(appearance: BadgeAppearance, color: BadgeColor, theme: &Theme) -> (Color, Color, Color) {
     let c = &theme.colors;
-    match color {
-        BadgeColor::Brand | BadgeColor::Informative => Palette {
-            solid: c.brand_background,
-            soft: c.brand_background_2,
-            text: c.brand_foreground_1,
+    let none = Color::TRANSPARENT;
+    let on_brand = c.neutral_foreground_on_brand;
+    let dark = theme.is_dark();
+    // outline 的 success/danger 边框在 dark 下换成 tint30(官方 darkColorPalette 覆盖)。
+    let (red_border, green_border) = if dark {
+        (RED.tint30, GREEN.tint30)
+    } else {
+        (RED.primary, GREEN.primary)
+    };
+
+    match appearance {
+        BadgeAppearance::Filled => match color {
+            BadgeColor::Brand => (c.brand_background, on_brand, none),
+            BadgeColor::Danger => (RED.primary, on_brand, none),
+            BadgeColor::Important => (c.neutral_foreground_1, c.neutral_background_1, none),
+            BadgeColor::Informative => (c.neutral_background_5, c.neutral_foreground_3, none),
+            BadgeColor::Severe => (DARK_ORANGE.primary, on_brand, none),
+            BadgeColor::Subtle => (c.neutral_background_1, c.neutral_foreground_1, none),
+            BadgeColor::Success => (GREEN.primary, on_brand, none),
+            BadgeColor::Warning => (
+                YELLOW.primary,
+                c.neutral_foreground_1_static,
+                none,
+            ),
         },
-        BadgeColor::Danger | BadgeColor::Important => Palette {
-            solid: c.danger_background,
-            soft: c.danger_background_subtle,
-            text: c.danger_foreground,
-        },
-        BadgeColor::Success => Palette {
-            solid: c.success_background,
-            soft: c.success_background_subtle,
-            text: c.success_foreground,
-        },
-        BadgeColor::Warning | BadgeColor::Severe => Palette {
-            solid: c.warning_background,
-            soft: c.warning_background_subtle,
-            text: c.warning_foreground,
-        },
-        BadgeColor::Subtle => Palette {
-            solid: c.neutral_foreground_3,
-            soft: c.neutral_background_4,
-            text: c.neutral_foreground_2,
+        BadgeAppearance::Ghost => {
+            let fg = match color {
+                BadgeColor::Brand => c.brand_foreground_1,
+                BadgeColor::Danger => RED.primary,
+                BadgeColor::Important => c.neutral_foreground_1,
+                BadgeColor::Informative => c.neutral_foreground_3,
+                BadgeColor::Severe => DARK_ORANGE.primary,
+                BadgeColor::Subtle => c.neutral_foreground_static_inverted,
+                BadgeColor::Success => GREEN.primary,
+                BadgeColor::Warning => YELLOW.shade30,
+            };
+            (none, fg, none)
+        }
+        BadgeAppearance::Outline => {
+            let (fg, border) = match color {
+                BadgeColor::Brand => (c.brand_foreground_1, c.brand_foreground_1),
+                BadgeColor::Danger => (RED.primary, red_border),
+                BadgeColor::Important => (c.neutral_foreground_3, c.neutral_stroke_accessible),
+                BadgeColor::Informative => (c.neutral_foreground_3, c.neutral_stroke_2),
+                BadgeColor::Severe => (DARK_ORANGE.primary, DARK_ORANGE.primary),
+                BadgeColor::Subtle => (
+                    c.neutral_foreground_static_inverted,
+                    c.neutral_foreground_static_inverted,
+                ),
+                BadgeColor::Success => (GREEN.primary, green_border),
+                BadgeColor::Warning => (YELLOW.shade30, YELLOW.shade30),
+            };
+            (none, fg, border)
+        }
+        BadgeAppearance::Tint => match color {
+            BadgeColor::Brand => (c.brand_background_2, c.brand_foreground_2, none),
+            BadgeColor::Danger => (RED.tint60, RED.shade10, none),
+            BadgeColor::Important => (c.neutral_foreground_3, c.neutral_background_1, none),
+            BadgeColor::Informative => (c.neutral_background_4, c.neutral_foreground_3, none),
+            BadgeColor::Severe => (DARK_ORANGE.tint60, DARK_ORANGE.shade10, none),
+            BadgeColor::Subtle => (c.neutral_background_1, c.neutral_foreground_3, none),
+            BadgeColor::Success => (GREEN.tint60, GREEN.shade10, none),
+            BadgeColor::Warning => (YELLOW.tint60, YELLOW.shade30, none),
         },
     }
 }
@@ -146,6 +200,8 @@ pub struct Badge {
     color: BadgeColor,
     shape: BadgeShape,
     size: BadgeSize,
+    icon: Option<AnyElement>,
+    icon_position: IconPosition,
 }
 
 impl Badge {
@@ -156,6 +212,8 @@ impl Badge {
             color: BadgeColor::Brand,
             shape: BadgeShape::Circular,
             size: BadgeSize::Small,
+            icon: None,
+            icon_position: IconPosition::Before,
         }
     }
 
@@ -167,6 +225,8 @@ impl Badge {
             color,
             shape: BadgeShape::Circular,
             size: BadgeSize::Tiny,
+            icon: None,
+            icon_position: IconPosition::Before,
         }
     }
 
@@ -189,19 +249,24 @@ impl Badge {
         self.size = size;
         self
     }
+
+    /// 图标。Fluent 的 `icon`。
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// 图标在文字前(默认)还是后。
+    pub fn icon_position(mut self, position: IconPosition) -> Self {
+        self.icon_position = position;
+        self
+    }
 }
 
 impl RenderOnce for Badge {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
-        let p = palette(self.color, &theme);
-
-        let (bg, fg, border) = match self.appearance {
-            BadgeAppearance::Filled => (p.solid, theme.colors.neutral_foreground_on_brand, Color::TRANSPARENT),
-            BadgeAppearance::Tint => (p.soft, p.text, Color::TRANSPARENT),
-            BadgeAppearance::Ghost => (Color::TRANSPARENT, p.text, Color::TRANSPARENT),
-            BadgeAppearance::Outline => (Color::TRANSPARENT, p.text, p.text),
-        };
+        let (bg, fg, border) = colors(self.appearance, self.color, &theme);
 
         let radius = match self.shape {
             BadgeShape::Circular => theme.radius(Radius::Circular),
@@ -212,7 +277,63 @@ impl RenderOnce for Badge {
         let height = self.size.height();
         let role = self.size.text_role().style();
         let family = theme.font_family;
-        let is_dot = self.size == BadgeSize::Tiny;
+        let is_dot = self.size.is_dot();
+        let icon_size = self.size.icon_size();
+        // Fluent:icon 与文字的间距 beforeText 是 4px,extra-large 是 6px。
+        let icon_gap = if self.size == BadgeSize::ExtraLarge {
+            6.0
+        } else {
+            4.0
+        };
+
+        let (before_icon, after_icon) = match (self.icon, self.icon_position) {
+            (Some(icon), IconPosition::Before) => (Some(icon), None),
+            (Some(icon), IconPosition::After) => (None, Some(icon)),
+            (None, _) => (None, None),
+        };
+
+        let mut content = div().flex().flex_row().items_center();
+        if let Some(icon) = before_icon {
+            content = content.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(fg.hsla())
+                    .style_with(move |s| {
+                        s.size.width = Some(px(icon_size).into());
+                        s.size.height = Some(px(icon_size).into());
+                        s.margin.right = Some(px(icon_gap).into());
+                    })
+                    .child(icon),
+            );
+        }
+        if !is_dot || !self.content.is_empty() {
+            content = content.child(
+                div()
+                    .font_family(family)
+                    .text_size(px(role.size()))
+                    .line_height(px(role.line_height()))
+                    .font_weight(gpui::FontWeight::from(role.weight.value() as f32))
+                    .text_color(fg.hsla())
+                    .child(self.content),
+            );
+        }
+        if let Some(icon) = after_icon {
+            content = content.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(fg.hsla())
+                    .style_with(move |s| {
+                        s.size.width = Some(px(icon_size).into());
+                        s.size.height = Some(px(icon_size).into());
+                        s.margin.left = Some(px(icon_gap).into());
+                    })
+                    .child(icon),
+            );
+        }
 
         div()
             .flex()
@@ -227,16 +348,11 @@ impl RenderOnce for Badge {
                 s.size.height = Some(px(height).into());
                 if is_dot {
                     s.size.width = Some(px(height).into());
+                } else {
+                    // Fluent 每个尺寸的 minWidth 都等于高度。
+                    s.min_size.width = Some(px(height).into());
                 }
             })
-            .child(
-                div()
-                    .font_family(family)
-                    .text_size(px(role.size()))
-                    .line_height(px(role.line_height()))
-                    .font_weight(gpui::FontWeight::from(role.weight.value() as f32))
-                    .text_color(fg.hsla())
-                    .child(self.content),
-            )
+            .child(content)
     }
 }

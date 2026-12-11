@@ -570,6 +570,13 @@ fn display(theme: &Theme) -> impl IntoElement {
     let badges = row(vec![
         Badge::new("Brand").into_any_element(),
         Badge::new("Danger").color(BadgeColor::Danger).into_any_element(),
+        Badge::new("Important").color(BadgeColor::Important).into_any_element(),
+        Badge::new("Severe").color(BadgeColor::Severe).into_any_element(),
+        Badge::new("Info").color(BadgeColor::Informative).into_any_element(),
+        Badge::new("New")
+            .icon(div().child("+"))
+            .icon_position(IconPosition::After)
+            .into_any_element(),
         Badge::new("Success").color(BadgeColor::Success).appearance(BadgeAppearance::Tint).into_any_element(),
         Badge::new("Warning").color(BadgeColor::Warning).appearance(BadgeAppearance::Tint).into_any_element(),
         Badge::new("Outline").appearance(BadgeAppearance::Outline).into_any_element(),

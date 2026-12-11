@@ -48,6 +48,8 @@ pub struct SemanticColors {
     pub neutral_foreground_inverted: Color,
     /// 深浅主题都是 white:`colorNeutralForegroundStaticInverted`。
     pub neutral_foreground_static_inverted: Color,
+    /// 深浅主题都是 grey14:`colorNeutralForeground1Static`。
+    pub neutral_foreground_1_static: Color,
     // light 下 hover/pressed 都收深到 grey14;dark 下都提亮到白。
     pub neutral_foreground_1_hover: Color,
     pub neutral_foreground_1_pressed: Color,
@@ -167,6 +169,7 @@ impl SemanticColors {
             neutral_foreground_on_brand: Color::WHITE,
             neutral_foreground_inverted: Color::WHITE,
             neutral_foreground_static_inverted: Color::WHITE,
+            neutral_foreground_1_static: grey(14),
             neutral_foreground_1_hover: grey(14),
             neutral_foreground_1_pressed: grey(14),
             neutral_foreground_2_hover: grey(14),
@@ -263,6 +266,7 @@ impl SemanticColors {
             neutral_foreground_on_brand: Color::WHITE,
             neutral_foreground_inverted: grey(14),
             neutral_foreground_static_inverted: Color::WHITE,
+            neutral_foreground_1_static: grey(14),
             neutral_foreground_1_hover: Color::WHITE,
             neutral_foreground_1_pressed: Color::WHITE,
             neutral_foreground_2_hover: Color::WHITE,

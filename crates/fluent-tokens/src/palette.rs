@@ -79,6 +79,24 @@ pub const DARK_ORANGE: SharedPalette = SharedPalette {
     tint60: Color::rgb(0xfd, 0xf6, 0xf3),
 };
 
+/// Fluent 的 `yellow` shared 色(`colorPaletteYellowBackground3` 等)。
+///
+/// yellow 是唯一需要 `Foreground1 = shade30` 特殊映射的色系。
+pub const YELLOW: SharedPalette = SharedPalette {
+    shade50: Color::rgb(0x28, 0x24, 0x00),
+    shade40: Color::rgb(0x4c, 0x44, 0x00),
+    shade30: Color::rgb(0x81, 0x74, 0x00),
+    shade20: Color::rgb(0xc0, 0xad, 0x00),
+    shade10: Color::rgb(0xe4, 0xcc, 0x00),
+    primary: Color::rgb(0xfd, 0xe3, 0x00),
+    tint10: Color::rgb(0xfd, 0xe6, 0x1e),
+    tint20: Color::rgb(0xfd, 0xea, 0x3d),
+    tint30: Color::rgb(0xfe, 0xee, 0x66),
+    tint40: Color::rgb(0xfe, 0xf7, 0xb2),
+    tint50: Color::rgb(0xff, 0xfa, 0xd6),
+    tint60: Color::rgb(0xff, 0xfe, 0xf5),
+};
+
 /// `danger` ← cranberry
 pub const CRANBERRY: SharedPalette = SharedPalette {
     shade50: Color::rgb(0x20, 0x02, 0x05),
