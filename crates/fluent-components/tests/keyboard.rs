@@ -19,7 +19,7 @@ use fluent_components::{
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
-    ListItem, Menu, Popover, RangeSlider, RangeSliderValue, TimeOfDay, TimePicker,
+    ListItem, Menu, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay, TimePicker,
     ListSelectionMode,
     Overflow,
     OverflowItem, Rating, Select, Table, TableColumn, TableRow,
@@ -2337,5 +2337,70 @@ fn range_slider_keyboard_steps_each_thumb(cx: &mut TestAppContext) {
         values.borrow().last(),
         Some(&RangeSliderValue::new(26.0, 74.0)),
         "left arrow moves the focused end thumb"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// TagPicker:多选、标签与 Backspace
+// ---------------------------------------------------------------------------
+
+struct TagPickerHarness {
+    selections: Rc<RefCell<Vec<Vec<gpui::SharedString>>>>,
+}
+
+impl Render for TagPickerHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let selections = self.selections.clone();
+        div().size_full().child(
+            TagPicker::new("tag-picker-test")
+                .width(300.0)
+                .default_selected_options(["apple"])
+                .option("apple", "Apple")
+                .option("banana", "Banana")
+                .option("cherry", "Cherry")
+                .on_selection_change(move |values, _, _| {
+                    selections.borrow_mut().push(values)
+                }),
+        )
+    }
+}
+
+#[gpui::test]
+fn tag_picker_selects_and_removes_tags(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| TagPickerHarness {
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("tag-picker").expect("tag picker");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("tag-picker-listbox").is_some());
+
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last(),
+        Some(&vec![
+            gpui::SharedString::from("apple"),
+            gpui::SharedString::from("banana")
+        ]),
+        "Down + Enter adds the next option as a tag"
+    );
+
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("backspace");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last(),
+        Some(&vec![gpui::SharedString::from("apple")]),
+        "Backspace removes the last tag"
     );
 }

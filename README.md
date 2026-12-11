@@ -174,6 +174,7 @@ cx.open_window(options, |window, cx| {
 | TimePicker | Down+Enter 选下一档、自由输入 14:45、18:00 越界 |
 | Menu 子菜单 | 点击父项展开嵌套菜单 |
 | RangeSlider | 两个拇指分别用方向键步进 |
+| TagPicker | 打开、Down+Enter 添加标签、Backspace 删除 |
 | `tab` → `right` | Slider 步进;点击轨道跳到对应值 |
 | Toast timeout | 到时 200ms 淡出并移除 |
 
@@ -302,6 +303,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Image` | `fit` default / center / contain / cover / none、`shape` square / rounded / circular、`bordered`、`shadow`(shadow4)、`block`;圆角裁剪由外层容器负责 |
 | `Avatar` | 13 档尺寸(16…120)、circular / square;image → icon → initials → name 推导;color(brand/neutral/colorful/red/orange/yellow/marigold/green/berry);右下角可叠 PresenceBadge(尺寸随手像缩放) |
 | `AvatarGroup` | layout stack(叠放)/ spread(平铺)/ pie(按 stack 近似);size、max + `+N` 溢出头像、onOverflowClick、自定义 overflow;头像间 2px 背景分隔环 |
+| `TagPicker` | options / selectedOptions·defaultSelectedOptions / selectionMode single·multiselect / appearance·size / open·defaultOpen / placeholder·disabled·invalid / onSelectionChange·onOpenChange;选中项以 Tag 排在输入框内、可逐个关闭;输入过滤、Down/Up/Enter/Backspace/Esc;role=ComboBox + ListBox。已知差异:选项分组未实现 |
 | `Tag` | appearance filled / outline / brand、size extra-small / small / medium、shape rounded / circular;`icon`、`secondary_text`、`dismissible` + `on_dismiss`;filled 用 NeutralBackground3,outline 用 1px NeutralStroke1 |
 | `InteractionTag` / `TagGroup` | 主区域与关闭段各自可聚焦、独立 hover/pressed;appearance × size × shape、selected / disabled、onClick / onDismiss;TagGroup 是 role=list 的换行容器,gap 8 |
 | `MessageBar` | intent info / success / warning / error、layout singleline / multiline、shape rounded / square;标题、正文、操作槽、关闭按钮;底色用 status subtle 背景,图标用字形近似 |
@@ -450,10 +452,10 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 45 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 46 个集成测试覆盖。
 
 ### 已知限制
 

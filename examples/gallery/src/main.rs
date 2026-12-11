@@ -30,7 +30,7 @@ use fluent_components::{
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
     SwatchPicker, Table, TableColumn, TableRow, TableSelectionMode, TagGroup, TeachingPopover,
-    TeachingPopoverAppearance, TeachingStep, ToastHost, ToastIntent,
+    TagPicker, TeachingPopoverAppearance, TeachingStep, ToastHost, ToastIntent,
     ToastOptions,
     Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
@@ -503,6 +503,22 @@ impl Gallery {
                                 .option("banana", "Banana")
                                 .option("cherry", "Cherry")
                                 .on_option_select(|_, _, _| {}),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(240.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            TagPicker::new("tag-picker-demo")
+                                .width(240.0)
+                                .placeholder("Pick fruit")
+                                .default_selected_options(["apple"])
+                                .option("apple", "Apple")
+                                .option("banana", "Banana")
+                                .option("cherry", "Cherry")
+                                .on_selection_change(|_, _, _| {}),
                         )
                         .into_any_element(),
                     div()

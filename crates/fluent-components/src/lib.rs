@@ -46,6 +46,7 @@ pub mod slider;
 pub mod spinner;
 pub mod table;
 pub mod tag;
+pub mod tag_picker;
 pub mod teaching_popover;
 pub mod time_picker;
 pub mod text;
@@ -127,6 +128,7 @@ pub use table::{
 };
 pub use tabs::{TabSize, Tabs, TabsAppearance};
 pub use tag::{Tag, TagAppearance, TagShape, TagSize};
+pub use tag_picker::{TagPicker, TagPickerSelectionMode};
 pub use teaching_popover::{
     TeachingPopover, TeachingPopoverAppearance, TeachingStep,
 };

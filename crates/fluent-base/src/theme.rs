@@ -50,6 +50,9 @@ pub fn init(cx: &mut App) {
         gpui::KeyBinding::new("space", gpui::NoAction, Some("Popover > DatePickerInput")),
         gpui::KeyBinding::new("enter", gpui::NoAction, Some("Popover > DatePickerInput")),
         gpui::KeyBinding::new("escape", gpui::NoAction, Some("Popover > DatePickerInput")),
+        gpui::KeyBinding::new("space", gpui::NoAction, Some("Popover > TagPickerInput")),
+        gpui::KeyBinding::new("enter", gpui::NoAction, Some("Popover > TagPickerInput")),
+        gpui::KeyBinding::new("escape", gpui::NoAction, Some("Popover > TagPickerInput")),
     ]);
     cx.set_global(ThemeGlobal(Theme::light()));
 }
