@@ -78,15 +78,33 @@ impl fmt::Display for Color {
     }
 }
 
-/// 线性混合两个颜色(含 alpha),`t = 0` 返回 `a`。
+/// 线性混合两个颜色,`t = 0` 返回 `a`。
+///
+/// **alpha 必须按预乘(premultiplied)方式插值**,否则透明色会插出脏色:
+/// `transparent`(0,0,0,0)→`grey96`(245,245,245,255)直接按通道插值,中点是
+/// (123,123,123,128),叠在白底上会先变暗再变亮 —— 悬停淡入看起来就是"闪"。
+/// 预乘后中点是 (245,245,245,128),只会变淡,不会变暗。
 pub fn mix(a: Color, b: Color, t: f32) -> Color {
     let t = t.clamp(0.0, 1.0);
-    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    let lerp = |x: f32, y: f32| x + (y - x) * t;
+    let a_alpha = a.a as f32 / 255.0;
+    let b_alpha = b.a as f32 / 255.0;
+    let out_alpha = lerp(a_alpha, b_alpha);
+    if out_alpha <= 0.0 {
+        return Color::TRANSPARENT;
+    }
+    let channel = |ca: u8, cb: u8| {
+        let pa = ca as f32 / 255.0 * a_alpha;
+        let pb = cb as f32 / 255.0 * b_alpha;
+        ((lerp(pa, pb) / out_alpha) * 255.0)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
     Color {
-        r: f(a.r, b.r),
-        g: f(a.g, b.g),
-        b: f(a.b, b.b),
-        a: f(a.a, b.a),
+        r: channel(a.r, b.r),
+        g: channel(a.g, b.g),
+        b: channel(a.b, b.b),
+        a: (out_alpha * 255.0).round() as u8,
     }
 }
 
@@ -200,6 +218,22 @@ mod tests {
         assert_eq!(Color::from_hex("0f6cbd80").unwrap().a, 0x80);
         assert!(Color::from_hex("#12345").is_none());
         assert!(Color::from_hex("#gggggg").is_none());
+    }
+
+    #[test]
+    fn mix_uses_premultiplied_alpha() {
+        // 不透明色仍按通道线性插值。
+        let mid = mix(Color::BLACK, Color::WHITE, 0.5);
+        assert_eq!(mid, Color::rgb(128, 128, 128));
+
+        // 透明色 → 浅灰:中点必须是浅灰(245)而不是脏灰(123)。
+        let grey96 = Color::from_hex("#f5f5f5").unwrap();
+        let mid = mix(Color::TRANSPARENT, grey96, 0.5);
+        assert!(
+            mid.r > 240 && mid.g > 240 && mid.b > 240,
+            "transparent→grey mid should stay light, got {mid}"
+        );
+        assert!((mid.a as i32 - 128).abs() <= 1, "alpha should be ~50%");
     }
 
     #[test]
