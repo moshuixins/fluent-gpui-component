@@ -11,6 +11,7 @@
 //! | `rows` | 初始可见行数(默认 3) |
 //! | `resize` | none(默认)/ vertical — 是否允许纵向拖拽(暂以固定高度实现) |
 //! | `size` | small / medium(默认)/ large |
+//! | `appearance` | outline(默认)/ filled-darker / filled-lighter |
 //!
 //! 尺寸与 React v9 (`useTextareaStyles`) 对齐:
 //! minHeight 40/52/64,maxHeight 200/260/320,
@@ -24,11 +25,12 @@ use fluent_base::{
     ActiveTheme, BaseTextarea, ColorExt, ControlSize, InputBase, InputEditorStyle,
     StyleBuilderExt, TextareaState, border_refinement, corners_refinement, padding_refinement,
 };
-use fluent_tokens::Radius;
 use gpui::{
     Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render,
     SharedString, Styled, Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
+
+use crate::input_appearance::{self, InputAppearance};
 
 /// Fluent 多行文本域。
 pub struct Textarea {
@@ -39,6 +41,7 @@ pub struct Textarea {
     disabled: bool,
     invalid: bool,
     size: ControlSize,
+    appearance: InputAppearance,
     /// 状态变化时让自身重绘(焦点、内容)。
     _observed: Subscription,
 }
@@ -57,6 +60,7 @@ impl Textarea {
             disabled: false,
             invalid: false,
             size: ControlSize::Medium,
+            appearance: InputAppearance::Outline,
             _observed: observed,
         }
     }
@@ -82,84 +86,87 @@ impl Textarea {
         self.size = size;
         self
     }
+
+    /// `appearance`:outline(默认)/ filled-darker / filled-lighter。
+    ///
+    /// Fluent 的 Textarea 没有 underline;传 Underline 会得到无描边的透明框。
+    pub fn appearance(mut self, appearance: InputAppearance) -> Self {
+        self.appearance = appearance;
+        self
+    }
 }
 
 impl Render for Textarea {
     fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        let radius = theme.radius(Radius::Medium);
         // Fluent:minHeight 40/52/64,垂直 padding 4/6/8,水平 8/12/14。
         let (vertical_padding, horizontal_padding, min_height, max_height) = match self.size {
             ControlSize::Small => (4.0, 8.0, 40.0, 200.0),
             ControlSize::Medium => (6.0, 12.0, 52.0, 260.0),
             ControlSize::Large => (8.0, 14.0, 64.0, 320.0),
         };
-        let border = 1.0;
+        let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
+        let frame = input_appearance::frame(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
+        let fg = if self.disabled {
+            theme.colors.neutral_foreground_disabled
+        } else {
+            theme.colors.neutral_foreground_1
+        };
+        let hover_border = input_appearance::hover_border(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
+        let hover_underline = input_appearance::hover_underline(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
+
         // 显式 rows 时按实测行高(gpui-base 内部约 30px)覆盖。
         let line_height = 30.0;
         let height = self
             .rows
-            .map(|rows| rows as f32 * line_height + (vertical_padding + border) * 2.0)
+            .map(|rows| rows as f32 * line_height + (vertical_padding + frame.border_width) * 2.0)
             .unwrap_or(min_height);
-
-        let (bg, border_color, fg) = if self.disabled {
-            (
-                theme.colors.neutral_background_disabled,
-                theme.colors.neutral_stroke_disabled,
-                theme.colors.neutral_foreground_disabled,
-            )
-        } else if self.invalid {
-            (
-                theme.colors.neutral_background_1,
-                theme.colors.danger_border_2,
-                theme.colors.neutral_foreground_1,
-            )
-        } else {
-            (
-                theme.colors.neutral_background_1,
-                theme.colors.neutral_stroke_1,
-                theme.colors.neutral_foreground_1,
-            )
-        };
 
         // 投影编辑器样式(默认全透明,必须显式给值)。
         self.state.update(cx, |state, _| {
             state.set_editor_style(InputEditorStyle {
                 foreground: fg.hsla(),
                 muted_foreground: theme.colors.neutral_foreground_4.hsla(),
-                background: bg.hsla(),
-                border: border_color.hsla(),
+                background: frame.bg.hsla(),
+                border: frame.border.hsla(),
                 selection: theme.colors.brand_background.alpha(0.35).hsla(),
                 caret: fg.hsla(),
                 ..Default::default()
             });
         });
 
-        let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
-
-        // 底部强调线:聚焦 2px 品牌色;未聚焦 invalid 用红;其余可访问描边色。
-        let (underline_color, underline_height) = if self.disabled {
-            (theme.colors.neutral_stroke_disabled, 1.0)
-        } else if focused {
-            (theme.colors.compound_brand_stroke, 2.0)
-        } else if self.invalid {
-            (theme.colors.danger_border_2, 1.0)
-        } else {
-            (theme.colors.neutral_stroke_accessible, 1.0)
-        };
-
         let state_for_click = self.state.clone();
+        let group: SharedString = format!("{}-textarea", self.id).into();
 
-        InputBase::new(gpui::ElementId::Name(self.id.clone()))
+        let mut root = InputBase::new(gpui::ElementId::Name(self.id.clone()))
             .semantic_owner(self.state.entity_id())
             .focused(focused)
             .disabled(self.disabled)
             .relative()
+            .group(group.clone())
             .style_with(move |s| {
-                s.background = Some(bg.hsla().into());
-                s.border_widths = border_refinement(1.0);
-                s.border_color = Some(border_color.hsla());
-                s.corner_radii = corners_refinement(radius);
+                s.background = Some(frame.bg.hsla().into());
+                s.border_widths = border_refinement(frame.border_width);
+                s.border_color = Some(frame.border.hsla());
+                s.corner_radii = corners_refinement(frame.radius);
                 s.padding = padding_refinement(vertical_padding, horizontal_padding);
                 s.size.height = Some(px(height).into());
                 s.max_size.height = Some(px(max_height).into());
@@ -176,15 +183,35 @@ impl Render for Textarea {
                         window.prevent_default();
                     }
                 })
-            })
-            .child(BaseTextarea::new(&self.state))
-            // 强调线贴在底边内侧,盖住外框的 1px 底边。
-            .child(div().absolute().style_with(move |s| {
+            });
+
+        if let Some(color) = hover_border {
+            root = root.hover(move |mut s| {
+                s.border_color = Some(color.hsla());
+                s
+            });
+        }
+
+        root = root.child(BaseTextarea::new(&self.state));
+
+        // 底边强调条:outline/underline 常驻;filled-* 只在聚焦时出现。
+        if let Some((color, underline_height)) = frame.underline {
+            let mut bar = div().absolute();
+            if let Some(hover) = hover_underline {
+                bar = bar.group_hover(group, move |mut s| {
+                    s.background = Some(hover.hsla().into());
+                    s
+                });
+            }
+            root = root.child(bar.style_with(move |s| {
                 s.inset.left = Some(px(0.0).into());
                 s.inset.right = Some(px(0.0).into());
                 s.inset.bottom = Some(px(0.0).into());
                 s.size.height = Some(px(underline_height).into());
-                s.background = Some(underline_color.hsla().into());
-            }))
+                s.background = Some(color.hsla().into());
+            }));
+        }
+
+        root
     }
 }

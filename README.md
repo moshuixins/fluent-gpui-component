@@ -261,8 +261,8 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Button` | appearance × color × shape 三轴(见下节);minWidth 64/96;`icon` / `iconPosition` / `disabledFocusable`;icon-only 24/32/40;焦点是 1px 描边 + 1px inset,不改底色;hover/pressed 用 100ms `durationFaster` + `curveEasyEase` 过渡(spring 实现) |
 | `Badge` | 尺寸表改为 6 / 10 / 16 / 20 / 24 / 32;padding 4 / 6 / 6 / 8 |
 | `Checkbox` / `Switch` / `Radio` | 选中态改用 `colorCompoundBrand*`;新增 Checkbox 的 `size`(16/20)与 `shape`(square/circular)、Switch 的 `size`(40×20 / 32×16)与 `labelPosition`(above/after/before)、Radio 的 `labelPosition`(after/below);indicator/track 四周 8px 外边距、label 8px 内边距,行高 32(switch 36);hover/pressed 全部走对应 token;switch 未选中轨道改为 1px 描边透明胶囊,thumb 200ms `durationNormal` + `curveEasyEase` 滑动 |
-| `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320 |
-| `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗 |
+| `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter),hover 底边/描边用对应 token |
+| `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗;`appearance` 同上(无 Textarea 的 underline 限制,SpinButton 官方支持 underline) |
 | `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;新增 `alignContent`(start/end 侧线限制 8px);纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
 | `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
 | `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;`labelPosition` 补 `above`;1.5s 整环旋转 + 弧长 30°..255° 往返 |
@@ -281,7 +281,8 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 
 | 尚未覆盖 | 说明 |
 |---|---|
-| Input/Textarea/SpinButton 的 `appearance` | `underline` / `filled-darker` / `filled-lighter` 未实现 |
+| 弃用的 shadow 外观 | `filled-darker-shadow` / `filled-lighter-shadow` 未实现(官方已标记 deprecated) |
+| Textarea 的 underline | Fluent 的 Textarea 本身没有 underline;传入会得到无描边透明框 |
 | Tabs 胶囊外观与滑动指示条 | `subtle-circular` / `filled-circular` 未实现;指示条要从上一个 tab 的位置滑过来,需要测量兄弟元素位置,尚未接 |
 | 图标 | Tooltip 箭头、菜单 checkmark/子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
 
@@ -382,8 +383,6 @@ gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控�
 
 ### 已知限制
 
-- **输入类只实现了 `outline` 外观。** Fluent 的 Input/Textarea/SpinButton 还有
-  `underline`、`filled-darker`、`filled-lighter`;目前 `appearance` 参数尚未暴露。
 - **Tabs 只实现了 `transparent` / `subtle`。** `subtle-circular` 与
   `filled-circular` 两种胶囊外观还没做。
 - **没有图标集。** Tooltip 的箭头、Menu 的 checkmark/submenu 箭头、Field 的校验

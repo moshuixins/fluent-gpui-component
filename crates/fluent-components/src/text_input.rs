@@ -3,6 +3,9 @@
 //! 编辑内核复用 `gpui-base`(rope、光标、选区、鼠标定位、IME、撤销),这里负责
 //! Fluent 的外观。
 //!
+//! 属性:size、appearance(outline / underline / filled-darker / filled-lighter)、
+//! disabled、invalid。
+//!
 //! ### 底部强调线(这是 Fluent 2 的关键特征)
 //!
 //! Fluent 的 TextField 不是"聚焦时整圈换色",而是:
@@ -24,7 +27,7 @@ use fluent_base::{
     ActiveTheme, BaseInput, ColorExt, ControlSize, InputBase, InputEditorStyle, InputState,
     StyleBuilderExt, border_refinement, corners_refinement, padding_refinement,
 };
-use fluent_tokens::Radius;
+use crate::input_appearance::{self, InputAppearance};
 use gpui::{
     Entity, Focusable as _, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
     Styled, Subscription, Window, div, prelude::FluentBuilder as _, px,
@@ -38,6 +41,7 @@ pub struct TextInput {
     disabled: bool,
     invalid: bool,
     size: ControlSize,
+    appearance: InputAppearance,
     /// 状态变化时让自身重绘(焦点、内容、选区)。
     _observed: Subscription,
 }
@@ -55,6 +59,7 @@ impl TextInput {
             disabled: false,
             invalid: false,
             size: ControlSize::Medium,
+            appearance: InputAppearance::Outline,
             _observed: observed,
         }
     }
@@ -74,75 +79,73 @@ impl TextInput {
         self.size = size;
         self
     }
+
+    /// `appearance`:outline(默认)/ underline / filled-darker / filled-lighter。
+    pub fn appearance(mut self, appearance: InputAppearance) -> Self {
+        self.appearance = appearance;
+        self
+    }
 }
 
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let size = self.size;
-        let radius = theme.radius(Radius::Medium);
-
-        let (bg, border, fg) = if self.disabled {
-            (
-                theme.colors.neutral_background_disabled,
-                theme.colors.neutral_stroke_disabled,
-                theme.colors.neutral_foreground_disabled,
-            )
-        } else if self.invalid {
-            (
-                theme.colors.neutral_background_1,
-                theme.colors.danger_border_2,
-                theme.colors.neutral_foreground_1,
-            )
+        let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
+        let frame = input_appearance::frame(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
+        let fg = if self.disabled {
+            theme.colors.neutral_foreground_disabled
         } else {
-            (
-                theme.colors.neutral_background_1,
-                theme.colors.neutral_stroke_1,
-                theme.colors.neutral_foreground_1,
-            )
+            theme.colors.neutral_foreground_1
         };
+        let hover_border = input_appearance::hover_border(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
+        let hover_underline = input_appearance::hover_underline(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
 
         self.state.update(cx, |state, _| {
             state.set_editor_style(InputEditorStyle {
                 foreground: fg.hsla(),
                 muted_foreground: theme.colors.neutral_foreground_4.hsla(),
-                background: bg.hsla(),
-                border: border.hsla(),
+                background: frame.bg.hsla(),
+                border: frame.border.hsla(),
                 selection: theme.colors.brand_background.alpha(0.35).hsla(),
                 caret: fg.hsla(),
                 ..Default::default()
             });
         });
 
-        let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
-
-        // 底部强调线:
-        // - 聚焦时永远是 2px `colorCompoundBrandStroke`(invalid 也如此);
-        // - 未聚焦且 invalid 时是 1px `colorPaletteRedBorder2`;
-        // - 其余 1px `colorNeutralStrokeAccessible`。
-        let (underline_color, underline_height) = if self.disabled {
-            (theme.colors.neutral_stroke_disabled, 1.0)
-        } else if focused {
-            (theme.colors.compound_brand_stroke, 2.0)
-        } else if self.invalid {
-            (theme.colors.danger_border_2, 1.0)
-        } else {
-            (theme.colors.neutral_stroke_accessible, 1.0)
-        };
-
         let state_for_click = self.state.clone();
+        let group: SharedString = format!("{}-input", self.id).into();
 
-        InputBase::new(gpui::ElementId::Name(self.id.clone()))
+        let mut root = InputBase::new(gpui::ElementId::Name(self.id.clone()))
             .semantic_owner(self.state.entity_id())
             .focused(focused)
             .disabled(self.disabled)
             .relative()
             .flex()
+            .group(group.clone())
             .style_with(move |s| {
-                s.background = Some(bg.hsla().into());
-                s.border_widths = border_refinement(1.0);
-                s.border_color = Some(border.hsla());
-                s.corner_radii = corners_refinement(radius);
+                s.background = Some(frame.bg.hsla().into());
+                s.border_widths = border_refinement(frame.border_width);
+                s.border_color = Some(frame.border.hsla());
+                s.corner_radii = corners_refinement(frame.radius);
                 s.padding = padding_refinement(0.0, size.input_padding_horizontal());
                 s.size.height = Some(px(size.height()).into());
                 s.size.width = Some(gpui::relative(1.0).into());
@@ -158,20 +161,40 @@ impl Render for TextInput {
                         window.prevent_default();
                     }
                 })
-            })
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .child(BaseInput::new(&self.state)),
-            )
-            // 强调线贴在底边内侧,盖住外框的 1px 底边。
-            .child(div().absolute().style_with(move |s| {
+            });
+
+        if let Some(color) = hover_border {
+            root = root.hover(move |mut s| {
+                s.border_color = Some(color.hsla());
+                s
+            });
+        }
+
+        root = root.child(
+            div()
+                .relative()
+                .flex_1()
+                .child(BaseInput::new(&self.state)),
+        );
+
+        // 底边强调条:outline/underline 常驻;filled-* 只在聚焦时出现。
+        if let Some((color, height)) = frame.underline {
+            let mut bar = div().absolute();
+            if let Some(hover) = hover_underline {
+                bar = bar.group_hover(group, move |mut s| {
+                    s.background = Some(hover.hsla().into());
+                    s
+                });
+            }
+            root = root.child(bar.style_with(move |s| {
                 s.inset.left = Some(px(0.0).into());
                 s.inset.right = Some(px(0.0).into());
                 s.inset.bottom = Some(px(0.0).into());
-                s.size.height = Some(px(underline_height).into());
-                s.background = Some(underline_color.hsla().into());
-            }))
+                s.size.height = Some(px(height).into());
+                s.background = Some(color.hsla().into());
+            }));
+        }
+
+        root
     }
 }

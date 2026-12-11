@@ -6,6 +6,7 @@
 //! 与 React v9 的 `SpinButton`(`useSpinButtonStyles`)对齐:
 //!
 //! - 高度 small 24 / medium 32,左内边距 8 / 10,右侧步进列宽 24px(无右内边距);
+//! - `appearance`:outline(默认)/ underline / filled-darker / filled-lighter;
 //! - 描边 1px `colorNeutralStroke1`,底边 `colorNeutralStrokeAccessible`;
 //! - 聚焦时底边 2px `colorCompoundBrandStroke`;invalid 未聚焦时描边
 //!   `colorPaletteRedBorder2`;
@@ -19,12 +20,14 @@ use fluent_base::{
     ActiveTheme, BaseInput, BaseNumberInput, ColorExt, ControlSize, InputEditorStyle, InputState,
     StyleBuilderExt, border_refinement, corners_refinement, padding_refinement,
 };
-use fluent_tokens::{Radius, TextRole};
+use fluent_tokens::TextRole;
 use gpui::{
     Entity, Focusable as _, FontWeight, Hsla, InteractiveElement, IntoElement,
     ParentElement, Render, SharedString, StatefulInteractiveElement as _, Styled, Subscription,
     Window, div, px,
 };
+
+use crate::input_appearance::{self, InputAppearance};
 
 /// Fluent 数字输入。
 pub struct NumberInput {
@@ -33,6 +36,7 @@ pub struct NumberInput {
     disabled: bool,
     invalid: bool,
     size: ControlSize,
+    appearance: InputAppearance,
     stepper: bool,
     /// 状态变化时让自身重绘(焦点、内容)。
     _observed: Subscription,
@@ -51,6 +55,7 @@ impl NumberInput {
             disabled: false,
             invalid: false,
             size: ControlSize::Medium,
+            appearance: InputAppearance::Outline,
             stepper: true,
             _observed: observed,
         }
@@ -68,6 +73,12 @@ impl NumberInput {
 
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
+        self
+    }
+
+    /// `appearance`:outline(默认)/ underline / filled-darker / filled-lighter。
+    pub fn appearance(mut self, appearance: InputAppearance) -> Self {
+        self.appearance = appearance;
         self
     }
 
@@ -116,52 +127,45 @@ impl Render for NumberInput {
     fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let size = self.size;
-        let radius = theme.radius(Radius::Medium);
-
-        let (bg, border, fg) = if self.disabled {
-            (
-                theme.colors.neutral_background_disabled,
-                theme.colors.neutral_stroke_disabled,
-                theme.colors.neutral_foreground_disabled,
-            )
-        } else if self.invalid {
-            (
-                theme.colors.neutral_background_1,
-                theme.colors.danger_border_2,
-                theme.colors.neutral_foreground_1,
-            )
+        let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
+        let frame = input_appearance::frame(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
+        let fg = if self.disabled {
+            theme.colors.neutral_foreground_disabled
         } else {
-            (
-                theme.colors.neutral_background_1,
-                theme.colors.neutral_stroke_1,
-                theme.colors.neutral_foreground_1,
-            )
+            theme.colors.neutral_foreground_1
         };
+        let hover_border = input_appearance::hover_border(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
+        let hover_underline = input_appearance::hover_underline(
+            &theme,
+            self.appearance,
+            self.disabled,
+            self.invalid,
+            focused,
+        );
 
         self.state.update(cx, |state, _| {
             state.set_editor_style(InputEditorStyle {
                 foreground: fg.hsla(),
                 muted_foreground: theme.colors.neutral_foreground_4.hsla(),
-                background: bg.hsla(),
-                border: border.hsla(),
+                background: frame.bg.hsla(),
+                border: frame.border.hsla(),
                 selection: theme.colors.brand_background.alpha(0.35).hsla(),
                 caret: fg.hsla(),
                 ..Default::default()
             });
         });
-
-        let focused = self.state.read(cx).focus_handle(cx).is_focused(window) && !self.disabled;
-
-        // 底边:聚焦 2px 品牌色;未聚焦 invalid 用红;其余可访问描边色。
-        let (underline_color, underline_height) = if self.disabled {
-            (theme.colors.neutral_stroke_disabled, 1.0)
-        } else if focused {
-            (theme.colors.compound_brand_stroke, 2.0)
-        } else if self.invalid {
-            (theme.colors.danger_border_2, 1.0)
-        } else {
-            (theme.colors.neutral_stroke_accessible, 1.0)
-        };
 
         let muted = if self.disabled {
             theme.colors.neutral_foreground_disabled.hsla()
@@ -171,7 +175,7 @@ impl Render for NumberInput {
         let hover_fg = theme.colors.neutral_foreground_3_hover.hsla();
         let hover_bg = theme.colors.subtle_background_hover.hsla();
         let pressed_bg = theme.colors.subtle_background_pressed.hsla();
-        let btn_radius = radius;
+        let btn_radius = frame.radius;
         let btn_height = size.height() / 2.0;
         // SpinButton 的左右内边距不对称:左侧 8/10/12,右侧留给步进列。
         let left_padding = match size {
@@ -180,68 +184,90 @@ impl Render for NumberInput {
             ControlSize::Large => 12.0,
         };
 
+        let group: SharedString = format!("{}-number", self.id).into();
         let group_inc: SharedString = format!("{}-stepper-inc", self.id).into();
         let group_dec: SharedString = format!("{}-stepper-dec", self.id).into();
         let inc_group = group_inc.clone();
         let dec_group = group_dec.clone();
 
-        div()
+        let mut root = div()
             .id(gpui::ElementId::Name(self.id.clone()))
             .relative()
             .flex()
+            .group(group.clone())
             .style_with(move |s| {
-                s.background = Some(bg.hsla().into());
-                s.border_widths = border_refinement(1.0);
-                s.border_color = Some(border.hsla());
-                s.corner_radii = corners_refinement(radius);
+                s.background = Some(frame.bg.hsla().into());
+                s.border_widths = border_refinement(frame.border_width);
+                s.border_color = Some(frame.border.hsla());
+                s.corner_radii = corners_refinement(frame.radius);
                 s.padding = padding_refinement(0.0, left_padding);
                 s.padding.right = Some(px(0.0).into());
                 s.size.height = Some(px(size.height()).into());
                 s.size.width = Some(gpui::relative(1.0).into());
-            })
-            .child(
-                // 必须 size_full + input():文本区由调用方提供编辑器元素。
-                // 不能再套 InputBase:NumberInput 内部已经有一个。
-                BaseNumberInput::new(&self.state)
-                    .size_full()
-                    .stepper(self.stepper)
-                    .input(BaseInput::new(&self.state))
-                    .decrement_button(move |button| {
-                        button
-                            .group(dec_group.clone())
-                            .style_with(stepper_style(btn_height, btn_radius, false))
-                            .hover(move |mut s| {
-                                s.background = Some(hover_bg.into());
-                                s
-                            })
-                            .active(move |mut s| {
-                                s.background = Some(pressed_bg.into());
-                                s
-                            })
-                            .child(stepper_glyph("−", muted, hover_fg, dec_group.clone()))
-                    })
-                    .increment_button(move |button| {
-                        button
-                            .group(inc_group.clone())
-                            .style_with(stepper_style(btn_height, btn_radius, true))
-                            .hover(move |mut s| {
-                                s.background = Some(hover_bg.into());
-                                s
-                            })
-                            .active(move |mut s| {
-                                s.background = Some(pressed_bg.into());
-                                s
-                            })
-                            .child(stepper_glyph("+", muted, hover_fg, inc_group.clone()))
-                    }),
-            )
-            // 底边强调线盖住外框的 1px 底边(包含步进列)。
-            .child(div().absolute().style_with(move |s| {
+            });
+
+        if let Some(color) = hover_border {
+            root = root.hover(move |mut s| {
+                s.border_color = Some(color.hsla());
+                s
+            });
+        }
+
+        root = root.child(
+            // 必须 size_full + input():文本区由调用方提供编辑器元素。
+            // 不能再套 InputBase:NumberInput 内部已经有一个。
+            BaseNumberInput::new(&self.state)
+                .size_full()
+                .stepper(self.stepper)
+                .input(BaseInput::new(&self.state))
+                .decrement_button(move |button| {
+                    button
+                        .group(dec_group.clone())
+                        .style_with(stepper_style(btn_height, btn_radius, false))
+                        .hover(move |mut s| {
+                            s.background = Some(hover_bg.into());
+                            s
+                        })
+                        .active(move |mut s| {
+                            s.background = Some(pressed_bg.into());
+                            s
+                        })
+                        .child(stepper_glyph("−", muted, hover_fg, dec_group.clone()))
+                })
+                .increment_button(move |button| {
+                    button
+                        .group(inc_group.clone())
+                        .style_with(stepper_style(btn_height, btn_radius, true))
+                        .hover(move |mut s| {
+                            s.background = Some(hover_bg.into());
+                            s
+                        })
+                        .active(move |mut s| {
+                            s.background = Some(pressed_bg.into());
+                            s
+                        })
+                        .child(stepper_glyph("+", muted, hover_fg, inc_group.clone()))
+                }),
+        );
+
+        // 底边强调条:outline/underline 常驻;filled-* 只在聚焦时出现。
+        if let Some((color, underline_height)) = frame.underline {
+            let mut bar = div().absolute();
+            if let Some(hover) = hover_underline {
+                bar = bar.group_hover(group, move |mut s| {
+                    s.background = Some(hover.hsla().into());
+                    s
+                });
+            }
+            root = root.child(bar.style_with(move |s| {
                 s.inset.left = Some(px(0.0).into());
                 s.inset.right = Some(px(0.0).into());
                 s.inset.bottom = Some(px(0.0).into());
                 s.size.height = Some(px(underline_height).into());
-                s.background = Some(underline_color.hsla().into());
-            }))
+                s.background = Some(color.hsla().into());
+            }));
+        }
+
+        root
     }
 }

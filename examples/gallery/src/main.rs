@@ -12,7 +12,7 @@ use fluent_base::{
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
     Checkbox, CheckboxShape, CheckboxSize, Checked, Dialog, Divider, DividerAlignContent, Field,
-    IconPosition, LabelPosition, Menu, NumberInput, OtpInput, Popover, Progress, Radio,
+    IconPosition, InputAppearance, LabelPosition, Menu, NumberInput, OtpInput, Popover, Progress, Radio,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, Text, TextInput, TextSize, TextWeight, Textarea,
     ValidationState,
@@ -219,6 +219,23 @@ impl Gallery {
                         .label("Above")
                         .checked(true)
                         .label_position(SwitchLabelPosition::Above)
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(self.text_inputs[3].clone())
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(self.text_inputs[4].clone())
                         .into_any_element(),
                 ])
                 .into_any_element(),
@@ -469,6 +486,8 @@ fn main() {
                     cx.new(|cx| InputState::new(window, cx).placeholder("Placeholder")),
                     cx.new(|cx| InputState::new(window, cx).default_value("Fluent 2")),
                     cx.new(|cx| InputState::new(window, cx).default_value("invalid")),
+                    cx.new(|cx| InputState::new(window, cx).default_value("underline")),
+                    cx.new(|cx| InputState::new(window, cx).default_value("filled")),
                 ];
                 let dialog_open = std::env::args().any(|arg| arg == "--dialog");
                 let textarea = cx.new(|cx| TextareaState::new(window, cx));
@@ -477,6 +496,14 @@ fn main() {
                     cx.new(|cx| TextInput::new("input-value", input_states[1].clone(), cx)),
                     cx.new(|cx| {
                         TextInput::new("input-invalid", input_states[2].clone(), cx).invalid(true)
+                    }),
+                    cx.new(|cx| {
+                        TextInput::new("input-underline", input_states[3].clone(), cx)
+                            .appearance(InputAppearance::Underline)
+                    }),
+                    cx.new(|cx| {
+                        TextInput::new("input-filled", input_states[4].clone(), cx)
+                            .appearance(InputAppearance::FilledDarker)
                     }),
                 ];
                 let _ = &text_inputs;
