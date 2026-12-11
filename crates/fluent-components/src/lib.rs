@@ -9,6 +9,7 @@ pub mod avatar_group;
 pub mod badge;
 pub mod breadcrumb;
 pub mod button;
+pub mod calendar;
 pub mod card;
 pub mod carousel;
 pub mod color_picker;
@@ -68,6 +69,9 @@ pub use badge::{
 pub use button::{
     Appearance, Button, ButtonColor, ButtonShape, CompoundButton, IconPosition, MenuButton,
     SplitButton, ToggleButton,
+};
+pub use calendar::{
+    Calendar, CalendarDate, CalendarView, DateRangeType, DayOfWeek, FirstWeekOfYear,
 };
 pub use card::{Card, CardAppearance, CardOrientation, CardSize};
 pub use carousel::{

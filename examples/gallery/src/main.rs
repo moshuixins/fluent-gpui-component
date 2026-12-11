@@ -15,7 +15,8 @@ use fluent_components::{
     AvatarShape, AvatarSize,
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
     ColorPicker, ColorPickerSize, ColorSwatch, ColorSwatchShape, ColorSwatchSize, CompoundButton,
-    Carousel, CarouselAppearance, CarouselCard, CarouselNavLayout, Dialog, Divider,
+    Calendar, CalendarDate, Carousel, CarouselAppearance, CarouselCard, CarouselNavLayout,
+    Dialog, Divider,
     DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
     Dropdown, Field,
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
@@ -1232,6 +1233,12 @@ impl Gallery {
                     div()
                         .style_with(|s| s.min_size.width = Some(px(0.0).into()))
                         .child(OtpInput::new("otp-demo", self.otp.clone()))
+                        .into_any_element(),
+                    Calendar::new("calendar-demo")
+                        .today(CalendarDate::new(2026, 12, 12).unwrap())
+                        .default_value(CalendarDate::new(2026, 12, 12).unwrap())
+                        .show_week_numbers(true)
+                        .on_select_date(|_, _, _, _| {})
                         .into_any_element(),
                 ])
                 .into_any_element(),

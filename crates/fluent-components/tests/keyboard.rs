@@ -18,7 +18,8 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, List, ListItem, ListSelectionMode,
+    Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, List, ListItem,
+    ListSelectionMode,
     Overflow,
     OverflowItem, Rating, Select, Table, TableColumn, TableRow,
     TeachingPopover, TeachingStep,
@@ -1827,5 +1828,171 @@ fn carousel_drag_advances(cx: &mut TestAppContext) {
         changes.borrow().last(),
         Some(&1),
         "dragging past 15% of a page advances"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Calendar:选择、键盘、视图切换与范围
+// ---------------------------------------------------------------------------
+
+fn calendar_date(year: i32, month: u32, day: u32) -> CalendarDate {
+    CalendarDate::new(year, month, day).expect("valid test date")
+}
+
+struct CalendarHarness {
+    selections: Rc<RefCell<Vec<CalendarDate>>>,
+    views: Rc<RefCell<Vec<gpui::SharedString>>>,
+    today: CalendarDate,
+    min: Option<CalendarDate>,
+    max: Option<CalendarDate>,
+    restricted: Vec<CalendarDate>,
+    range_type: fluent_components::DateRangeType,
+    show_week_numbers: bool,
+}
+
+impl Render for CalendarHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let selections = self.selections.clone();
+        let views = self.views.clone();
+        let mut calendar = Calendar::new("calendar-test")
+            .today(self.today)
+            .default_value(self.today)
+            .date_range_type(self.range_type)
+            .show_week_numbers(self.show_week_numbers)
+            .on_select_date(move |date, _, _, _| selections.borrow_mut().push(date))
+            .on_view_change(move |view, _, _| {
+                views.borrow_mut().push(format!("{view:?}").into())
+            });
+        if let Some(min) = self.min {
+            calendar = calendar.min_date(min);
+        }
+        if let Some(max) = self.max {
+            calendar = calendar.max_date(max);
+        }
+        if !self.restricted.is_empty() {
+            calendar = calendar.restricted_dates(self.restricted.clone());
+        }
+        div().size_full().child(calendar)
+    }
+}
+
+#[gpui::test]
+fn calendar_selects_and_navigates_views(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let views = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let views_for_view = views.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| CalendarHarness {
+            selections: selections_for_view,
+            views: views_for_view,
+            today: calendar_date(2026, 12, 12),
+            min: None,
+            max: None,
+            restricted: Vec::new(),
+            range_type: fluent_components::DateRangeType::Day,
+            show_week_numbers: true,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar").is_some());
+
+    let day = cx
+        .debug_bounds("calendar-day-2026-12-15")
+        .expect("December 15 cell");
+    cx.simulate_click(day.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*selections.borrow(), &[calendar_date(2026, 12, 15)]);
+
+    cx.simulate_keystrokes("right");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last(),
+        Some(&calendar_date(2026, 12, 16)),
+        "arrow moves the roving focus and Enter selects"
+    );
+
+    let header = cx.debug_bounds("calendar-header").expect("header");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-month-grid").is_some());
+    assert_eq!(views.borrow().last().map(|v| v.as_ref()), Some("Month"));
+
+    let march = cx
+        .debug_bounds("calendar-month-3")
+        .expect("March cell");
+    cx.simulate_click(march.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-month-grid").is_none());
+    assert!(
+        cx.debug_bounds("calendar-day-2026-03-01").is_some(),
+        "choosing a month returns to the day grid for that month"
+    );
+
+    // 再进 month → year,选择年份回到 month 视图。
+    let header = cx.debug_bounds("calendar-header").expect("header");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let header = cx.debug_bounds("calendar-header").expect("header");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-year-grid").is_some());
+    let year = cx.debug_bounds("calendar-year-2025").expect("year cell");
+    cx.simulate_click(year.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("calendar-month-grid").is_some(),
+        "choosing a year returns to the month grid"
+    );
+}
+
+#[gpui::test]
+fn calendar_respects_bounds_and_week_ranges(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let views = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let views_for_view = views.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| CalendarHarness {
+            selections: selections_for_view,
+            views: views_for_view,
+            today: calendar_date(2026, 12, 12),
+            min: Some(calendar_date(2026, 12, 10)),
+            max: Some(calendar_date(2026, 12, 20)),
+            restricted: vec![calendar_date(2026, 12, 15)],
+            range_type: fluent_components::DateRangeType::Week,
+            show_week_numbers: false,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    for (blocked, selector) in [
+        ("2026-12-09", "calendar-day-2026-12-09"),
+        ("2026-12-15", "calendar-day-2026-12-15"),
+        ("2026-12-21", "calendar-day-2026-12-21"),
+    ] {
+        let cell = cx
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("{blocked} cell"));
+        cx.simulate_click(cell.center(), Modifiers::default());
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert!(
+            selections.borrow().is_empty(),
+            "{blocked} is outside the range or restricted"
+        );
+    }
+
+    let cell = cx.debug_bounds("calendar-day-2026-12-12").expect("today cell");
+    cx.simulate_click(cell.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().as_slice(),
+        &[calendar_date(2026, 12, 12)],
+        "selecting a day in week mode reports the clicked date"
     );
 }

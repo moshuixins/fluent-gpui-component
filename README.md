@@ -167,6 +167,8 @@ cx.open_window(options, |window, cx| {
 | Carousel | 下一页、页码方向键 + Enter、循环上一页、自动播放推进 |
 | Carousel 拖拽 | 左拖超过 15% 页宽后翻页 |
 | Carousel fade/groupSize | 分组后两页、末页卡片半宽 |
+| Calendar | 点击选日、方向键 + Enter、header 进月视图并选月返回日视图 |
+| Calendar 边界 | min/max/restricted 不可选;week 模式回调整周 |
 | `tab` → `right` | Slider 步进;点击轨道跳到对应值 |
 | Toast timeout | 到时 200ms 淡出并移除 |
 
@@ -311,6 +313,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Toolbar` | 行为复用 gpui-base Toolbar(role=toolbar、方向键循环焦点、纵向 Up/Down);1px NeutralStroke2、4px 圆角、NeutralBackground1 底;`divider()` 与 `ToolbarGroup` |
 | `Overflow` | 自动测量可用宽度,放不下的项收进尾部「⋯」Popover 菜单;`minimumVisible`、每项 icon/disabled/onClick;每项与菜单项都可聚焦、Enter/Space 激活;容器与菜单使用 role=group/menu |
 | `Carousel` | cards / activeIndex·defaultActiveIndex / onActiveIndexChange、appearance flat·elevated、groupSize、align start·center·end、circular、draggable、motion slide·fade、navLayout 五种、autoplayButton + interval;页码 tablist(左右键移焦点、Home/End、Enter/Space 跳页),卡片 tabpanel;slide 用弹簧平移,fade 300ms 交叉淡入。已知差异:auto 分组按 1、无 inert/aria-live |
+| `Calendar` | value·defaultValue / displayedDate·defaultDisplayedDate / view day·month·year / dateRangeType day·week·workWeek·month / min·max·restricted / workWeekDays / firstDayOfWeek·firstWeekOfYear·showWeekNumbers / today·showGoToToday·showCloseButton / highlightCurrentMonth·highlightSelectedMonth;onSelectDate(date, range)、onNavigateDate、onViewChange、onDismiss;日/月/年三个网格方向键+Home/End+PageUp/Down+Enter/Space,跨月自动翻页并移交焦点;220px 紧凑面板、28px 日格、40px 月格 |
 | `Nav` | selectedValue / defaultSelectedValue / onSelectedChange;item 支持 icon / badge / disabled / href;NavCategory 可展开(子项缩进 32px)、NavSectionHeader、NavDivider;选中态 3px 品牌指示条 + semibold |
 | `Tree` | 行为复用 gpui-base Tree:Up/Down 选择、Left/Right 收起/展开、Enter 切换、点击与滚动;Fluent 行高 32/28、每级缩进 16px、展开箭头、glyph 图标、选中/hover/焦点环;selected / on_select / on_expand |
 | `List` | `uniform_list` 固定行高虚拟化;selectionMode single / multiselect / none、selectedItems / defaultSelectedItems、onSelectionChange;整表一个 Tab 停靠点,Up/Down/Home/End 移动活动行,Enter/Space 切换;行高 40,图标/次要文字,选中与焦点环 |
@@ -438,10 +441,10 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 37 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 39 个集成测试覆盖。
 
 ### 已知限制
 
