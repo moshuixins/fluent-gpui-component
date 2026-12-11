@@ -294,7 +294,7 @@ Fluent 用 CSS `transition` 达成的效果,gpui 没有对应能力,本库用两
 
 | Fluent 动效 | React 参数 | 本库实现 |
 |---|---|---|
-| Button hover/pressed 变色 | 100ms `curveEasyEase`,background/border/color | 稳定 id 的过阻尼 spring 在 base→hover→pressed 三段色间插值(文字色/图标色同步),避免快速点击时过冲闪色 |
+| Button hover/pressed 变色 | 100ms `curveEasyEase`,background/border/color | 自己按时间推进 + 精确 cubic-bezier 插值 base→hover→pressed(文字/图标色同步);每帧 `request_animation_frame`,不走 spring(spring 起步过快且会过冲) |
 | Switch thumb 滑动 | 200ms `curveEasyEase`,transform | `with_spring(Duration::Normal)` 定位 thumb,可中断/重定向 |
 | Dialog 遮罩/面板入场 | 250ms `curveDecelerateMid`,opacity + scale | 250ms 淡入(scale 没有 transform,未做) |
 | Popover 入场 | 400ms `curveDecelerateMid`,fade + 10px 方向滑动 | 400ms 淡入(滑动未做) |

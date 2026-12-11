@@ -20,11 +20,11 @@
 
 use fluent_base::{
     ActiveTheme, BaseButton, ColorExt, ControlSize, StyleBuilderExt, border_refinement,
-    corners_refinement, padding_refinement, spring_overdamped,
+    corners_refinement, easing, padding_refinement,
 };
-use fluent_tokens::{Color, Duration, Radius, Theme, mix};
+use fluent_tokens::{Color, Curve, Duration, Radius, Theme, mix};
 use gpui::{
-    AnimationExt as _, AnyElement, App, ClickEvent, ElementId, FontWeight,
+    AnyElement, App, ClickEvent, ElementId, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, RenderOnce, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
@@ -32,6 +32,13 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
+#[cfg(test)]
+pub(crate) static ANIM_LOG: std::sync::Mutex<Vec<f32>> = std::sync::Mutex::new(Vec::new());
+#[cfg(test)]
+pub(crate) static HOVER_LOG: std::sync::Mutex<Vec<bool>> = std::sync::Mutex::new(Vec::new());
+#[cfg(test)]
+pub(crate) static DOWN_LOG: std::sync::Mutex<Vec<()>> = std::sync::Mutex::new(Vec::new());
 
 /// 填充方式。对应 Fluent 2 的 `appearance`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -75,10 +82,50 @@ pub enum IconPosition {
     After,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct ButtonInteraction {
     hovered: bool,
     pressed: bool,
+    /// 当前插值值(0 base / 1 hover / 2 pressed)。
+    value: f32,
+    /// 本次过渡起点。
+    from: f32,
+    target: f32,
+    started: std::time::Instant,
+}
+
+impl Default for ButtonInteraction {
+    fn default() -> Self {
+        Self {
+            hovered: false,
+            pressed: false,
+            value: 0.0,
+            from: 0.0,
+            target: 0.0,
+            started: std::time::Instant::now(),
+        }
+    }
+}
+
+fn interaction_target(hovered: bool, pressed: bool) -> f32 {
+    if pressed {
+        2.0
+    } else if hovered {
+        1.0
+    } else {
+        0.0
+    }
+}
+
+/// 按 Fluent 的 100ms `curveEasyEase` 计算当前值。
+fn color_transition(state: &ButtonInteraction, now: std::time::Instant) -> f32 {
+    let total = Duration::Faster.ms() as f32 / 1000.0;
+    let elapsed = now.saturating_duration_since(state.started).as_secs_f32();
+    if total <= 0.0 || elapsed >= total {
+        state.target
+    } else {
+        state.from + (state.target - state.from) * easing(Curve::EasyEase)(elapsed / total)
+    }
 }
 
 /// 在 base → hover → pressed 三段色之间插值(spring 目标是 0/1/2)。
@@ -363,15 +410,22 @@ impl RenderOnce for Button {
             |_, _| Rc::new(Cell::new(ButtonInteraction::default())),
         );
         let state = interaction.read(cx).get();
+        let now = cx.background_executor().now();
         let target = if inactive {
             0.0
-        } else if state.pressed {
-            2.0
-        } else if state.hovered {
-            1.0
         } else {
-            0.0
+            interaction_target(state.hovered, state.pressed)
         };
+        let value = if inactive {
+            0.0
+        } else {
+            color_transition(&state, now)
+        };
+        if !inactive && (value - target).abs() > 0.0005 {
+            window.request_animation_frame();
+        }
+        #[cfg(test)]
+        ANIM_LOG.lock().unwrap().push(value);
 
         let colors = if inactive {
             ButtonColors {
@@ -423,6 +477,9 @@ impl RenderOnce for Button {
         };
         let fg = colors.fg;
         let hover_fg = colors.hover_fg;
+        let bg_states = (colors.bg, colors.hover_bg, colors.pressed_bg);
+        let border_states = (colors.border, colors.hover_border, colors.pressed_border);
+        let fg_states = (fg, hover_fg, hover_fg);
 
         let button_id = self.id.clone();
         let tooltip = self.tooltip.clone();
@@ -439,11 +496,19 @@ impl RenderOnce for Button {
                 let up_state = interaction.clone();
                 let out_state = interaction;
                 this.on_hover(move |hovered, window, cx| {
+                    #[cfg(test)]
+                    HOVER_LOG.lock().unwrap().push(*hovered);
+                    let now = cx.background_executor().now();
                     let mut changed = false;
                     hover_state.update(cx, |cell, _| {
                         let mut s = cell.get();
                         if s.hovered != *hovered {
+                            let current = color_transition(&s, now);
+                            s.from = current;
+                            s.value = current;
                             s.hovered = *hovered;
+                            s.target = interaction_target(s.hovered, s.pressed);
+                            s.started = now;
                             cell.set(s);
                             changed = true;
                         }
@@ -453,11 +518,19 @@ impl RenderOnce for Button {
                     }
                 })
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    #[cfg(test)]
+                    DOWN_LOG.lock().unwrap().push(());
+                    let now = cx.background_executor().now();
                     let mut changed = false;
                     down_state.update(cx, |cell, _| {
                         let mut s = cell.get();
                         if !s.pressed {
+                            let current = color_transition(&s, now);
+                            s.from = current;
+                            s.value = current;
                             s.pressed = true;
+                            s.target = interaction_target(s.hovered, s.pressed);
+                            s.started = now;
                             cell.set(s);
                             changed = true;
                         }
@@ -467,11 +540,17 @@ impl RenderOnce for Button {
                     }
                 })
                 .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                    let now = cx.background_executor().now();
                     let mut changed = false;
                     up_state.update(cx, |cell, _| {
                         let mut s = cell.get();
                         if s.pressed {
+                            let current = color_transition(&s, now);
+                            s.from = current;
+                            s.value = current;
                             s.pressed = false;
+                            s.target = interaction_target(s.hovered, s.pressed);
+                            s.started = now;
                             cell.set(s);
                             changed = true;
                         }
@@ -481,11 +560,17 @@ impl RenderOnce for Button {
                     }
                 })
                 .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
+                    let now = cx.background_executor().now();
                     let mut changed = false;
                     out_state.update(cx, |cell, _| {
                         let mut s = cell.get();
                         if s.pressed {
+                            let current = color_transition(&s, now);
+                            s.from = current;
+                            s.value = current;
                             s.pressed = false;
+                            s.target = interaction_target(s.hovered, s.pressed);
+                            s.started = now;
                             cell.set(s);
                             changed = true;
                         }
@@ -515,11 +600,16 @@ impl RenderOnce for Button {
             button = crate::tooltip::TooltipExt::tooltip_text(button, text);
         }
 
+        // 每一帧按当前过渡进度计算三段色插值。
+        let background = lerp3(bg_states, value);
+        let border_color = lerp3(border_states, value);
+        let text_color = lerp3(fg_states, value);
+
         {
             let s = button.style();
-            s.background = Some(colors.bg.hsla().into());
+            s.background = Some(background.hsla().into());
             s.border_widths = border_refinement(1.0);
-            s.border_color = Some(colors.border.hsla());
+            s.border_color = Some(border_color.hsla());
             s.corner_radii = corners_refinement(radius);
             s.padding = padding_refinement(0.0, padding_h);
             s.size.height = Some(px(size.height()).into());
@@ -529,42 +619,12 @@ impl RenderOnce for Button {
             }
         }
 
-        let bg_states = (colors.bg, colors.hover_bg, colors.pressed_bg);
-        let border_states = (colors.border, colors.hover_border, colors.pressed_border);
-        // Fluent 的 hover/pressed 是 100ms 的 background/border/color transition;
-        // gpui 没有 CSS transition,这里用 spring 在 base→hover→pressed 三段色
-        // 之间插值,由输入状态重定向。
-        let button = button.with_spring(
-            ElementId::NamedChild(std::sync::Arc::new(button_id), "transition".into()),
-            gpui::SpringAnimation::new(spring_overdamped(Duration::Faster, 2.0)).to(target),
-            move |mut el, t| {
-                let s = el.style();
-                s.background = Some(lerp3(bg_states, t).hsla().into());
-                s.border_color = Some(lerp3(border_states, t).hsla());
-                el
-            },
-        );
-
-        // 文字色与背景用同一个稳定 id 的 spring 同步插值,避免背景渐变而
-        // 文字瞬跳。id 必须稳定,否则外层 hitbox 身份变化会让 hover 反复
-        // true/false(表现为闪)。
-        let text_id = ElementId::NamedChild(
-            std::sync::Arc::new(self.id.clone()),
-            "transition-text".into(),
-        );
-        let fg_states = (fg, hover_fg, hover_fg);
+        // 文字色与背景同步插值,避免背景在渐变而文字瞬间跳色。
         let mut content = div()
             .flex()
             .flex_row()
             .items_center()
-            .with_spring(
-                text_id,
-                gpui::SpringAnimation::new(spring_overdamped(Duration::Faster, 2.0)).to(target),
-                move |el, t| {
-                    let color = lerp3(fg_states, t);
-                    el.style_with(move |s| s.text.color = Some(color.hsla()))
-                },
-            );
+            .style_with(move |s| s.text.color = Some(text_color.hsla()));
         if let Some(icon) = before_icon {
             content = content.child(
                 div()
@@ -610,5 +670,182 @@ impl RenderOnce for Button {
             );
         }
         button.child(content)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fluent_base::init;
+    use gpui::{
+        AnyWindowHandle, AppContext as _, InputEvent as _, Modifiers, MouseButton, MouseDownEvent,
+        MouseUpEvent,
+        Render, TestAppContext, Window, point,
+    };
+    use std::time::Duration;
+
+    struct Harness;
+
+    impl Render for Harness {
+        fn render(&mut self, _window: &mut Window, _cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            div().flex().flex_col().size(px(300.0)).child(
+                Button::new("b").label("B").subtle(),
+            )
+        }
+    }
+
+    fn pull_to_button(
+        move_mouse: &impl Fn(&mut TestAppContext, gpui::Point<gpui::Pixels>),
+        cx: &mut TestAppContext,
+    ) {
+        move_mouse(cx, point(px(20.0), px(16.0)));
+    }
+
+    #[gpui::test]
+    fn hover_transition_animates_without_flicker(cx: &mut TestAppContext) {
+        cx.update(init);
+        let window = AnyWindowHandle::from(cx.add_window(|_, _| Harness));
+
+        let move_mouse = |cx: &mut TestAppContext, position| {
+            cx.update_window(window, |_, window, cx| {
+                window.simulate_mouse_move(position, cx)
+            })
+            .unwrap();
+        };
+        let pump = |cx: &mut TestAppContext| {
+            cx.executor().advance_clock(Duration::from_millis(16));
+            cx.update_window(window, |_, window, cx| {
+                window.simulate_next_frame(cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        };
+
+        cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
+            .unwrap();
+
+        // 先确认 click 能命中按钮的 down 监听
+        DOWN_LOG.lock().unwrap().clear();
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_event(
+                MouseDownEvent {
+                    position: point(px(20.0), px(16.0)),
+                    modifiers: Modifiers::default(),
+                    button: MouseButton::Left,
+                    click_count: 1,
+                    first_mouse: false,
+                }
+                .to_platform_input(),
+                cx,
+            );
+        })
+        .unwrap();
+        assert_eq!(
+            DOWN_LOG.lock().unwrap().len(),
+            1,
+            "click did not hit button (window/harness hit-test broken)"
+        );
+        // 补发抬起,否则 pressed 会一直为 true
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_event(
+                MouseUpEvent {
+                    position: point(px(20.0), px(16.0)),
+                    modifiers: Modifiers::default(),
+                    button: MouseButton::Left,
+                    click_count: 1,
+                }
+                .to_platform_input(),
+                cx,
+            );
+        })
+        .unwrap();
+        for _ in 0..8 {
+            pump(cx);
+        }
+
+        // 先移到空白处,让按钮回到 base 态
+        move_mouse(cx, point(px(250.0), px(250.0)));
+        for _ in 0..8 {
+            pump(cx);
+        }
+
+        ANIM_LOG.lock().unwrap().clear();
+        HOVER_LOG.lock().unwrap().clear();
+        pull_to_button(&move_mouse, cx);
+        for _ in 0..8 {
+            pump(cx);
+        }
+
+        let enter_samples: Vec<f32> = ANIM_LOG.lock().unwrap().clone();
+        let hover_events: Vec<bool> = HOVER_LOG.lock().unwrap().clone();
+        assert_eq!(
+            hover_events,
+            vec![true],
+            "hover enter should fire once, got {hover_events:?}"
+        );
+        assert!(
+            enter_samples.first().is_some_and(|t| *t < 0.15),
+            "hover enter should ease in slowly (no first-frame jump), got {enter_samples:?}"
+        );
+        assert!(
+            enter_samples.iter().any(|t| *t > 0.01 && *t < 0.99),
+            "hover enter should animate through intermediate values, got {enter_samples:?}"
+        );
+        assert!(
+            enter_samples.last().is_some_and(|t| (*t - 1.0).abs() < 0.01),
+            "hover enter should settle at 1, got {enter_samples:?}"
+        );
+
+        ANIM_LOG.lock().unwrap().clear();
+        HOVER_LOG.lock().unwrap().clear();
+        move_mouse(cx, point(px(250.0), px(250.0)));
+        for _ in 0..8 {
+            pump(cx);
+        }
+
+        let leave_samples: Vec<f32> = ANIM_LOG.lock().unwrap().clone();
+        let leave_events: Vec<bool> = HOVER_LOG.lock().unwrap().clone();
+        assert_eq!(
+            leave_events,
+            vec![false],
+            "hover leave should fire once, got {leave_events:?}"
+        );
+        assert!(
+            leave_samples.iter().any(|t| *t > 0.01 && *t < 0.99),
+            "hover leave should animate through intermediate values, got {leave_samples:?}"
+        );
+        assert!(
+            leave_samples.last().is_some_and(|t| t.abs() < 0.01),
+            "hover leave should settle at 0, got {leave_samples:?}"
+        );
+
+        // press: hover 1 → pressed 2 也要经过中间值
+        move_mouse(cx, point(px(20.0), px(16.0)));
+        for _ in 0..8 {
+            pump(cx);
+        }
+        ANIM_LOG.lock().unwrap().clear();
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_event(
+                MouseDownEvent {
+                    position: point(px(20.0), px(16.0)),
+                    modifiers: Modifiers::default(),
+                    button: MouseButton::Left,
+                    click_count: 1,
+                    first_mouse: false,
+                }
+                .to_platform_input(),
+                cx,
+            );
+        })
+        .unwrap();
+        for _ in 0..8 {
+            pump(cx);
+        }
+        let press_samples: Vec<f32> = ANIM_LOG.lock().unwrap().clone();
+        assert!(
+            press_samples.iter().any(|t| *t > 1.01 && *t < 1.99),
+            "press should animate hover→pressed, got {press_samples:?}"
+        );
     }
 }
