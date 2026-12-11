@@ -21,7 +21,8 @@ use fluent_components::{
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
     LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
     MessageBarIntent, MessageBarLayout,
-    Nav, NavCategory, NavItem, NumberInput, OtpInput, Persona, Popover, Rating, RatingColor,
+    Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow, OverflowItem, Persona, Popover, Rating,
+    RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
     TagAppearance, TagShape, TagSize,
     SwatchPicker, Table, TableColumn, TableRow, TableSelectionMode, TagGroup, TeachingPopover,
@@ -1086,6 +1087,47 @@ impl Gallery {
                         .into_any_element(),
                 ])
                 .into_any_element(),
+                div()
+                    .style_with(|s| {
+                        s.size.width = Some(px(300.0).into());
+                        s.min_size.width = Some(px(0.0).into());
+                    })
+                    .child(
+                        Overflow::new("overflow-demo")
+                            .aria_label("Toolbar actions")
+                            .minimum_visible(1)
+                            .item(
+                                OverflowItem::new("ov-new", "New")
+                                    .icon("＋")
+                                    .on_click(|_, _| {}),
+                            )
+                            .item(
+                                OverflowItem::new("ov-open", "Open")
+                                    .icon("▤")
+                                    .on_click(|_, _| {}),
+                            )
+                            .item(
+                                OverflowItem::new("ov-save", "Save")
+                                    .icon("⌘")
+                                    .on_click(|_, _| {}),
+                            )
+                            .item(
+                                OverflowItem::new("ov-share", "Share")
+                                    .icon("↗")
+                                    .on_click(|_, _| {}),
+                            )
+                            .item(
+                                OverflowItem::new("ov-export", "Export")
+                                    .icon("⇩")
+                                    .on_click(|_, _| {}),
+                            )
+                            .item(
+                                OverflowItem::new("ov-archive", "Archive")
+                                    .icon("▥")
+                                    .disabled(true),
+                            ),
+                    )
+                    .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。
                 radio_group.into_any_element(),
                 RadioGroup::new("radio-group-horizontal")

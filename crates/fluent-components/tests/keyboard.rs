@@ -18,7 +18,8 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    List, ListItem, ListSelectionMode, Rating, Select, Table, TableColumn, TableRow,
+    List, ListItem, ListSelectionMode, Overflow, OverflowItem, Rating, Select, Table, TableColumn,
+    TableRow,
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
@@ -1548,4 +1549,76 @@ fn teaching_popover_steps_and_finishes(cx: &mut TestAppContext) {
         cx.debug_bounds("teaching-popover-panel").is_none(),
         "Finish closes the teaching popover"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Overflow:测量后收纳,⋯ 菜单可键盘激活
+// ---------------------------------------------------------------------------
+
+struct OverflowHarness {
+    clicks: Rc<RefCell<Vec<gpui::SharedString>>>,
+}
+
+impl Render for OverflowHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let clicks = self.clicks.clone();
+        let mut overflow = Overflow::new("overflow-test")
+            .minimum_visible(1)
+            .aria_label("Actions");
+        for (index, label) in ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]
+            .into_iter()
+            .enumerate()
+        {
+            let clicks = clicks.clone();
+            overflow = overflow.item(
+                OverflowItem::new(format!("item-{index}"), label)
+                    .on_click(move |_, _| clicks.borrow_mut().push(px_label(index))),
+            );
+        }
+        div()
+            .size_full()
+            .style_with(|s| s.size.width = Some(px(170.0).into()))
+            .child(overflow)
+    }
+}
+
+fn px_label(index: usize) -> gpui::SharedString {
+    format!("item-{index}").into()
+}
+
+#[gpui::test]
+fn overflow_collapses_items_and_menu_selects(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(Vec::new()));
+    let clicks_for_view = clicks.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| OverflowHarness {
+            clicks: clicks_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    // 头两帧用于测量宽度并决定收纳数量。
+    for _ in 0..5 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    let more = cx
+        .debug_bounds("overflow-more")
+        .expect("narrow row shows the overflow button");
+    cx.simulate_click(more.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("overflow-menu").is_some());
+    let item = cx
+        .debug_bounds("overflow-menu-item")
+        .expect("hidden items are listed in the menu");
+    cx.simulate_click(item.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        clicks.borrow().last().is_some_and(|id| id.starts_with("item-")),
+        "clicking a hidden item runs its handler"
+    );
+    assert!(cx.debug_bounds("overflow-menu").is_none());
 }
