@@ -13,9 +13,10 @@ use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
     Checkbox, CheckboxShape, CheckboxSize, Checked, CompoundButton, Dialog, Divider,
     DividerAlignContent, Field,
-    IconPosition, InputAppearance, LabelPosition, Menu, MenuButton, MenuItem, NumberInput,
+    IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
+    LinkAppearance, Menu, MenuButton, MenuItem, NumberInput,
     OtpInput, Popover,
-    CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SplitButton,
+    CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
     Textarea,
@@ -39,6 +40,7 @@ struct Gallery {
     textarea_field: Entity<Textarea>,
     number_field: Entity<NumberInput>,
     otp: Entity<OtpState>,
+    search_box: Entity<SearchBox>,
     tab_index: usize,
 }
 
@@ -282,6 +284,35 @@ impl Gallery {
                             s.min_size.width = Some(px(0.0).into());
                         })
                         .child(self.text_inputs[5].clone())
+                        .into_any_element(),
+                ])
+                .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(self.search_box.clone())
+                        .into_any_element(),
+                    Link::new("link-demo", "Fluent 2 docs")
+                        .href("https://react.fluentui.dev/")
+                        .into_any_element(),
+                    Link::new("link-subtle", "Subtle link")
+                        .appearance(LinkAppearance::Subtle)
+                        .into_any_element(),
+                    InfoLabel::new("info-label-demo", "Info label")
+                        .info_text("这是 InfoLabel 的补充说明")
+                        .into_any_element(),
+                    Image::new(std::path::PathBuf::from(concat!(
+                        env!("CARGO_MANIFEST_DIR"),
+                        "/resources/images/sample.png"
+                    )))
+                        .width(96.0)
+                        .height(64.0)
+                        .fit(ImageFit::Cover)
+                        .shape(ImageShape::Rounded)
+                        .bordered(true)
                         .into_any_element(),
                 ])
                 .into_any_element(),
@@ -535,6 +566,7 @@ fn main() {
                     cx.new(|cx| InputState::new(window, cx).default_value("underline")),
                     cx.new(|cx| InputState::new(window, cx).default_value("filled")),
                     cx.new(|cx| InputState::new(window, cx).placeholder("Search")),
+                    cx.new(|cx| InputState::new(window, cx).placeholder("Search Fluent 2")),
                 ];
                 let dialog_open = std::env::args().any(|arg| arg == "--dialog");
                 let textarea = cx.new(|cx| TextareaState::new(window, cx));
@@ -560,6 +592,7 @@ fn main() {
                 ];
                 let _ = &text_inputs;
                 let number = cx.new(|cx| InputState::new(window, cx).default_value("42"));
+                let search_box = cx.new(|cx| SearchBox::new("search-demo", input_states[6].clone(), cx));
                 let textarea_field =
                     cx.new(|cx| Textarea::new("textarea-demo", textarea.clone(), cx));
                 let number_field =
@@ -574,6 +607,7 @@ fn main() {
                     textarea_field,
                     number_field,
                     otp,
+                    search_box,
                     tab_index: 1,
                 });
                 // 实验:先不包 Root。gpui-base 的 TextSelectionLayer 在 Root 里,
