@@ -14,7 +14,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
     Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Checkbox, Checked, Combobox, Dropdown,
-    DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select, Slider, Switch,
+    DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select, Slider, Switch, ToastHost,
+    ToastOptions,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
@@ -875,5 +876,57 @@ fn slider_steps_with_arrow_keys_and_click(cx: &mut TestAppContext) {
     assert!(
         (value - 50.0).abs() <= 5.0,
         "clicking the middle should land near 50, got {value}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Toast:自动消失 + 手动关闭
+// ---------------------------------------------------------------------------
+
+struct ToastHarness {
+    host: gpui::Entity<ToastHost>,
+}
+
+impl Render for ToastHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().relative().child(self.host.clone())
+    }
+}
+
+#[gpui::test]
+fn toast_auto_dismisses(cx: &mut TestAppContext) {
+    cx.update(init);
+    let host = cx.update(|cx| cx.new(|_| ToastHost::new()));
+    let host_for_view = host.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| ToastHarness {
+            host: host_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("toast").is_none());
+
+    host.update(cx, |host, cx| {
+        let _ = host.show(
+            ToastOptions::new("Saved")
+                .timeout(Some(std::time::Duration::from_millis(100))),
+            cx,
+        );
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("toast").is_some(), "show renders the toast");
+
+    // 100ms 后进入 200ms 的淡出;结束时移除。
+    cx.executor().advance_clock(std::time::Duration::from_millis(120));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.executor().advance_clock(std::time::Duration::from_millis(250));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("toast").is_none(),
+        "auto timeout and exit remove the toast"
     );
 }

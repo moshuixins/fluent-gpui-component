@@ -17,7 +17,7 @@ use fluent_components::{
     IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, LabelPosition, Link,
     LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
     NumberInput, OtpInput, Persona, Popover, SelectOption, Tag, TagAppearance, TagShape, TagSize,
-    Toolbar, ToolbarGroup,
+    ToastHost, ToastIntent, ToastOptions, Toolbar, ToolbarGroup,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
@@ -41,6 +41,7 @@ struct Gallery {
     select_value: gpui::SharedString,
     /// 受控 Slider 的当前值。
     slider_value: f32,
+    toaster: Entity<ToastHost>,
     /// 三个输入框组件(Entity:它们要随焦点自行重绘)。
     text_inputs: Vec<Entity<TextInput>>,
     textarea_field: Entity<Textarea>,
@@ -989,7 +990,7 @@ impl Render for Gallery {
             });
 
         // Root 由窗口层包裹(见 main),这里只渲染内容。
-        div()
+        let scroll = div()
             // 滚轮事件需要有 hitbox 才能收到,所以这里必须有 id。
             .id("gallery-root")
             .size_full()
@@ -1004,7 +1005,14 @@ impl Render for Gallery {
                 s.gap = gap_refinement(0.0, 20.0);
             })
             .child(header)
-            .child(card)
+            .child(card);
+
+        // Toast 宿主放在滚动容器外,否则滚动后 toast 会跟着内容跑出窗口。
+        div()
+            .size_full()
+            .relative()
+            .child(scroll)
+            .child(self.toaster.clone())
     }
 }
 
@@ -1073,6 +1081,7 @@ fn main() {
                 let number_field =
                     cx.new(|cx| NumberInput::new("number-demo", number.clone(), cx));
                 let otp = cx.new(|cx| OtpState::new(6, window, cx));
+                let toaster = cx.new(|_| ToastHost::new());
                 let gallery = cx.new(move |_| Gallery {
                     dialog_open,
                     checked: Checked::Checked,
@@ -1080,6 +1089,7 @@ fn main() {
                     radio_value: "b".into(),
                     select_value: "banana".into(),
                     slider_value: 40.0,
+                    toaster,
                     text_inputs,
                     textarea_field,
                     number_field,
@@ -1242,9 +1252,60 @@ impl Gallery {
 
         let entity = cx.entity();
 
+        let toaster_info = self.toaster.clone();
+        let toaster_success = self.toaster.clone();
+        let toaster_error = self.toaster.clone();
+        let toast_buttons = row(vec![
+            Button::new("toast-info")
+                .label("Toast info")
+                .subtle()
+                .on_click(move |_, _, cx| {
+                    toaster_info.update(cx, |host, cx| {
+                        host.show(
+                            ToastOptions::new("Heads up")
+                                .intent(ToastIntent::Info)
+                                .body("This is an informational toast."),
+                            cx,
+                        );
+                    });
+                })
+                .into_any_element(),
+            Button::new("toast-success")
+                .label("Toast success")
+                .subtle()
+                .on_click(move |_, _, cx| {
+                    toaster_success.update(cx, |host, cx| {
+                        host.show(
+                            ToastOptions::new("Changes saved")
+                                .intent(ToastIntent::Success)
+                                .body("Your profile is up to date."),
+                            cx,
+                        );
+                    });
+                })
+                .into_any_element(),
+            Button::new("toast-error")
+                .label("Toast error")
+                .subtle()
+                .danger()
+                .on_click(move |_, _, cx| {
+                    toaster_error.update(cx, |host, cx| {
+                        host.show(
+                            ToastOptions::new("Sync failed")
+                                .intent(ToastIntent::Error)
+                                .body("Check your connection and try again.")
+                                .timeout(Some(std::time::Duration::from_secs(8))),
+                            cx,
+                        );
+                    });
+                })
+                .into_any_element(),
+        ]);
+
         column(
             vec![
                 section_title("Overlay", theme).into_any_element(),
+                toast_buttons.into_any_element(),
                 row(vec![
                     Button::new("open-dialog-gallery")
                         .label("Open dialog")
