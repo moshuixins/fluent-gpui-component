@@ -34,6 +34,10 @@ pub use gpui_base::NumberInput as BaseNumberInput;
 pub use gpui_base::Tabs as BaseTabs;
 pub use gpui_base::Tab as BaseTab;
 pub use gpui_base::{NumberInputEvent, NumberStep, StepAction};
+pub use gpui_base::slider::{
+    Slider as BaseSlider, SliderEvent, SliderIndicator, SliderState, SliderThumb, SliderTrack,
+    SliderValue,
+};
 pub use gpui_base::OtpInput as BaseOtpInput;
 pub use gpui_base::{OtpEvent, OtpState};
 pub use motion::{easing, spring, spring_overdamped, spring_with_damping};

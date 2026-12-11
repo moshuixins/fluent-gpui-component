@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
     Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Checkbox, Checked, Combobox, Dropdown,
-    DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select, Switch,
+    DropdownOptionSelect, InfoLabel, Radio, RadioGroup, Select, Slider, Switch,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, IntoElement, KeyUpEvent, Keystroke, Modifiers,
@@ -810,5 +810,70 @@ fn breadcrumb_items_activate_with_keyboard(cx: &mut TestAppContext) {
         &*clicks.borrow(),
         &[gpui::SharedString::from("home")],
         "Enter activates the focused breadcrumb"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Slider:方向键步进 / 点击轨道
+// ---------------------------------------------------------------------------
+
+struct SliderHarness {
+    changes: Rc<RefCell<Vec<f32>>>,
+    releases: Rc<RefCell<Vec<f32>>>,
+}
+
+impl Render for SliderHarness {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let changes = self.changes.clone();
+        let releases = self.releases.clone();
+        div().size_full().child(
+            Slider::new("slider-test")
+                .min(0.0)
+                .max(100.0)
+                .step(5.0)
+                .default_value(25.0)
+                .on_change(move |value, _, _| changes.borrow_mut().push(value))
+                .on_release(move |value, _, _| releases.borrow_mut().push(value)),
+        )
+    }
+}
+
+#[gpui::test]
+fn slider_steps_with_arrow_keys_and_click(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let releases = Rc::new(RefCell::new(Vec::new()));
+    let (changes_for_view, releases_for_view) = (changes.clone(), releases.clone());
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| SliderHarness {
+            changes: changes_for_view,
+            releases: releases_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("right");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last().copied(),
+        Some(30.0),
+        "Right arrow steps by 5"
+    );
+    assert_eq!(releases.borrow().last().copied(), Some(30.0));
+
+    let track = cx
+        .debug_bounds("slider-track")
+        .expect("the slider track is laid out");
+    cx.simulate_click(
+        gpui::point(track.center().x, track.center().y),
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let value = changes.borrow().last().copied().expect("click changes value");
+    assert!(
+        (value - 50.0).abs() <= 5.0,
+        "clicking the middle should land near 50, got {value}"
     );
 }

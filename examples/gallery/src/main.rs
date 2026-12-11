@@ -18,7 +18,7 @@ use fluent_components::{
     LinkAppearance, Menu, MenuButton, MenuItem, MessageBar, MessageBarIntent, MessageBarLayout,
     NumberInput, OtpInput, Popover, SelectOption, Tag, TagAppearance, TagShape, TagSize,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
-    RadioGroup, Skeleton, SkeletonShape, Spinner, SpinnerLabelPosition, Switch,
+    RadioGroup, Skeleton, SkeletonShape, Slider, SliderSize, Spinner, SpinnerLabelPosition, Switch,
     SwitchLabelPosition, SwitchSize, Tabs, TabsAppearance, ToggleButton, Text, TextInput, TextSize, TextWeight,
     Textarea,
     ValidationState,
@@ -38,6 +38,8 @@ struct Gallery {
     radio_value: gpui::SharedString,
     /// 受控 Select 的当前值。
     select_value: gpui::SharedString,
+    /// 受控 Slider 的当前值。
+    slider_value: f32,
     /// 三个输入框组件(Entity:它们要随焦点自行重绘)。
     text_inputs: Vec<Entity<TextInput>>,
     textarea_field: Entity<Textarea>,
@@ -651,6 +653,61 @@ impl Gallery {
                         .into_any_element(),
                 ])
                 .into_any_element(),
+                row(vec![
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(280.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child({
+                            let entity = cx.entity();
+                            Slider::new("slider-demo")
+                                .value(self.slider_value)
+                                .on_change(move |value, _, cx| {
+                                    entity.update(cx, |this, cx| {
+                                        this.slider_value = value;
+                                        cx.notify();
+                                    });
+                                })
+                        })
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(180.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Slider::new("slider-small")
+                                .size(SliderSize::Small)
+                                .default_value(70.0),
+                        )
+                        .into_any_element(),
+                    div()
+                        .flex()
+                        .items_center()
+                        .style_with(|s| {
+                            s.size.height = Some(px(140.0).into());
+                        })
+                        .child(
+                            Slider::new("slider-vertical")
+                                .vertical(true)
+                                .length(120.0)
+                                .default_value(60.0),
+                        )
+                        .into_any_element(),
+                    div()
+                        .style_with(|s| {
+                            s.size.width = Some(px(180.0).into());
+                            s.min_size.width = Some(px(0.0).into());
+                        })
+                        .child(
+                            Slider::new("slider-disabled")
+                                .disabled(true)
+                                .default_value(30.0),
+                        )
+                        .into_any_element(),
+                ])
+                .into_any_element(),
                 // 单选必须成组:整组一个 Tab 停靠点,方向键切换。
                 radio_group.into_any_element(),
                 RadioGroup::new("radio-group-horizontal")
@@ -939,6 +996,7 @@ fn main() {
                     switch_on: true,
                     radio_value: "b".into(),
                     select_value: "banana".into(),
+                    slider_value: 40.0,
                     text_inputs,
                     textarea_field,
                     number_field,
