@@ -1,6 +1,8 @@
 //! Fluent 2 评分。
 //!
-//! 对应 React v9 `Rating` / `RatingDisplay`:
+//! 对应 React v9 `Rating` / `RatingDisplay`:星形由 canvas 绘制(空心为
+//! EvenOdd 外/内轮廓);`Rating` 支持 `step(0.5)` 半星,点击按指针在星内的
+//! 横向位置取值,`RatingDisplay` 按 value 小数比例裁剪填充。
 //!
 //! | 属性 | 取值 |
 //! |---|---|
@@ -70,14 +72,15 @@ pub enum RatingColor {
     Brand,
 }
 
-type ChangeHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+type ChangeHandler = Rc<dyn Fn(f32, &mut Window, &mut App)>;
 
 /// Fluent 评分。
 #[derive(IntoElement)]
 pub struct Rating {
     id: SharedString,
-    value: Option<usize>,
-    default_value: usize,
+    value: Option<f32>,
+    default_value: f32,
+    step: f32,
     max: usize,
     size: RatingSize,
     color: RatingColor,
@@ -92,7 +95,8 @@ impl Rating {
         Self {
             id: id.into(),
             value: None,
-            default_value: 0,
+            default_value: 0.0,
+            step: 1.0,
             max: 5,
             size: RatingSize::Medium,
             color: RatingColor::Marigold,
@@ -103,13 +107,19 @@ impl Rating {
         }
     }
 
-    pub fn value(mut self, value: usize) -> Self {
+    pub fn value(mut self, value: f32) -> Self {
         self.value = Some(value);
         self
     }
 
-    pub fn default_value(mut self, value: usize) -> Self {
+    pub fn default_value(mut self, value: f32) -> Self {
         self.default_value = value;
+        self
+    }
+
+    /// 取值精度:0.5(半星)或 1(整星,默认),对应 Fluent 的 `step`。
+    pub fn step(mut self, step: f32) -> Self {
+        self.step = if step <= 0.5 { 0.5 } else { 1.0 };
         self
     }
 
@@ -145,7 +155,7 @@ impl Rating {
 
     pub fn on_change(
         mut self,
-        handler: impl Fn(usize, &mut Window, &mut App) + 'static,
+        handler: impl Fn(f32, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_change = Some(Rc::new(handler));
         self
@@ -164,11 +174,13 @@ impl RenderOnce for Rating {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let c = &theme.colors;
+        let step = self.step;
+        let default_value = snap(self.default_value, step, self.max);
         let current = window
             .use_keyed_state(
                 ElementId::Name(format!("{}-rating-value", self.id).into()),
                 cx,
-                move |_, _| Rc::new(Cell::new(self.default_value.min(self.max))),
+                move |_, _| Rc::new(Cell::new(default_value)),
             )
             .read(cx)
             .clone();
@@ -176,7 +188,15 @@ impl RenderOnce for Rating {
             .use_keyed_state(
                 ElementId::Name(format!("{}-rating-hover", self.id).into()),
                 cx,
-                |_, _| Rc::new(Cell::new(None::<usize>)),
+                |_, _| Rc::new(Cell::new(None::<f32>)),
+            )
+            .read(cx)
+            .clone();
+        let content_rect = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-rating-content-rect", self.id).into()),
+                cx,
+                |_, _| Rc::new(Cell::new((0.0f32, 0.0f32))),
             )
             .read(cx)
             .clone();
@@ -190,11 +210,12 @@ impl RenderOnce for Rating {
             .clone()
             .tab_stop(!self.disabled);
 
-        let value = self
-            .value
-            .map(|value| value.min(self.max))
-            .unwrap_or_else(|| current.get().min(self.max));
-        let preview = hovered.get().map(|hover| hover.min(self.max));
+        let value = snap(
+            self.value.unwrap_or_else(|| current.get()),
+            step,
+            self.max,
+        );
+        let preview = hovered.get().map(|hover| snap(hover, step, self.max));
         let filled = preview.unwrap_or(value);
         let star = self.size.star();
         let gap = self.size.gap();
@@ -229,7 +250,16 @@ impl RenderOnce for Rating {
             }
         });
 
+        let content_rect_for_measure = content_rect.clone();
         let mut root = div()
+            .on_children_prepainted(move |bounds, _, _| {
+                if let Some(bounds) = bounds.first() {
+                    content_rect_for_measure.set((
+                        bounds.origin.x.as_f32(),
+                        bounds.size.width.as_f32(),
+                    ));
+                }
+            })
             .id(ElementId::Name(format!("{id}-rating").into()))
             .debug_selector(|| "rating".into())
             .role(Role::Slider)
@@ -237,7 +267,7 @@ impl RenderOnce for Rating {
             .aria_numeric_value(value as f64)
             .aria_min_numeric_value(0.0)
             .aria_max_numeric_value(max as f64)
-            .aria_numeric_value_step(1.0)
+            .aria_numeric_value_step(step as f64)
             .when(!disabled, |this| {
                 this.track_focus(&focus)
                     .on_mouse_down(gpui::MouseButton::Left, {
@@ -259,23 +289,65 @@ impl RenderOnce for Rating {
                         move |event, window, cx| {
                             let key = event.keystroke.key.as_str();
                             let next = match key {
-                                "left" | "down" => value.checked_sub(1),
-                                "right" | "up" => Some((value + 1).min(max)),
-                                "home" => Some(0),
-                                "end" => Some(max),
+                                "left" | "down" => {
+                                    Some(snap(value - step, step, max))
+                                }
+                                "right" | "up" => {
+                                    Some(snap(value + step, step, max))
+                                }
+                                "home" => Some(0.0),
+                                "end" => Some(max as f32),
                                 _ => None,
                             };
-                            if let Some(next) = next {
+                            if let Some(next) = next
+                                && next != value
+                            {
                                 change(next, window, cx);
                                 window.prevent_default();
                             }
                         }
                     })
             })
-            .flex()
-            .items_center()
+            .when(!disabled && !read_only, |this| {
+                let hovered_for_move = hovered.clone();
+                let rect_for_move = content_rect.clone();
+                let hovered_for_leave = hovered.clone();
+                let rect_for_click = content_rect.clone();
+                let change_for_click = change.clone();
+                this.cursor_pointer()
+                    .on_mouse_move(move |event, window, _cx| {
+                        let next = rating_value_at(
+                            event.position.x.as_f32(),
+                            rect_for_move.get().0,
+                            star,
+                            gap,
+                            max,
+                            step,
+                        );
+                        if hovered_for_move.get() != Some(next) {
+                            hovered_for_move.set(Some(next));
+                            window.refresh();
+                        }
+                    })
+                    .on_hover(move |is_hovered, window, _cx| {
+                        if !is_hovered && hovered_for_leave.get().is_some() {
+                            hovered_for_leave.set(None);
+                            window.refresh();
+                        }
+                    })
+                    .on_click(move |event, window, cx| {
+                        let next = rating_value_at(
+                            event.position().x.as_f32(),
+                            rect_for_click.get().0,
+                            star,
+                            gap,
+                            max,
+                            step,
+                        );
+                        change_for_click(next, window, cx);
+                    })
+            })
             .style_with(move |s| {
-                s.gap = gap_refinement(gap, 0.0);
                 s.padding = fluent_base::padding_refinement(2.0, 2.0);
                 s.corner_radii = fluent_base::corners_refinement(4.0);
             })
@@ -283,48 +355,30 @@ impl RenderOnce for Rating {
             .text_size(px(role.size()))
             .line_height(px(role.line_height()));
 
+        let mut content = div().flex().items_center().style_with(move |s| {
+            s.gap = gap_refinement(gap, 0.0);
+        });
         for index in 0..max {
-            let star_filled = index < filled;
-            let hovered = hovered.clone();
-            let change = change.clone();
-            let hover_value = index + 1;
-            let mut star_el = div()
-                .id(ElementId::NamedChild(
-                    std::sync::Arc::new(ElementId::Name(format!("{id}-rating").into())),
-                    format!("star-{index}").into(),
-                ))
-                .debug_selector(|| "rating-star".into())
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .line_height(gpui::relative(1.0))
-                .text_size(px(star))
-                .text_color(if star_filled { color } else { empty_color }.hsla())
-                .child(if star_filled { "★" } else { "☆" });
-            if !disabled && !read_only {
-                star_el = star_el
-                    .cursor_pointer()
-                    .on_hover({
-                        let hovered = hovered.clone();
-                        move |is_hovered, window, _cx| {
-                            let next = if *is_hovered {
-                                Some(hover_value)
-                            } else if hovered.get() == Some(hover_value) {
-                                None
-                            } else {
-                                return;
-                            };
-                            if hovered.get() != next {
-                                hovered.set(next);
-                                window.refresh();
-                            }
-                        }
-                    })
-                    .on_click(move |_, window, cx| change(hover_value, window, cx));
-            }
-            root = root.child(star_el);
+            let fraction = (filled - index as f32).clamp(0.0, 1.0);
+            let star_index = index;
+            content = content.child(
+                div()
+                    .debug_selector(move || format!("rating-star-{star_index}"))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(star_canvas(
+                        "rating-interactive",
+                        index,
+                        star,
+                        fraction,
+                        color.hsla(),
+                        empty_color.hsla(),
+                    )),
+            );
         }
+        root = root.child(content);
 
         root
     }
@@ -416,6 +470,7 @@ impl RenderOnce for RatingDisplay {
                 (self.value - index as f32).clamp(0.0, 1.0)
             };
             root = root.child(star_canvas(
+                "rating-display",
                 index,
                 star,
                 fraction,
@@ -443,6 +498,31 @@ impl RenderOnce for RatingDisplay {
 
         root
     }
+}
+
+fn snap(value: f32, step: f32, max: usize) -> f32 {
+    let step = if step <= 0.5 { 0.5 } else { 1.0 };
+    ((value / step).round() * step).clamp(0.0, max as f32)
+}
+
+fn rating_value_at(
+    pointer_x: f32,
+    content_x: f32,
+    star: f32,
+    gap: f32,
+    max: usize,
+    step: f32,
+) -> f32 {
+    let stride = (star + gap).max(1.0);
+    let relative = (pointer_x - content_x).max(0.0);
+    let index = ((relative / stride).floor() as usize).min(max.saturating_sub(1));
+    let within = (relative - index as f32 * stride).clamp(0.0, star.max(1.0));
+    let fraction = if step <= 0.5 {
+        if within >= star * 0.5 { 1.0 } else { 0.5 }
+    } else {
+        1.0
+    };
+    (index as f32 + fraction).min(max as f32)
 }
 
 fn add_star_points(builder: &mut PathBuilder, center: Point<Pixels>, radius: f32) {
@@ -483,6 +563,7 @@ fn star_outline_path(bounds: Bounds<Pixels>) -> Option<gpui::Path> {
 }
 
 fn star_canvas(
+    prefix: &'static str,
     index: usize,
     star_size: f32,
     fraction: f32,
@@ -497,7 +578,7 @@ fn star_canvas(
     } else {
         "partial"
     };
-    let selector = format!("rating-display-star-{index}-{state}");
+    let selector = format!("{prefix}-star-{index}-{state}");
     let canvas_element = canvas(
         |_, _, _| (),
         move |bounds, _, window, _| {

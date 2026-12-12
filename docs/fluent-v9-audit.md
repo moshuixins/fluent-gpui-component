@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 95 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 96 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -101,7 +101,7 @@
 | `Tag` | ✅ | appearance、size、shape、icon、dismissible、onDismiss | filled/outline/brand、20/24/32 | 关闭按钮可聚焦 | 图标为字形 |
 | `InteractionTag` / `TagGroup` | ✅ | primary/secondary 区域、appearance × size × shape、selected/disabled、onClick/onDismiss | 两段 hover/pressed 独立 | Tab/Enter/Space | 无 |
 | `MessageBar` | ✅ | intent、layout、shape、title/message/content/action(s)/dismissible/onDismiss | 意图底色/边框、图标 | 关闭按钮 | 图标为字形 |
-| `Rating` | ✅ | value/default、max、size、color、readOnly、disabled、onChange | 星形字形、尺寸 | 方向键/点击 | 图标为字形;无半星交互 |
+| `Rating` | ✅ | value/default(f32)、max、step 0.5/1、size、color、readOnly、disabled、onChange | canvas 五角星(空心 EvenOdd 轮廓);悬停/点击按指针横向位置填充半星 | 点击半星/整星、hover 预览、方向键按 step 步进、Home/End | 无 |
 | `RatingDisplay` | ✅ | value(f32)、max、count、compact、size、color | canvas 五角星:空心为 EvenOdd 内外轮廓,填充按每颗星的 value 小数比例裁剪;数值/评价数 | 无 | 无 |
 | `Badge` | ✅ | appearance、color、shape、size、icon/iconPosition | 6/10/16/20/24/32 | 无 | 图标为字形 |
 | `CounterBadge` | ✅ | count、overflowCount、showZero、dot、appearance/color/shape/size | 同上 | 无 | 无 |

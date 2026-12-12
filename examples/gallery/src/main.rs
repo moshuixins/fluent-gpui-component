@@ -945,17 +945,17 @@ impl Gallery {
                 .into_any_element(),
                 row(vec![
                     Rating::new("rating-demo")
-                        .default_value(3)
+                        .default_value(3.0)
                         .on_change(|_, _, _| {})
                         .into_any_element(),
                     Rating::new("rating-small")
                         .size(RatingSize::Small)
-                        .default_value(4)
+                        .default_value(4.0)
                         .color(RatingColor::Brand)
                         .into_any_element(),
                     Rating::new("rating-disabled")
                         .disabled(true)
-                        .value(4)
+                        .value(4.0)
                         .into_any_element(),
                     RatingDisplay::new("rating-display", 4.5)
                         .count(1234)

@@ -332,7 +332,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Tree` | 行为复用 gpui-base Tree:Up/Down 选择、Left/Right 收起/展开、Enter 切换、点击与滚动;Fluent 行高 32/28、每级缩进 16px、展开箭头、glyph 图标、选中/hover/焦点环;selected / on_select / on_expand;`selection_mode` single / multi,多选在展开箭头后渲染 16px 复选框,点击或 Space 切换,selected_items 受控 + on_selection_change 上报;`draggable(true)` + on_move 提供浮动拖拽预览、Before/After/Inside 投放指示(文件夹中部为 Inside,禁止拖入自身子树),组件不自动改数据 |
 | `List` | gpui 可变高度 `list` 虚拟化:每行按内容测量(最小 40、上下 padding 8,带 secondary text 自然变高),`ListItem::height` 可显式覆盖,内容签名变化时 remeasure;selectionMode single / multiselect / none、selectedItems / defaultSelectedItems、onSelectionChange;整表一个 Tab 停靠点,Up/Down/Home/End 移动活动行并滚动到可见区,Enter/Space 切换;图标/次要文字、选中与焦点环 |
 | `Table` / `DataGrid` | 语义结构复用 gpui-base Table 部件;selectionMode none/single/multiselect、selectedRows/defaultSelectedRows、onSelectionChange;受控排序 sortState/defaultSortState、onSortChange(点击表头循环 asc/desc/none);small 32 / medium 44 行高、表头 semibold、多选 16px 复选框(全选/半选)、选中行 3px 品牌条;`resizableColumns` 拖拽列右缘调整宽度(最小 48px,onColumnResize 连续上报),`reorderableColumns` 拖拽表头重排(跨过相邻列中心即换位,onColumnReorder 上报新顺序,重排拖拽不会触发排序) |
-| `Rating` | value / defaultValue / max / size / color(marigold/neutral/brand)/ disabled / readOnly;悬停预览、方向键与 Home/End;RatingDisplay 用 canvas 绘制星形(空心星为 EvenOdd 内外轮廓),按 value 小数部分裁剪填充半星,支持 max/count/compact |
+| `Rating` | value / defaultValue(f32) / max / step 0.5·1 / size / color(marigold/neutral/brand)/ disabled / readOnly;canvas 星形(空心为 EvenOdd 轮廓),点击按指针横向位置取整或半星,悬停预览、方向键按 step 步进、Home/End;RatingDisplay 按 value 小数比例裁剪填充,支持 max/count/compact |
 | `Dropdown` | 组合式下拉:`multiselect` / `clearable` / `OptionGroup` / `Divider`;`selectedOptions` / `defaultSelectedOptions` / `onOptionSelect(optionValue, optionText, selectedOptions)`;单选提交后关闭,多选保持展开;悬停触发器把箭头换成清除按钮 |
 | `Combobox` | 可编辑输入框 + Listbox:appearance × size、`multiselect` / `freeform` / `clearable` / `selectedOptions` / `on_option_select` / `on_change`(文本过滤);Down/Up 移动、Enter 提交、Esc 恢复输入、点击外部关闭;输入用真实 `InputState`,组件按 id 自建缓存 |
 | `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)与 `contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6),hover 底边/描边用对应 token |
@@ -460,7 +460,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 95 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 96 个集成测试覆盖。
 
 ### 已知限制
 

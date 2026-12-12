@@ -1145,7 +1145,7 @@ fn nav_selects_with_keyboard_and_expands_category(cx: &mut TestAppContext) {
 // ---------------------------------------------------------------------------
 
 struct RatingHarness {
-    changes: Rc<RefCell<Vec<usize>>>,
+    changes: Rc<RefCell<Vec<f32>>>,
 }
 
 impl Render for RatingHarness {
@@ -1153,7 +1153,7 @@ impl Render for RatingHarness {
         let changes = self.changes.clone();
         div().size_full().child(
             Rating::new("rating-test")
-                .default_value(2)
+                .default_value(2.0)
                 .max(5)
                 .on_change(move |value, _, _| changes.borrow_mut().push(value)),
         )
@@ -1176,11 +1176,11 @@ fn rating_steps_with_arrow_keys(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("tab");
     cx.simulate_keystrokes("right");
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    assert_eq!(changes.borrow().last().copied(), Some(3));
+    assert_eq!(changes.borrow().last().copied(), Some(3.0));
     cx.simulate_keystrokes("right");
     cx.simulate_keystrokes("home");
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    assert_eq!(changes.borrow().as_slice(), &[3, 4, 0]);
+    assert_eq!(changes.borrow().as_slice(), &[3.0, 4.0, 0.0]);
 }
 
 // ---------------------------------------------------------------------------
@@ -5651,5 +5651,83 @@ fn teaching_popover_fades_when_steps_change(cx: &mut TestAppContext) {
         cx.debug_bounds("teaching-step-idle").is_some()
             && cx.debug_bounds("teaching-step-fading").is_none(),
         "the second step fade settles"
+    );
+}
+
+#[gpui::test]
+fn rating_half_star_pointer_and_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::<f32>::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct HalfHarness {
+            changes: Rc<RefCell<Vec<f32>>>,
+        }
+        impl Render for HalfHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let changes = self.changes.clone();
+                div().size_full().child(
+                    Rating::new("rating-half")
+                        .default_value(0.0)
+                        .max(5)
+                        .step(0.5)
+                        .on_change(move |value, _, _| {
+                            changes.borrow_mut().push(value)
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| HalfHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let first = cx.debug_bounds("rating-star-0").expect("first star");
+    let third = cx.debug_bounds("rating-star-2").expect("third star");
+    let left_half = gpui::point(
+        first.origin.x + first.size.width * 0.25,
+        first.center().y,
+    );
+    let right_half = gpui::point(
+        first.origin.x + first.size.width * 0.75,
+        first.center().y,
+    );
+    let third_left = gpui::point(
+        third.origin.x + third.size.width * 0.25,
+        third.center().y,
+    );
+
+    cx.simulate_click(left_half, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last().copied(),
+        Some(0.5),
+        "clicking the left half of the first star selects 0.5"
+    );
+
+    cx.simulate_click(right_half, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last().copied(),
+        Some(1.0),
+        "clicking the right half of the first star selects 1.0"
+    );
+
+    cx.simulate_click(third_left, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last().copied(),
+        Some(2.5),
+        "clicking the left half of the third star selects 2.5"
+    );
+
+    cx.simulate_keystrokes("right");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last().copied(),
+        Some(3.0),
+        "keyboard steps by 0.5 in half-star mode"
     );
 }
