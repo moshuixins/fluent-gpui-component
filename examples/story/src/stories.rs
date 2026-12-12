@@ -1,3 +1,4 @@
+use fluent_base::StyleBuilderExt;
 use fluent_components::*;
 use gpui::{
     AnyElement, Context, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
@@ -11,6 +12,14 @@ fn text(value: impl Into<SharedString>) -> AnyElement {
 
 fn hsla(h: f32, s: f32, l: f32) -> Hsla {
     gpui::hsla(h, s, l, 1.0)
+}
+
+/// 给需要固定宽度的示例(表格、列表等)一个合适的画布。
+fn sized(width: f32, child: impl IntoElement) -> AnyElement {
+    div()
+        .style_with(move |s| s.size.width = Some(px(width).into()))
+        .child(child)
+        .into_any_element()
 }
 
 pub fn demo(
@@ -167,18 +176,20 @@ pub fn demo(
             .item(BreadcrumbItem::new("library", "Library"))
             .item(BreadcrumbItem::new("file", "Document").current(true))
             .into_any_element(),
-        "accordion" => Accordion::new("s")
-            .item(AccordionItem::new(
-                "one",
-                "What is Fluent GPUI?",
-                Text::new("A Fluent 2 component library for GPUI."),
-            ))
-            .item(AccordionItem::new(
-                "two",
-                "How do I use it?",
-                Text::new("Compose components in a Render implementation."),
-            ))
-            .into_any_element(),
+        "accordion" => sized(
+            440.0,
+            Accordion::new("s")
+                .item(AccordionItem::new(
+                    "one",
+                    "What is Fluent GPUI?",
+                    Text::new("A Fluent 2 component library for GPUI."),
+                ))
+                .item(AccordionItem::new(
+                    "two",
+                    "How do I use it?",
+                    Text::new("Compose components in a Render implementation."),
+                )),
+        ),
         "nav" => Nav::new("s")
             .default_selected_value("home")
             .item(NavItem::new("home", "Home"))
@@ -241,63 +252,73 @@ pub fn demo(
                     .button(ToolbarButton::new("b4").label("Link")),
             )
             .into_any_element(),
-        "tree" => Tree::new("s")
-            .node(
-                TreeNode::new("src", "src")
-                    .expanded(true)
-                    .child(TreeNode::new("main", "main.rs"))
-                    .child(TreeNode::new("lib", "lib.rs")),
-            )
-            .node(TreeNode::new("tests", "tests"))
-            .into_any_element(),
-        "list" => List::new("s")
-            .item(ListItem::new("one", "Design tokens").secondary_text("Fluent 2"))
-            .item(ListItem::new("two", "Components").secondary_text("60+"))
-            .item(ListItem::new("three", "Themes").secondary_text("Light / Dark"))
-            .into_any_element(),
-        "table" => Table::new("s")
-            .column(TableColumn::new("name", "Name").sortable(true))
-            .column(TableColumn::new("role", "Role"))
-            .row(
-                TableRow::new("ada")
-                    .cell("Ada Lovelace")
-                    .cell("Mathematician"),
-            )
-            .row(
-                TableRow::new("grace")
-                    .cell("Grace Hopper")
-                    .cell("Rear Admiral"),
-            )
-            .into_any_element(),
-        "overflow" => Overflow::new("s")
-            .padding(10.0)
-            .item(OverflowItem::new("cut", "Cut"))
-            .item(OverflowItem::new("copy", "Copy"))
-            .item(OverflowItem::new("paste", "Paste"))
-            .item(OverflowItem::new("undo", "Undo"))
-            .item(OverflowItem::new("redo", "Redo"))
-            .into_any_element(),
-        "carousel" => Carousel::new("s")
-            .group_size(1)
-            .card(
-                CarouselCard::new().child(
-                    div()
-                        .p_6()
-                        .rounded_lg()
-                        .bg(hsla(0.58, 0.5, 0.85))
-                        .child("Slide 1"),
+        "tree" => sized(
+            360.0,
+            Tree::new("s")
+                .node(
+                    TreeNode::new("src", "src")
+                        .expanded(true)
+                        .child(TreeNode::new("main", "main.rs"))
+                        .child(TreeNode::new("lib", "lib.rs")),
+                )
+                .node(TreeNode::new("tests", "tests")),
+        ),
+        "list" => sized(
+            360.0,
+            List::new("s")
+                .item(ListItem::new("one", "Design tokens").secondary_text("Fluent 2"))
+                .item(ListItem::new("two", "Components").secondary_text("60+"))
+                .item(ListItem::new("three", "Themes").secondary_text("Light / Dark")),
+        ),
+        "table" => sized(
+            440.0,
+            Table::new("s")
+                .column(TableColumn::new("name", "Name").sortable(true))
+                .column(TableColumn::new("role", "Role"))
+                .row(
+                    TableRow::new("ada")
+                        .cell("Ada Lovelace")
+                        .cell("Mathematician"),
+                )
+                .row(
+                    TableRow::new("grace")
+                        .cell("Grace Hopper")
+                        .cell("Rear Admiral"),
                 ),
-            )
-            .card(
-                CarouselCard::new().child(
-                    div()
-                        .p_6()
-                        .rounded_lg()
-                        .bg(hsla(0.3, 0.5, 0.85))
-                        .child("Slide 2"),
+        ),
+        "overflow" => sized(
+            260.0,
+            Overflow::new("s")
+                .padding(10.0)
+                .item(OverflowItem::new("cut", "Cut"))
+                .item(OverflowItem::new("copy", "Copy"))
+                .item(OverflowItem::new("paste", "Paste"))
+                .item(OverflowItem::new("undo", "Undo"))
+                .item(OverflowItem::new("redo", "Redo")),
+        ),
+        "carousel" => sized(
+            400.0,
+            Carousel::new("s")
+                .group_size(1)
+                .card(
+                    CarouselCard::new().child(
+                        div()
+                            .p_6()
+                            .rounded_lg()
+                            .bg(hsla(0.58, 0.5, 0.85))
+                            .child("Slide 1"),
+                    ),
+                )
+                .card(
+                    CarouselCard::new().child(
+                        div()
+                            .p_6()
+                            .rounded_lg()
+                            .bg(hsla(0.3, 0.5, 0.85))
+                            .child("Slide 2"),
+                    ),
                 ),
-            )
-            .into_any_element(),
+        ),
         "menu-grid" => MenuGrid::new("s")
             .group(
                 MenuGridGroup::new("Edit")

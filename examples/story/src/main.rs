@@ -76,33 +76,37 @@ impl Render for StoryRoot {
                             .flex()
                             .flex_col()
                             .style_with(|s| {
-                                s.size.width = Some(gpui::relative(1.0).into());
+                                s.min_size.width = Some(px(320.0).into());
                                 s.max_size.width = Some(px(760.0).into());
-                                s.gap = gap_refinement(6.0, 0.0);
-                            })
-                            .child(Text::new(title).size(TextSize::S600))
-                            .child(
-                                Text::new(format!("WASM story · {}", self.slug))
-                                    .size(TextSize::S200)
-                                    .color(theme.colors.neutral_foreground_3.hsla()),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .style_with(move |s| {
-                                s.size.width = Some(gpui::relative(1.0).into());
-                                s.max_size.width = Some(px(760.0).into());
-                                s.padding = padding_refinement(24.0, 24.0);
                                 s.gap = gap_refinement(16.0, 0.0);
-                                s.background =
-                                    Some(theme.colors.neutral_background_1.hsla().into());
-                                s.corner_radii = corners_refinement(8.0);
-                                s.border_widths = border_refinement(1.0);
-                                s.border_color = Some(theme.colors.neutral_stroke_2.hsla());
                             })
-                            .child(body),
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .style_with(|s| s.gap = gap_refinement(6.0, 0.0))
+                                    .child(Text::new(title).size(TextSize::S600))
+                                    .child(
+                                        Text::new(format!("WASM story · {}", self.slug))
+                                            .size(TextSize::S200)
+                                            .color(theme.colors.neutral_foreground_3.hsla()),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .style_with(move |s| {
+                                        s.padding = padding_refinement(24.0, 24.0);
+                                        s.gap = gap_refinement(16.0, 0.0);
+                                        s.background =
+                                            Some(theme.colors.neutral_background_1.hsla().into());
+                                        s.corner_radii = corners_refinement(8.0);
+                                        s.border_widths = border_refinement(1.0);
+                                        s.border_color = Some(theme.colors.neutral_stroke_2.hsla());
+                                    })
+                                    .child(body),
+                            ),
                     ),
             );
 

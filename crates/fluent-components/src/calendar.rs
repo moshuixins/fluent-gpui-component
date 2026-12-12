@@ -60,8 +60,14 @@ impl CalendarDate {
 
     /// 本地“今天”。gpui 没有时区库,这里用 UTC 日期。
     pub fn today() -> Self {
+        #[cfg(not(target_family = "wasm"))]
         let days = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| (duration.as_secs() / 86_400) as i64)
+            .unwrap_or(0);
+        #[cfg(target_family = "wasm")]
+        let days = web_time::SystemTime::now()
+            .duration_since(web_time::UNIX_EPOCH)
             .map(|duration| (duration.as_secs() / 86_400) as i64)
             .unwrap_or(0);
         let (year, month, day) = civil_from_days(days);
