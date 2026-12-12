@@ -20,7 +20,8 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    Calendar, CalendarDate, CalendarLayout, Carousel, DatePickerAlign, DatePickerPosition,
+    Calendar, CalendarDate, CalendarLayout, CalendarView, Carousel, DatePickerAlign,
+    DatePickerPosition,
     DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
     ListItem, Menu, MenuGrid, MenuGridGroup, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
     TimePicker,
@@ -3252,4 +3253,68 @@ fn date_picker_custom_text_field_and_calendar_props(cx: &mut TestAppContext) {
         cx.debug_bounds("calendar-close").is_some(),
         "calendar_props can customize the inner Calendar"
     );
+}
+
+#[gpui::test]
+fn calendar_month_cells_respect_min_max(cx: &mut TestAppContext) {
+    cx.update(init);
+    let navigations = Rc::new(RefCell::new(Vec::new()));
+    let navigations_for_view = navigations.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct MonthBoundsHarness {
+            navigations: Rc<RefCell<Vec<CalendarDate>>>,
+        }
+        impl Render for MonthBoundsHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let navigations = self.navigations.clone();
+                div().size_full().child(
+                    Calendar::new("calendar-month-bounds-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_displayed_date(calendar_date(2026, 12, 12))
+                        .default_view(CalendarView::Month)
+                        .min_date(calendar_date(2026, 3, 15))
+                        .max_date(calendar_date(2026, 9, 10))
+                        .all_focusable(true)
+                        .on_navigate_date(move |date, _, _| {
+                            navigations.borrow_mut().push(date)
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(move |_| MonthBoundsHarness {
+            navigations: navigations_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-month-grid").is_some());
+
+    let january = cx
+        .debug_bounds("calendar-month-1")
+        .expect("January cell");
+    cx.simulate_click(january.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        navigations.borrow().is_empty(),
+        "months fully before minDate cannot be selected"
+    );
+    assert!(cx.debug_bounds("calendar-month-grid").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        navigations.borrow().is_empty(),
+        "Enter on a disabled month cannot navigate"
+    );
+
+    let september = cx
+        .debug_bounds("calendar-month-9")
+        .expect("September cell");
+    cx.simulate_click(september.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        navigations.borrow().last(),
+        Some(&calendar_date(2026, 9, 1)),
+        "enabled months still navigate and return to the day grid"
+    );
+    assert!(cx.debug_bounds("calendar-day-2026-09-01").is_some());
 }

@@ -1969,23 +1969,29 @@ fn build_month_grid(
             let is_current =
                 today.year == displayed.year && today.month == month;
             let is_focus = month == focus_month;
+            let month_date =
+                CalendarDate::new(displayed.year, month, 1).unwrap_or(displayed);
+            let enabled = ctx.month_in_bounds(month_date);
+            let can_focus = enabled || ctx.all_focusable;
             let focus = month_focus(month, window, cx);
-            let focus = focus.tab_stop(is_focus || ctx.all_focusable);
+            let focus = focus.tab_stop((is_focus || ctx.all_focusable) && can_focus);
             let ctx_for_mouse = ctx.clone();
             let ctx_for_click = ctx.clone();
+            let ctx_for_disabled = ctx.clone();
             let focus_for_mouse = focus.clone();
             let focus_for_click = focus.clone();
+            let focus_for_disabled = focus.clone();
             let hover_bg = colors.brand_background_2;
             let focus_color = colors.stroke_focus_2;
             let selected_bg = colors.brand_background_2;
             let current_bg = colors.brand_background;
-            let cell = div()
+            let mut cell = div()
                 .id(ElementId::Name(
                     format!("{id}-calendar-month-{month}").into(),
                 ))
                 .debug_selector(move || format!("calendar-month-{month}"))
                 .track_focus(&focus)
-                .tab_stop(is_focus || ctx.all_focusable)
+                .tab_stop((is_focus || ctx.all_focusable) && can_focus)
                 .role(Role::GridCell)
                 .aria_label(format!("{} {}", ctx.strings.month(month), displayed.year))
                 .aria_selected(is_selected)
@@ -1998,40 +2004,54 @@ fn build_month_grid(
                     s.corner_radii = corners_refinement(radius);
                     s.border_widths = border_refinement(2.0);
                     s.border_color = Some(Color::TRANSPARENT.hsla());
-                    if is_selected && highlight_selected {
+                    if enabled && is_selected && highlight_selected {
                         s.background = Some(selected_bg.hsla().into());
                     }
-                    if is_current && highlight_current {
+                    if enabled && is_current && highlight_current {
                         s.background = Some(current_bg.hsla().into());
                     }
-                })
-                .hover(move |mut s| {
-                    s.background = Some(hover_bg.hsla().into());
-                    s
-                })
-                .focus_visible(move |mut s| {
-                    s.border_color = Some(focus_color.hsla());
-                    s
-                })
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    focus_for_mouse.focus(window, cx);
-                    ctx_for_mouse.state.borrow_mut().focus_month = month;
-                    window.refresh();
-                })
-                .on_click(move |_, window, cx| {
-                    focus_for_click.focus(window, cx);
-                    let target = CalendarDate::new(displayed.year, month, 1)
-                        .unwrap_or(displayed);
-                    ctx_for_click.set_displayed(target, window, cx);
-                    {
-                        let mut state = ctx_for_click.state.borrow_mut();
-                        state.pending_focus = Some(target);
-                        state.pending_grid = PendingGrid::Day;
-                    }
-                    ctx_for_click.set_view(CalendarView::Day, window, cx);
-                })
-                .child(
+                });
+            if enabled {
+                cell = cell
+                    .hover(move |mut s| {
+                        s.background = Some(hover_bg.hsla().into());
+                        s
+                    })
+                    .focus_visible(move |mut s| {
+                        s.border_color = Some(focus_color.hsla());
+                        s
+                    })
+                    .cursor_pointer()
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        focus_for_mouse.focus(window, cx);
+                        ctx_for_mouse.state.borrow_mut().focus_month = month;
+                        window.refresh();
+                    })
+                    .on_click(move |_, window, cx| {
+                        focus_for_click.focus(window, cx);
+                        let target = CalendarDate::new(displayed.year, month, 1)
+                            .unwrap_or(displayed);
+                        ctx_for_click.set_displayed(target, window, cx);
+                        {
+                            let mut state = ctx_for_click.state.borrow_mut();
+                            state.pending_focus = Some(target);
+                            state.pending_grid = PendingGrid::Day;
+                        }
+                        ctx_for_click.set_view(CalendarView::Day, window, cx);
+                    });
+            } else if ctx.all_focusable {
+                cell = cell
+                    .focus_visible(move |mut s| {
+                        s.border_color = Some(focus_color.hsla());
+                        s
+                    })
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        focus_for_disabled.focus(window, cx);
+                        ctx_for_disabled.state.borrow_mut().focus_month = month;
+                        window.refresh();
+                    });
+            }
+            cell = cell.child(
                     div()
                         .font_family(family)
                         .text_size(px(12.0))
@@ -2042,7 +2062,9 @@ fn build_month_grid(
                             gpui::FontWeight::NORMAL
                         })
                         .text_color(
-                            if is_current && highlight_current {
+                            if !enabled {
+                                colors.neutral_foreground_disabled
+                            } else if is_current && highlight_current {
                                 colors.neutral_foreground_on_brand
                             } else {
                                 colors.neutral_foreground_1
@@ -2051,6 +2073,11 @@ fn build_month_grid(
                         )
                         .child(ctx.strings.month(month).clone()),
                 );
+            let cell: AnyElement = if enabled {
+                cell.into_any_element()
+            } else {
+                cell.a11y_disabled(true).into_any_element()
+            };
             row_el = row_el.child(cell);
         }
         grid = grid.child(row_el);
@@ -2081,6 +2108,9 @@ fn handle_month_key(
             let displayed = ctx.state.borrow().displayed;
             let target = CalendarDate::new(displayed.year, current, 1)
                 .unwrap_or(displayed);
+            if !ctx.month_in_bounds(target) {
+                return;
+            }
             ctx.set_displayed(target, window, cx);
             {
                 let mut state = ctx.state.borrow_mut();

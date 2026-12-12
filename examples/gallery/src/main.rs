@@ -1322,6 +1322,8 @@ impl Gallery {
                     Calendar::new("calendar-demo")
                         .today(CalendarDate::new(2026, 12, 12).unwrap())
                         .default_value(CalendarDate::new(2026, 12, 12).unwrap())
+                        .min_date(CalendarDate::new(2026, 3, 15).unwrap())
+                        .max_date(CalendarDate::new(2026, 9, 10).unwrap())
                         .layout(CalendarLayout::Auto)
                         .on_select_date(|_, _, _, _| {})
                         .into_any_element(),
