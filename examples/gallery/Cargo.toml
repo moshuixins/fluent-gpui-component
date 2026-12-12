@@ -14,6 +14,10 @@ fluent-components = { workspace = true }
 gpui = { workspace = true }
 gpui_platform = { package = "gpui-fast-platform", version = "0.1.22" }
 
+[features]
+# 打包完整 Fluent 图标集(默认只含核心子集)。
+full-icons = ["fluent-components/full-icons"]
+
 [lints]
 workspace = true
 

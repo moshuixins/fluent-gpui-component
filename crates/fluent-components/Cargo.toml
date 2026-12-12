@@ -9,7 +9,12 @@ rust-version.workspace = true
 [dependencies]
 fluent-tokens = { workspace = true }
 fluent-base = { workspace = true }
+fluent-icons = { workspace = true }
 gpui = { workspace = true }
+
+[features]
+# 转发完整图标集；默认只嵌入组件内部使用的核心图标。
+full-icons = ["fluent-icons/full"]
 
 [dev-dependencies]
 # 键盘与焦点行为需要 GPUI 的测试运行时才能模拟真实按键。

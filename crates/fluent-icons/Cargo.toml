@@ -1,0 +1,18 @@
+[package]
+name = "fluent-icons"
+description = "Fluent System Icons with on-demand embedding"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[features]
+# 编译完整图标集（3025 个名称、约 2 万个 regular/filled 资源）。
+full = []
+
+[build-dependencies]
+flate2 = "1"
+
+[lints]
+workspace = true

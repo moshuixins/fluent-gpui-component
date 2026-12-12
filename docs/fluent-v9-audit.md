@@ -15,7 +15,7 @@
 验证基线:
 
 - 115 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
-- 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
+- 50 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-icons 4 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
 
@@ -141,7 +141,7 @@
 | 无 `aria-multiselectable` | Tree 多选 | 根 `role=Tree` 无法标注 multiselectable;每行复选框以 `role=CheckBox` + toggled 暴露 | 否 |
 | 无 HTML `<input type>` 语义 | TextInput email/number/search/tel/url | 仅暴露语义类型与 `TextInputType`;password 使用 gpui-base masked,无浏览器原生键盘/校验 UI | 否 |
 | 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
-| 完整图标集 | 全部组件 | 内置 17 个常用 16px regular/filled Fluent System Icons;其余图标通过各组件 icon 槽注入 | 否(按需扩展) |
+| 完整图标集 | 全部组件 | `fluent-icons` 打包完整 3025 个名称;默认只嵌入 17 个核心图标,`full` feature 或 `FLUENT_ICONS` 按需嵌入 | 否(已支持) |
 | gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |
 | 无 text-justify | Text | `align=justify` 降级为 start | 否 |
 | `flex_wrap` 不收缩父容器 | Gallery 中长行 | gallery 手动分行 | 否 |
@@ -173,7 +173,7 @@
 | `Tree` | 根节点 `aria-multiselectable` | gpui 平台限制 | 无该 aria 属性;每行 CheckBox + toggled 暴露 |
 | `TextInput` / `SearchBox` | 浏览器原生 input type 语义/校验 UI | gpui 平台限制 | 仅暴露 `TextInputType`;password 走 gpui-base masked |
 | `Progress` / `Skeleton` / `Spinner` | 渐变/扫光/SVG 弧 | gpui 平台限制 | canvas + 渐变近似,视觉等价 |
-| 多个组件 | 完整 Fluent 图标集 | 已缩小为资源范围 | 内置常用子集;完整图标由调用方注入,不再使用文字字形 |
+| 多个组件 | 完整 Fluent 图标集 | 已支持 | 完整图标随 `fluent-icons` 打包,按需嵌入;组件内置图标已全部换成 SVG |
 | `DatePicker` | `mountNode` | gpui 平台限制 | 无 DOM portal;Popover 本身是独立 popup 窗口 |
 | `TimePicker` | `dateAnchor` | API 模型不适用 | 本库 TimePicker 仅有时间模型,无日期可锚定 |
 | `OtpInput` | 与 Fluent 参数一一对应 | API 模型不适用 | Fluent v9 无 OtpInput,按输入框规则自定 |

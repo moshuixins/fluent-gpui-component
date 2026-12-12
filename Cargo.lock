@@ -1489,8 +1489,16 @@ name = "fluent-components"
 version = "0.1.0"
 dependencies = [
  "fluent-base",
+ "fluent-icons",
  "fluent-tokens",
  "gpui-fast",
+]
+
+[[package]]
+name = "fluent-icons"
+version = "0.1.0"
+dependencies = [
+ "flate2",
 ]
 
 [[package]]

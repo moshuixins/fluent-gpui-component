@@ -1,6 +1,0 @@
-Fluent System Icons
-https://github.com/microsoft/fluentui-system-icons
-Commit: e4d15eae757a9b04c9b22186c0b1806f7a7134cc
-License: MIT
-
-Only the 16px regular/filled icons used by fluent-components are vendored here.

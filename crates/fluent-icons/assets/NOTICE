@@ -1,0 +1,7 @@
+Fluent System Icons
+https://github.com/microsoft/fluentui-system-icons
+Source package: @fluentui/svg-icons@1.1.348
+License: MIT
+
+The vendored archive contains the official regular/filled SVG set.
+Only icons selected at build time are extracted into the output directory.
