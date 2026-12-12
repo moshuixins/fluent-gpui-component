@@ -29,7 +29,7 @@ use fluent_components::{
     TimePicker,
     ListSelectionMode,
     Overflow,
-    OverflowAxis, OverflowChange, OverflowDirection, OverflowHandle, OverflowItem, Rating, Select, Table, TableColumn, TableRow,
+    OverflowAxis, OverflowChange, OverflowDirection, OverflowHandle, OverflowItem, Rating, Select, Table, TableColumn, TableRow, TableSort,
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
@@ -5125,4 +5125,164 @@ fn carousel_auto_group_size_is_one_for_full_width_cards(cx: &mut TestAppContext)
         "cards that fill the viewport stay one per page"
     );
     assert!(cx.debug_bounds("carousel-nav-5").is_none());
+}
+
+// ---------------------------------------------------------------------------
+// Table:列宽拖拽与列重排
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn table_resizes_columns_by_dragging_the_edge(cx: &mut TestAppContext) {
+    cx.update(init);
+    let resizes = Rc::new(RefCell::new(Vec::<(gpui::SharedString, f32)>::new()));
+    let resizes_for_view = resizes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct ResizeHarness {
+            resizes: Rc<RefCell<Vec<(gpui::SharedString, f32)>>>,
+        }
+        impl Render for ResizeHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let resizes = self.resizes.clone();
+                div().style_with(|s| s.size.width = Some(px(400.0).into())).child(
+                    Table::new("table-resize")
+                        .height(200.0)
+                        .resizable_columns(true)
+                        .column(TableColumn::new("a", "A").width(100.0))
+                        .column(TableColumn::new("b", "B").width(100.0))
+                        .row(
+                            TableRow::new("r1")
+                                .cell(div().child("a1"))
+                                .cell(div().child("b1")),
+                        )
+                        .on_column_resize(move |id, width, _, _| {
+                            resizes.borrow_mut().push((id.clone(), width));
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| ResizeHarness {
+            resizes: resizes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let handle = cx
+        .debug_bounds("table-resize-a")
+        .expect("column A resize handle");
+    cx.simulate_mouse_down(handle.center(), MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(
+        gpui::point(handle.center().x + px(40.0), handle.center().y),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    cx.simulate_mouse_up(
+        gpui::point(handle.center().x + px(40.0), handle.center().y),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let last = resizes.borrow().last().cloned().expect("resize callback");
+    assert_eq!(last.0.as_ref(), "a");
+    assert!(
+        (last.1 - 140.0).abs() < 0.75,
+        "dragging 40px widens column A to 140: {}",
+        last.1
+    );
+    let head_a = cx.debug_bounds("table-head-a").expect("head A");
+    let head_b = cx.debug_bounds("table-head-b").expect("head B");
+    let cell_a = cx.debug_bounds("table-cell-r1-a").expect("cell A");
+    assert!(
+        (head_a.size.width.as_f32() - 140.0).abs() < 0.75,
+        "header A follows the new width"
+    );
+    assert!(
+        (cell_a.size.width.as_f32() - 140.0).abs() < 0.75,
+        "cells follow the new width"
+    );
+    assert!(
+        (head_b.size.width.as_f32() - 100.0).abs() < 0.75,
+        "column B keeps its width"
+    );
+}
+
+#[gpui::test]
+fn table_reorders_columns_by_dragging_the_header(cx: &mut TestAppContext) {
+    cx.update(init);
+    let reorders = Rc::new(RefCell::new(Vec::<Vec<gpui::SharedString>>::new()));
+    let sorts = Rc::new(RefCell::new(Vec::new()));
+    let reorders_for_view = reorders.clone();
+    let sorts_for_view = sorts.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct ReorderHarness {
+            reorders: Rc<RefCell<Vec<Vec<gpui::SharedString>>>>,
+            sorts: Rc<RefCell<Vec<Option<TableSort>>>>,
+        }
+        impl Render for ReorderHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let reorders = self.reorders.clone();
+                let sorts = self.sorts.clone();
+                div().style_with(|s| s.size.width = Some(px(400.0).into())).child(
+                    Table::new("table-reorder")
+                        .height(200.0)
+                        .reorderable_columns(true)
+                        .column(TableColumn::new("a", "A").width(100.0).sortable(true))
+                        .column(TableColumn::new("b", "B").width(100.0))
+                        .column(TableColumn::new("c", "C").width(100.0))
+                        .row(
+                            TableRow::new("r1")
+                                .cell(div().child("a1"))
+                                .cell(div().child("b1"))
+                                .cell(div().child("c1")),
+                        )
+                        .on_column_reorder(move |order, _, _| {
+                            reorders.borrow_mut().push(order.to_vec());
+                        })
+                        .on_sort_change(move |sort, _, _| {
+                            sorts.borrow_mut().push(sort);
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| ReorderHarness {
+            reorders: reorders_for_view,
+            sorts: sorts_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let head_a = cx.debug_bounds("table-head-a").expect("head A");
+    let head_c = cx.debug_bounds("table-head-c").expect("head C");
+    cx.simulate_mouse_down(head_a.center(), MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(
+        head_c.center(),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    cx.simulate_mouse_up(head_c.center(), MouseButton::Left, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    assert_eq!(
+        reorders.borrow().last().cloned(),
+        Some(vec![
+            gpui::SharedString::from("b"),
+            gpui::SharedString::from("c"),
+            gpui::SharedString::from("a")
+        ]),
+        "dragging A over C moves it to the end"
+    );
+    assert!(
+        sorts.borrow().is_empty(),
+        "a reorder drag must not trigger sorting"
+    );
+    let head_b = cx.debug_bounds("table-head-b").expect("head B");
+    let head_a = cx.debug_bounds("table-head-a").expect("head A");
+    let head_c = cx.debug_bounds("table-head-c").expect("head C");
+    assert!(
+        head_b.origin.x < head_c.origin.x && head_c.origin.x < head_a.origin.x,
+        "headers render in the new order"
+    );
+    assert!(cx.debug_bounds("table-cell-r1-a").is_some());
 }
