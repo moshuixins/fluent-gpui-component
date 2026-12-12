@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 113 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 114 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查

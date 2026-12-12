@@ -2790,6 +2790,60 @@ fn date_picker_inline_popup_renders_below_field(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn date_picker_forwards_custom_calendar_strings(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct StringsHarness;
+        impl Render for StringsHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let strings = CalendarStrings {
+                    week_number_format_string: "DPW{0}".into(),
+                    selected_date_format_string: "DPSEL {0}".into(),
+                    today_date_format_string: "DPTOD {0}".into(),
+                    year_picker_header_aria_label: "DPY {0}".into(),
+                    ..CalendarStrings::default()
+                };
+                div().size_full().child(
+                    DatePicker::new("date-picker-strings-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_value(calendar_date(2026, 12, 12))
+                        .initial_picker_date(calendar_date(2026, 12, 12))
+                        .inline_popup(true)
+                        .show_week_numbers(true)
+                        .strings(strings),
+                )
+            }
+        }
+        Root::new(cx.new(|_| StringsHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("date-picker").expect("date picker field");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.simulate_accessibility_activation();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree is captured");
+    assert!(
+        json.contains("DPY December 2026"),
+        "DatePicker forwards custom header strings: {json}"
+    );
+    assert!(
+        json.contains("DPSEL December 12, 2026"),
+        "DatePicker forwards selected-date strings: {json}"
+    );
+    assert!(
+        json.contains("DPTOD December 12, 2026"),
+        "DatePicker forwards today strings: {json}"
+    );
+    assert!(
+        json.contains("DPW"),
+        "DatePicker forwards week-number strings: {json}"
+    );
+}
+
+#[gpui::test]
 fn date_picker_blur_validates_required_and_invalid(cx: &mut TestAppContext) {
     struct BlurHarness {
         errors: Rc<RefCell<Vec<gpui::SharedString>>>,
