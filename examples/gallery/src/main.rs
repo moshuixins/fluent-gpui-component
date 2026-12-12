@@ -26,7 +26,8 @@ use fluent_components::{
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
     LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
     MessageBarIntent, MessageBarLayout,
-    MenuGrid, MenuGridGroup, MenuGridItem, Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow, OverflowItem,
+    MenuGrid, MenuGridGroup, MenuGridItem, Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow,
+    OverflowAxis, OverflowItem,
     Persona, Popover, Rating,
     RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
@@ -1194,6 +1195,23 @@ impl Gallery {
                                     .icon("▥")
                                     .disabled(true),
                             ),
+                    )
+                    .into_any_element(),
+                div()
+                    .style_with(|s| {
+                        s.size.width = Some(px(180.0).into());
+                        s.size.height = Some(px(150.0).into());
+                        s.min_size.width = Some(px(0.0).into());
+                    })
+                    .child(
+                        Overflow::new("overflow-vertical-demo")
+                            .overflow_axis(OverflowAxis::Vertical)
+                            .aria_label("Vertical actions")
+                            .item(OverflowItem::new("ovv-1", "Undo").icon("↶"))
+                            .item(OverflowItem::new("ovv-2", "Redo").icon("↷"))
+                            .item(OverflowItem::new("ovv-3", "Cut").icon("✂"))
+                            .item(OverflowItem::new("ovv-4", "Copy").icon("⧉"))
+                            .item(OverflowItem::new("ovv-5", "Paste").icon("▤")),
                     )
                     .into_any_element(),
                 div()

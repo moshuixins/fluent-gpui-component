@@ -24,7 +24,7 @@ use fluent_components::{
     TimePicker,
     ListSelectionMode,
     Overflow,
-    OverflowItem, Rating, Select, Table, TableColumn, TableRow,
+    OverflowAxis, OverflowChange, OverflowItem, Rating, Select, Table, TableColumn, TableRow,
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
@@ -1564,13 +1564,16 @@ fn teaching_popover_steps_and_finishes(cx: &mut TestAppContext) {
 
 struct OverflowHarness {
     clicks: Rc<RefCell<Vec<gpui::SharedString>>>,
+    changes: Rc<RefCell<Vec<OverflowChange>>>,
 }
 
 impl Render for OverflowHarness {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let clicks = self.clicks.clone();
+        let changes = self.changes.clone();
         let mut overflow = Overflow::new("overflow-test")
             .minimum_visible(1)
+            .on_overflow_change(move |change, _, _| changes.borrow_mut().push(change))
             .aria_label("Actions");
         for (index, label) in ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]
             .into_iter()
@@ -1597,10 +1600,13 @@ fn px_label(index: usize) -> gpui::SharedString {
 fn overflow_collapses_items_and_menu_selects(cx: &mut TestAppContext) {
     cx.update(init);
     let clicks = Rc::new(RefCell::new(Vec::new()));
+    let changes = Rc::new(RefCell::new(Vec::new()));
     let clicks_for_view = clicks.clone();
+    let changes_for_view = changes.clone();
     let (_, cx) = cx.add_window_view(move |window, cx| {
         let harness = cx.new(move |_| OverflowHarness {
             clicks: clicks_for_view,
+            changes: changes_for_view,
         });
         Root::new(harness, window, cx)
     });
@@ -1612,6 +1618,13 @@ fn overflow_collapses_items_and_menu_selects(cx: &mut TestAppContext) {
             window.draw(cx).clear(cx);
         });
     }
+    cx.run_until_parked();
+    let report = changes.borrow().last().cloned().expect("overflow change report");
+    assert!(report.has_overflow);
+    assert!(
+        report.item_visibility.iter().filter(|(_, visible)| *visible).count() < 5,
+        "onOverflowChange reports hidden items"
+    );
     let more = cx
         .debug_bounds("overflow-more")
         .expect("narrow row shows the overflow button");
@@ -2808,5 +2821,57 @@ fn menu_grid_groups_and_submenu(cx: &mut TestAppContext) {
     assert!(
         clicks.borrow().is_empty(),
         "opening the submenu does not activate the row"
+    );
+}
+
+#[gpui::test]
+fn overflow_vertical_axis_reports_hidden_items(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct VerticalHarness {
+            changes: Rc<RefCell<Vec<OverflowChange>>>,
+        }
+        impl Render for VerticalHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let changes = self.changes.clone();
+                let mut overflow = Overflow::new("overflow-vertical-test")
+                    .overflow_axis(OverflowAxis::Vertical)
+                    .minimum_visible(1)
+                    .on_overflow_change(move |change, _, _| changes.borrow_mut().push(change));
+                for index in 0..5 {
+                    overflow = overflow.item(OverflowItem::new(
+                        format!("vertical-{index}"),
+                        format!("Item {index}"),
+                    ));
+                }
+                div()
+                    .style_with(|s| {
+                        s.size.width = Some(px(200.0).into());
+                        s.size.height = Some(px(170.0).into());
+                    })
+                    .child(overflow)
+            }
+        }
+        let harness = cx.new(move |_| VerticalHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    for _ in 0..5 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("overflow-more").is_some());
+    let report = changes.borrow().last().cloned().expect("vertical report");
+    assert!(report.has_overflow);
+    assert_eq!(report.item_visibility.len(), 5);
+    assert!(
+        report.item_visibility.iter().any(|(_, visible)| !*visible),
+        "vertical overflow hides rows that do not fit the constrained height"
     );
 }
