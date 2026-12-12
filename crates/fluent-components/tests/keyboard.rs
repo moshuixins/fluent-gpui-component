@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::ops::Deref as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use fluent_base::{Root, StyleBuilderExt, init};
+use fluent_base::{InputState, Root, StyleBuilderExt, init};
 use fluent_components::{
     Accordion, AccordionItem, AlertDialog, Avatar, AvatarGroup, AvatarSize, Breadcrumb,
     BreadcrumbItem, Button, CardHeader,
@@ -33,7 +33,7 @@ use fluent_components::{
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
-    Switch, ToastHost, ToastOptions, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
+    Switch, TextInput, TextInputType, ToastHost, ToastOptions, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, InteractiveElement as _, IntoElement, KeyUpEvent,
@@ -5729,5 +5729,86 @@ fn rating_half_star_pointer_and_keyboard(cx: &mut TestAppContext) {
         changes.borrow().last().copied(),
         Some(3.0),
         "keyboard steps by 0.5 in half-star mode"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// TextInput type:password 遮蔽
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn text_input_password_type_masks_without_changing_value(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct TypeHarness {
+        input: gpui::Entity<TextInput>,
+    }
+    impl Render for TypeHarness {
+        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(self.input.clone())
+        }
+    }
+    let state_cell = Rc::new(RefCell::new(None));
+    let state_for_view = state_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| InputState::new(window, cx).default_value("secret"));
+        *state_for_view.borrow_mut() = Some(state.clone());
+        let input = cx.new(|cx| {
+            TextInput::new("text-type-input", state.clone(), cx)
+                .input_type(TextInputType::Password)
+        });
+        let harness = cx.new(|_| TypeHarness { input });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let state = state_cell.borrow().clone().expect("input state");
+    assert!(
+        state.read_with(cx, |state, _| state.presentation().is_masked()),
+        "type=password enables masked rendering"
+    );
+    assert_eq!(
+        state.read_with(cx, |state, _| state.value()),
+        gpui::SharedString::from("secret"),
+        "masking does not alter the stored value"
+    );
+}
+
+#[gpui::test]
+fn text_input_text_type_clears_masking(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct TypeHarness {
+        input: gpui::Entity<TextInput>,
+    }
+    impl Render for TypeHarness {
+        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(self.input.clone())
+        }
+    }
+    let state_cell = Rc::new(RefCell::new(None));
+    let state_for_view = state_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let state = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value("secret")
+                .masked(true)
+        });
+        *state_for_view.borrow_mut() = Some(state.clone());
+        let input = cx.new(|cx| {
+            TextInput::new("text-type-input-unmasked", state.clone(), cx)
+                .input_type(TextInputType::Text)
+        });
+        let harness = cx.new(|_| TypeHarness { input });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let state = state_cell.borrow().clone().expect("input state");
+    assert!(
+        !state.read_with(cx, |state, _| state.presentation().is_masked()),
+        "type=text unmasks a state that was created masked"
+    );
+    assert_eq!(
+        state.read_with(cx, |state, _| state.value()),
+        gpui::SharedString::from("secret")
     );
 }

@@ -19,6 +19,9 @@
 //!
 //! ### 为什么是 Entity 而不是 RenderOnce
 //!
+//! `input_type` 对应 Fluent `type`:password 启用 gpui-base 的字符遮蔽,
+//! 其余类型保留语义标识(gpui 没有浏览器原生键盘/校验)。
+//!
 //! 强调线要跟随焦点变化。焦点是 `InputState` 内部状态,`RenderOnce` 的父级不会
 //! 因为输入框获得焦点而重绘,所以这里用 `observe(&state)` 让组件在状态变化时
 //! 自行重绘。
@@ -35,6 +38,19 @@ use gpui::{
 };
 use fluent_tokens::Duration;
 
+/// 输入类型。对应 Fluent `TextInput` 的 `type`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TextInputType {
+    #[default]
+    Text,
+    Email,
+    Password,
+    Number,
+    Search,
+    Tel,
+    Url,
+}
+
 /// Fluent 输入框。
 pub struct TextInput {
     /// 外层容器 id。**同一窗口内必须唯一** —— 它是输入元素的 id 命名空间边界。
@@ -44,6 +60,7 @@ pub struct TextInput {
     invalid: bool,
     size: ControlSize,
     appearance: InputAppearance,
+    input_type: TextInputType,
     content_before: Option<AnyElement>,
     content_after: Option<AnyElement>,
     /// SearchBox 模式:自动显示搜索图标与清除按钮。
@@ -66,6 +83,7 @@ impl TextInput {
             invalid: false,
             size: ControlSize::Medium,
             appearance: InputAppearance::Outline,
+            input_type: TextInputType::Text,
             content_before: None,
             content_after: None,
             search: false,
@@ -95,6 +113,14 @@ impl TextInput {
         self
     }
 
+    /// 输入类型(对应 Fluent `type`)。`Password` 会启用字符遮蔽;
+    /// Email/Number/Search/Tel/Url 保留语义类型,键盘与校验由调用方处理
+    /// (gpui 没有原生 `<input type>` 的浏览器行为)。
+    pub fn input_type(mut self, input_type: TextInputType) -> Self {
+        self.input_type = input_type;
+        self
+    }
+
     /// 输入框左侧内容(图标、前缀)。Fluent 的 `contentBefore`。
     pub fn content_before(mut self, content: impl IntoElement) -> Self {
         self.content_before = Some(content.into_any_element());
@@ -120,6 +146,12 @@ pub(crate) fn render_text_input(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+        let masked = input.input_type == TextInputType::Password;
+        if input.state.read(cx).presentation().is_masked() != masked {
+            input
+                .state
+                .update(cx, |state, cx| state.set_masked(masked, window, cx));
+        }
         let theme = *cx.theme();
         let size = input.size;
         let focused = input.state.read(cx).focus_handle(cx).is_focused(window) && !input.disabled;
@@ -392,6 +424,7 @@ impl SearchBox {
                 invalid: false,
                 size: ControlSize::Medium,
                 appearance: InputAppearance::Outline,
+                input_type: TextInputType::Search,
                 content_before: None,
                 content_after: None,
                 search: true,

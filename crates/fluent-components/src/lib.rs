@@ -145,7 +145,7 @@ pub use teaching_popover::{
 pub use time_picker::{HourCycle, TimeOfDay, TimePicker, TimePickerValidationError};
 pub use toolbar::{Toolbar, ToolbarGroup};
 pub use tree::{Tree, TreeDropPosition, TreeNode, TreeSelectionMode, TreeSize};
-pub use text_input::{SearchBox, TextInput};
+pub use text_input::{SearchBox, TextInput, TextInputType};
 pub use textarea::Textarea;
 pub use toggles::{
     Checkbox, CheckboxShape, CheckboxSize, Checked, LabelPosition, Radio, RadioLabelPosition,

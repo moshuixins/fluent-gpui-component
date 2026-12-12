@@ -335,7 +335,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Rating` | value / defaultValue(f32) / max / step 0.5·1 / size / color(marigold/neutral/brand)/ disabled / readOnly;canvas 星形(空心为 EvenOdd 轮廓),点击按指针横向位置取整或半星,悬停预览、方向键按 step 步进、Home/End;RatingDisplay 按 value 小数比例裁剪填充,支持 max/count/compact |
 | `Dropdown` | 组合式下拉:`multiselect` / `clearable` / `OptionGroup` / `Divider`;`selectedOptions` / `defaultSelectedOptions` / `onOptionSelect(optionValue, optionText, selectedOptions)`;单选提交后关闭,多选保持展开;悬停触发器把箭头换成清除按钮 |
 | `Combobox` | 可编辑输入框 + Listbox:appearance × size、`multiselect` / `freeform` / `clearable` / `selectedOptions` / `on_option_select` / `on_change`(文本过滤);Down/Up 移动、Enter 提交、Esc 恢复输入、点击外部关闭;输入用真实 `InputState`,组件按 id 自建缓存 |
-| `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)与 `contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6),hover 底边/描边用对应 token |
+| `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)、`contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6)与 `input_type` text/email/password/number/search/tel/url(password 使用 gpui-base masked 字符遮蔽),hover 底边/描边用对应 token |
 | `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗;`appearance` 同上(无 Textarea 的 underline 限制,SpinButton 官方支持 underline) |
 | `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;新增 `alignContent`(start/end 侧线限制 8px);纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
 | `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
@@ -460,7 +460,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 96 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 98 个集成测试覆盖。
 
 ### 已知限制
 

@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 96 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 98 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -39,7 +39,7 @@
 
 | 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
 |---|---|---|---|---|---|
-| `TextInput` | ✅ | appearance 四档、size、disabled、invalid、contentBefore/After、InputState | 1px 描边 + 更深底边、聚焦 2px 品牌底边 | 底边 200ms 从中心展开;IME/选区/撤销复用 gpui-base | 未暴露 `type`(password/email 等);glyph 图标 |
+| `TextInput` | ✅ | appearance 四档、size、disabled、invalid、contentBefore/After、InputState、type text/email/password/number/search/tel/url | 1px 描边 + 更深底边、聚焦 2px 品牌底边;password 字符遮蔽 | 底边 200ms 从中心展开;IME/选区/撤销复用 gpui-base;type=password/text 切换即时生效 | glyph 图标 |
 | `SearchBox` | ✅ | 复用 TextInput + search 图标/清除 | Fluent SearchBox padding/图标 | 输入过滤由调用方 | 图标为字形 |
 | `Textarea` | ✅ | size、appearance、min/maxHeight、invalid | 40/52/64 与 200/260/320 | 同 Input | Fluent 本身无 underline 外观 |
 | `NumberInput` / `SpinButton` | ✅ | min/max/step/value/default/onChange、size、appearance、disabled | 右侧 24px 步进列、半高按钮 | 键盘 Up/Down/Page、长按步进 | `SpinButton` 为 `NumberInput` 别名 |
@@ -138,6 +138,7 @@
 | 无 tooltip 受控/定位 API | Tooltip | hover 驱动、自动上下方定位、showDelay 可配;不暴露 visible/onVisibleChange/hideDelay/positioning | 否 |
 | gpui `GridTemplate` 仅支持等宽 `repeat` | CardHeader | 无法表达 `min-content 1fr min-content`;用列语义等价的三列 flex(图片固定列 + 文字列 1fr + action 固定列,12px margin,行距 0) | 否(视觉等价) |
 | 无 `aria-multiselectable` | Tree 多选 | 根 `role=Tree` 无法标注 multiselectable;每行复选框以 `role=CheckBox` + toggled 暴露 | 否 |
+| 无 HTML `<input type>` 语义 | TextInput email/number/search/tel/url | 仅暴露语义类型与 `TextInputType`;password 使用 gpui-base masked,无浏览器原生键盘/校验 UI | 否 |
 | 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
 | 无图标组件 | Tooltip/菜单/Field/InfoLabel/Avatar 等 | 使用 ✓、●、▾、⋯、⌕、ⓘ 等字形 | 否 |
 | gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |
