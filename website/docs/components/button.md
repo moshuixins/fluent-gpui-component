@@ -5,7 +5,7 @@ description: 支持 appearance × color × shape × size 的按钮。
 
 # Button
 
-<WasmDemo />
+<WasmDemo component="button" />
 
 支持 appearance × color × shape × size 的按钮。
 

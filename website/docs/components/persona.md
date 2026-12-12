@@ -5,7 +5,7 @@ description: 头像 + 多行文本。
 
 # Persona
 
-<WasmDemo />
+<WasmDemo component="persona" />
 
 头像 + 多行文本。
 

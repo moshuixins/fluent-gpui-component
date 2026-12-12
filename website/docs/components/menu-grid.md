@@ -5,7 +5,7 @@ description: 网格菜单与非对称行。
 
 # MenuGrid
 
-<WasmDemo />
+<WasmDemo component="menu-grid" />
 
 网格菜单与非对称行。
 

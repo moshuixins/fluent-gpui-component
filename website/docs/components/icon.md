@@ -5,7 +5,7 @@ description: Fluent System Icons。
 
 # Icon
 
-<WasmDemo />
+<WasmDemo component="icon" />
 
 Fluent System Icons。
 

@@ -5,7 +5,7 @@ description: 开关。
 
 # Switch
 
-<WasmDemo />
+<WasmDemo component="switch" />
 
 开关。
 

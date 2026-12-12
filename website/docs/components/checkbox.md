@@ -5,7 +5,7 @@ description: 三态复选框。
 
 # Checkbox
 
-<WasmDemo />
+<WasmDemo component="checkbox" />
 
 三态复选框。
 

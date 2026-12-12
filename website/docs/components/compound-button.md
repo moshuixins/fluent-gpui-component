@@ -5,7 +5,7 @@ description: 双行文本按钮。
 
 # CompoundButton
 
-<WasmDemo />
+<WasmDemo component="compound-button" />
 
 双行文本按钮。
 

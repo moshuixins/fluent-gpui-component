@@ -5,7 +5,7 @@ description: 虚拟化列表与分组。
 
 # List
 
-<WasmDemo />
+<WasmDemo component="list" />
 
 虚拟化列表与分组。
 

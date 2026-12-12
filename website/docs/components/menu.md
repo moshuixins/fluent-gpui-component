@@ -5,7 +5,7 @@ description: 菜单、子菜单与分组。
 
 # Menu
 
-<WasmDemo />
+<WasmDemo component="menu" />
 
 菜单、子菜单与分组。
 

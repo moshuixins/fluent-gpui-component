@@ -5,7 +5,7 @@ description: 进度条。
 
 # Progress
 
-<WasmDemo />
+<WasmDemo component="progress" />
 
 进度条。
 

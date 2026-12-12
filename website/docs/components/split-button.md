@@ -5,7 +5,7 @@ description: 主操作与菜单两段式按钮。
 
 # SplitButton
 
-<WasmDemo />
+<WasmDemo component="split-button" />
 
 主操作与菜单两段式按钮。
 

@@ -5,7 +5,7 @@ description: 表单标签。
 
 # Label
 
-<WasmDemo />
+<WasmDemo component="label" />
 
 表单标签。
 

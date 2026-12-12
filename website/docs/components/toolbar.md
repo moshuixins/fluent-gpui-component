@@ -5,7 +5,7 @@ description: 工具栏、分组与专用按钮。
 
 # Toolbar
 
-<WasmDemo />
+<WasmDemo component="toolbar" />
 
 工具栏、分组与专用按钮。
 

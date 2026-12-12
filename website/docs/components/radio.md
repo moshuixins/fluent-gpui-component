@@ -5,7 +5,7 @@ description: 单选按钮。
 
 # Radio
 
-<WasmDemo />
+<WasmDemo component="radio" />
 
 单选按钮。
 

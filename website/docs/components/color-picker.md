@@ -5,7 +5,7 @@ description: 颜色选择器与弹出面板。
 
 # ColorPicker
 
-<WasmDemo />
+<WasmDemo component="color-picker" />
 
 颜色选择器与弹出面板。
 

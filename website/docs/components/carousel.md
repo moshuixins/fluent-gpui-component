@@ -5,7 +5,7 @@ description: 轮播与拖拽翻页。
 
 # Carousel
 
-<WasmDemo />
+<WasmDemo component="carousel" />
 
 轮播与拖拽翻页。
 

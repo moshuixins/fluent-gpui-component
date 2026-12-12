@@ -5,7 +5,7 @@ description: 在线状态徽标。
 
 # PresenceBadge
 
-<WasmDemo />
+<WasmDemo component="presence-badge" />
 
 在线状态徽标。
 

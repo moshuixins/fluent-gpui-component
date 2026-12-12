@@ -5,7 +5,7 @@ description: 浮层。
 
 # Popover
 
-<WasmDemo />
+<WasmDemo component="popover" />
 
 浮层。
 

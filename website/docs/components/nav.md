@@ -5,7 +5,7 @@ description: Fluent 导航与分类。
 
 # Nav
 
-<WasmDemo />
+<WasmDemo component="nav" />
 
 Fluent 导航与分类。
 

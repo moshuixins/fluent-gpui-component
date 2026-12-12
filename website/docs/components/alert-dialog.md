@@ -5,7 +5,7 @@ description: 警告对话框。
 
 # AlertDialog
 
-<WasmDemo />
+<WasmDemo component="alert-dialog" />
 
 警告对话框。
 

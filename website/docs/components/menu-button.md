@@ -5,7 +5,7 @@ description: 带下拉指示的按钮。
 
 # MenuButton
 
-<WasmDemo />
+<WasmDemo component="menu-button" />
 
 带下拉指示的按钮。
 

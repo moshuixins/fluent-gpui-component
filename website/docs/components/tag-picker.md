@@ -5,7 +5,7 @@ description: 以 Tag 展示选中项的选择器。
 
 # TagPicker
 
-<WasmDemo />
+<WasmDemo component="tag-picker" />
 
 以 Tag 展示选中项的选择器。
 

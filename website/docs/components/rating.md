@@ -5,7 +5,7 @@ description: 可交互星级评分。
 
 # Rating
 
-<WasmDemo />
+<WasmDemo component="rating" />
 
 可交互星级评分。
 

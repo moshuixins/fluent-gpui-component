@@ -5,7 +5,7 @@ description: 标签。
 
 # Tag
 
-<WasmDemo />
+<WasmDemo component="tag" />
 
 标签。
 

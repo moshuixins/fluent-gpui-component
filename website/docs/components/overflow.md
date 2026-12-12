@@ -5,7 +5,7 @@ description: 自动收纳溢出的项。
 
 # Overflow
 
-<WasmDemo />
+<WasmDemo component="overflow" />
 
 自动收纳溢出的项。
 

@@ -5,7 +5,7 @@ description: 用户头像。
 
 # Avatar
 
-<WasmDemo />
+<WasmDemo component="avatar" />
 
 用户头像。
 

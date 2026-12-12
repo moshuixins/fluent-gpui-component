@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+
+const props = defineProps<{ component: string }>()
 const loaded = ref(false)
-const demoSrc = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/demo/`
+const demoSrc = computed(() => {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+  return `${base}/demo/?component=${encodeURIComponent(props.component)}`
+})
 </script>
 
 <template>
@@ -13,11 +18,11 @@ const demoSrc = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/demo/`
       v-else
       class="wasm-demo-frame"
       :src="demoSrc"
-      title="Fluent GPUI WASM example"
+      :title="`Fluent GPUI ${component} WASM example`"
       loading="lazy"
     ></iframe>
     <p class="wasm-demo-note">
-      完整组件画廊，使用真实 GPUI WebAssembly 渲染；首次加载约 24 MB，之后会由浏览器缓存。
+      本页仅渲染 {{ component }} 的示例，使用真实 GPUI WebAssembly 渲染；首次加载约 24 MB，之后会由浏览器缓存。
     </p>
   </div>
 </template>

@@ -5,7 +5,7 @@ description: 工具提示。
 
 # Tooltip
 
-<WasmDemo />
+<WasmDemo component="tooltip" />
 
 工具提示。
 

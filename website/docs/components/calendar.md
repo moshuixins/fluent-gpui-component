@@ -5,7 +5,7 @@ description: Fluent 日历，支持日/月/年与多种布局。
 
 # Calendar
 
-<WasmDemo />
+<WasmDemo component="calendar" />
 
 Fluent 日历，支持日/月/年与多种布局。
 

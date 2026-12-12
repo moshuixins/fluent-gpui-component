@@ -5,7 +5,7 @@ description: 树形结构、多选与拖拽。
 
 # Tree
 
-<WasmDemo />
+<WasmDemo component="tree" />
 
 树形结构、多选与拖拽。
 

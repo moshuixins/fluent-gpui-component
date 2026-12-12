@@ -5,7 +5,7 @@ description: 可编辑、可过滤的下拉。
 
 # Combobox
 
-<WasmDemo />
+<WasmDemo component="combobox" />
 
 可编辑、可过滤的下拉。
 

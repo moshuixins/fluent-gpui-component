@@ -5,7 +5,7 @@ description: 数据表格；DataGrid 是别名。
 
 # Table
 
-<WasmDemo />
+<WasmDemo component="table" />
 
 数据表格；DataGrid 是别名。
 

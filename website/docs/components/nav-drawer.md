@@ -5,7 +5,7 @@ description: 承载 Nav 的 Drawer。
 
 # NavDrawer
 
-<WasmDemo />
+<WasmDemo component="nav-drawer" />
 
 承载 Nav 的 Drawer。
 

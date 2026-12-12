@@ -5,7 +5,7 @@ description: 一次性验证码输入。
 
 # OtpInput
 
-<WasmDemo />
+<WasmDemo component="otp-input" />
 
 一次性验证码输入。
 

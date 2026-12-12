@@ -5,7 +5,7 @@ description: 单值滑块。
 
 # Slider
 
-<WasmDemo />
+<WasmDemo component="slider" />
 
 单值滑块。
 

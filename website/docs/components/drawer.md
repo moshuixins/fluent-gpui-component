@@ -5,7 +5,7 @@ description: 停靠侧抽屉。
 
 # Drawer
 
-<WasmDemo />
+<WasmDemo component="drawer" />
 
 停靠侧抽屉。
 

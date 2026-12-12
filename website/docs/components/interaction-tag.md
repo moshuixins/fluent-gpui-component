@@ -5,7 +5,7 @@ description: 可交互标签。
 
 # InteractionTag
 
-<WasmDemo />
+<WasmDemo component="interaction-tag" />
 
 可交互标签。
 

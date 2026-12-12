@@ -5,7 +5,7 @@ description: 时间输入与下拉。
 
 # TimePicker
 
-<WasmDemo />
+<WasmDemo component="time-picker" />
 
 时间输入与下拉。
 

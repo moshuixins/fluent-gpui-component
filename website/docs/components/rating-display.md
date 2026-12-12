@@ -5,7 +5,7 @@ description: 只读星级展示。
 
 # RatingDisplay
 
-<WasmDemo />
+<WasmDemo component="rating-display" />
 
 只读星级展示。
 

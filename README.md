@@ -7,7 +7,7 @@ Fluent 2 设计语言的 GPUI 组件库。构建在 [`gpui-fast`](https://crates
 
 组件文档：https://moshuixins.github.io/fluent-gpui-component/
 
-文档站为每个组件提供独立页面，并内嵌按需加载的真实 GPUI WebAssembly 画廊。
+文档站为每个组件提供独立页面，并内嵌该组件的真实 GPUI WebAssembly 示例（`?component=<slug>` 按需路由加载）。
 
 逐组件的 Fluent v9 参数/样式/动画/阴影对照与 gpui 平台限制处理，见
 [docs/fluent-v9-audit.md](docs/fluent-v9-audit.md)。
@@ -502,6 +502,7 @@ Checkbox::new("y").label("同意").label_position(LabelPosition::Before)
 cargo test --workspace        # token 层与 base 层单测,不需要 GPU
 cargo run -p gallery          # 组件展示应用(跟随系统明暗)
 cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
+cargo run -p fluent-story -- calendar  # 单组件 WebAssembly/native 示例(默认 button)
 
 # 图标默认全部可用;最终二进制只保留代码实际引用到的图标。
 ```

@@ -5,7 +5,7 @@ description: 骨架占位。
 
 # Skeleton
 
-<WasmDemo />
+<WasmDemo component="skeleton" />
 
 骨架占位。
 

@@ -5,7 +5,7 @@ description: 卡片与三列 CardHeader。
 
 # Card / CardHeader / CardPreview / CardFooter
 
-<WasmDemo />
+<WasmDemo component="card" />
 
 卡片与三列 CardHeader。
 

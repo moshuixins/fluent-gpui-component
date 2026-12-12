@@ -5,7 +5,7 @@ description: 支持多选、清除与分组的下拉。
 
 # Dropdown
 
-<WasmDemo />
+<WasmDemo component="dropdown" />
 
 支持多选、清除与分组的下拉。
 

@@ -1503,6 +1503,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "fluent-story"
+version = "0.1.0"
+dependencies = [
+ "fluent-base",
+ "fluent-components",
+ "fluent-tokens",
+ "gpui-fast",
+ "gpui-fast-platform",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "fluent-tokens"
 version = "0.1.0"
 dependencies = [

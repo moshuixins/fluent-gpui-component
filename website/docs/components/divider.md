@@ -5,7 +5,7 @@ description: 分隔线。
 
 # Divider
 
-<WasmDemo />
+<WasmDemo component="divider" />
 
 分隔线。
 

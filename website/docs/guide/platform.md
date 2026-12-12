@@ -22,9 +22,9 @@ cargo check -p fluent-components --target wasm32-unknown-unknown
 
 动画和拖拽计时使用与 `BackgroundExecutor::now()` 相同的 `Instant`（wasm 下为 `web_time::Instant`）。
 
-::: warning gallery 的 web 构建
-gallery 依赖的 `gpui-fast-platform` 会拉入 `wasm_thread`，其 nightly feature 在 stable 上会失败。
-需要 nightly 或 `RUSTC_BOOTSTRAP=1`；库本身不受影响。
+::: tip WASM 示例构建
+`examples/story` 与 `examples/gallery` 在 wasm 下关闭 `gpui-fast-platform` 的默认 feature，
+改走 `single_threaded_web()`，避免 `wasm_thread` 的 nightly 要求；库本身不受影响。
 :::
 
 ## 原生平台

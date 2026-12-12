@@ -5,7 +5,7 @@ description: 单选组，方向键循环。
 
 # RadioGroup
 
-<WasmDemo />
+<WasmDemo component="radio-group" />
 
 单选组，方向键循环。
 

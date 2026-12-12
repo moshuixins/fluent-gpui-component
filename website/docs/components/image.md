@@ -5,7 +5,7 @@ description: 带 fit/shape 的图片。
 
 # Image
 
-<WasmDemo />
+<WasmDemo component="image" />
 
 带 fit/shape 的图片。
 

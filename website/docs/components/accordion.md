@@ -5,7 +5,7 @@ description: 可折叠内容面板。
 
 # Accordion
 
-<WasmDemo />
+<WasmDemo component="accordion" />
 
 可折叠内容面板。
 

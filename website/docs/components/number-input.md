@@ -5,7 +5,7 @@ description: 带步进按钮的数字输入，SpinButton 为别名。
 
 # NumberInput
 
-<WasmDemo />
+<WasmDemo component="number-input" />
 
 带步进按钮的数字输入，SpinButton 为别名。
 

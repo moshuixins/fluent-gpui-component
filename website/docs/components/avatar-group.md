@@ -5,7 +5,7 @@ description: 头像叠放、平铺与饼图。
 
 # AvatarGroup
 
-<WasmDemo />
+<WasmDemo component="avatar-group" />
 
 头像叠放、平铺与饼图。
 

@@ -5,7 +5,7 @@ description: 色块单选组。
 
 # SwatchPicker
 
-<WasmDemo />
+<WasmDemo component="swatch-picker" />
 
 色块单选组。
 

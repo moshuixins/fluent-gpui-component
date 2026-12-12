@@ -5,7 +5,7 @@ description: 标签、提示与校验消息的表单容器。
 
 # Field
 
-<WasmDemo />
+<WasmDemo component="field" />
 
 标签、提示与校验消息的表单容器。
 

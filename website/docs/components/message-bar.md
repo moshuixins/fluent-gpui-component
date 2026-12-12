@@ -5,7 +5,7 @@ description: 意图消息条。
 
 # MessageBar
 
-<WasmDemo />
+<WasmDemo component="message-bar" />
 
 意图消息条。
 

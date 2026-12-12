@@ -5,7 +5,7 @@ description: 双拇指区间滑块。
 
 # RangeSlider
 
-<WasmDemo />
+<WasmDemo component="range-slider" />
 
 双拇指区间滑块。
 

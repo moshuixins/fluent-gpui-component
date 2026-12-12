@@ -5,7 +5,7 @@ description: 标签页列表。
 
 # Tabs
 
-<WasmDemo />
+<WasmDemo component="tabs" />
 
 标签页列表。
 

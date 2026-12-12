@@ -5,7 +5,7 @@ description: 带搜索与清除图标的输入框。
 
 # SearchBox
 
-<WasmDemo />
+<WasmDemo component="search-box" />
 
 带搜索与清除图标的输入框。
 

@@ -5,7 +5,7 @@ description: 自绘 Listbox 的下拉选择。
 
 # Select
 
-<WasmDemo />
+<WasmDemo component="select" />
 
 自绘 Listbox 的下拉选择。
 

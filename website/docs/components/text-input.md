@@ -5,7 +5,7 @@ description: Fluent Input 外观的单行文本输入。
 
 # TextInput
 
-<WasmDemo />
+<WasmDemo component="text-input" />
 
 Fluent Input 外观的单行文本输入。
 

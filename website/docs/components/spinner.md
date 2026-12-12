@@ -5,7 +5,7 @@ description: 加载圆环。
 
 # Spinner
 
-<WasmDemo />
+<WasmDemo component="spinner" />
 
 加载圆环。
 

@@ -5,7 +5,7 @@ description: 模态对话框。
 
 # Dialog
 
-<WasmDemo />
+<WasmDemo component="dialog" />
 
 模态对话框。
 

@@ -5,7 +5,7 @@ description: Fluent 字阶文本。
 
 # Text
 
-<WasmDemo />
+<WasmDemo component="text" />
 
 Fluent 字阶文本。
 

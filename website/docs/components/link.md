@@ -5,7 +5,7 @@ description: Fluent 链接。
 
 # Link
 
-<WasmDemo />
+<WasmDemo component="link" />
 
 Fluent 链接。
 

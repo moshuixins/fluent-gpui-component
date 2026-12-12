@@ -5,7 +5,7 @@ description: 数量徽标。
 
 # CounterBadge
 
-<WasmDemo />
+<WasmDemo component="counter-badge" />
 
 数量徽标。
 

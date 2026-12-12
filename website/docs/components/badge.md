@@ -5,7 +5,7 @@ description: 徽标。
 
 # Badge
 
-<WasmDemo />
+<WasmDemo component="badge" />
 
 徽标。
 

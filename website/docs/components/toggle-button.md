@@ -5,7 +5,7 @@ description: 带 checked 状态的切换按钮。
 
 # ToggleButton
 
-<WasmDemo />
+<WasmDemo component="toggle-button" />
 
 带 checked 状态的切换按钮。
 

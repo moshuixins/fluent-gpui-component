@@ -5,7 +5,7 @@ description: Toast 队列与宿主。
 
 # Toast / ToastHost
 
-<WasmDemo />
+<WasmDemo component="toast" />
 
 Toast 队列与宿主。
 

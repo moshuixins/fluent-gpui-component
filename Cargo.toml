@@ -6,6 +6,7 @@ members = [
     "crates/fluent-icons",
     "crates/fluent-components",
     "examples/gallery",
+    "examples/story",
 ]
 
 [workspace.package]

@@ -5,7 +5,7 @@ description: 分步教学浮层。
 
 # TeachingPopover
 
-<WasmDemo />
+<WasmDemo component="teaching-popover" />
 
 分步教学浮层。
 

@@ -5,7 +5,7 @@ description: 标签容器。
 
 # TagGroup
 
-<WasmDemo />
+<WasmDemo component="tag-group" />
 
 标签容器。
 

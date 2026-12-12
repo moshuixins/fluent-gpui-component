@@ -5,7 +5,7 @@ description: 面包屑与溢出菜单。
 
 # Breadcrumb
 
-<WasmDemo />
+<WasmDemo component="breadcrumb" />
 
 面包屑与溢出菜单。
 

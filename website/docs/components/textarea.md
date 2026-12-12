@@ -5,7 +5,7 @@ description: 多行文本输入。
 
 # Textarea
 
-<WasmDemo />
+<WasmDemo component="textarea" />
 
 多行文本输入。
 
