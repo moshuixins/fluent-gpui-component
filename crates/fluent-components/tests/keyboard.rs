@@ -5476,3 +5476,58 @@ fn rating_display_renders_fractional_fill(cx: &mut TestAppContext) {
         "compact mode renders only one star"
     );
 }
+
+// ---------------------------------------------------------------------------
+// List:可变行高
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn list_items_measure_independent_heights(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct HeightListHarness;
+        impl Render for HeightListHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    List::new("list-heights")
+                        .height(240.0)
+                        .item(ListItem::new("a", "Alpha"))
+                        .item(
+                            ListItem::new("b", "Beta")
+                                .secondary_text("Secondary line"),
+                        )
+                        .item(ListItem::new("c", "Gamma").height(72.0)),
+                )
+            }
+        }
+        Root::new(cx.new(|_| HeightListHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let single = cx
+        .debug_bounds("list-item-0")
+        .expect("single-line row");
+    let double = cx
+        .debug_bounds("list-item-1")
+        .expect("two-line row");
+    let explicit = cx
+        .debug_bounds("list-item-2")
+        .expect("explicit-height row");
+    assert!(
+        single.size.height.as_f32() >= 40.0
+            && single.size.height.as_f32() < 48.0,
+        "single-line row keeps the 40px minimum: {}",
+        single.size.height.as_f32()
+    );
+    assert!(
+        double.size.height.as_f32() > single.size.height.as_f32() + 8.0,
+        "secondary text grows the row naturally: {} vs {}",
+        double.size.height.as_f32(),
+        single.size.height.as_f32()
+    );
+    assert!(
+        (explicit.size.height.as_f32() - 72.0).abs() < 0.75,
+        "ListItem::height overrides the measured height"
+    );
+}

@@ -9,19 +9,21 @@
 //! | `on_selection_change` | 选中集合变化 |
 //! | `height` | 虚拟列表视口高度(默认 240) |
 //!
-//! 使用 gpui 的 `uniform_list` 做固定行高虚拟化。整个列表是一个 Tab 停靠点:
-//! Up/Down/Home/End 移动活动行,Enter/Space 切换选中;鼠标点击行同时聚焦、
-//! 设置活动行并切换选中。行高 40,选中 `NeutralBackground1Selected`,
-//! 活动行在列表聚焦时显示 2px 内嵌焦点环。
+//! 使用 gpui 的可变高度 `list` 做虚拟化:每行高度由内容(或
+//! `ListItem::height`)决定,列表状态缓存测量结果;条目内容变化时通过
+//! `remeasure` 重测。整个列表是一个 Tab 停靠点:Up/Down/Home/End 移动
+//! 活动行并滚动到可见区,Enter/Space 切换选中;鼠标点击行同时聚焦、
+//! 设置活动行并切换选中。无显式高度时最小行高 40、上下 padding 8,
+//! 带 secondary text 的行自然更高。
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement, padding_refinement};
 use fluent_tokens::TextRole;
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement,
+    App, ElementId, InteractiveElement, IntoElement, ListAlignment, ParentElement,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
-    prelude::FluentBuilder as _, px, uniform_list,
+    prelude::FluentBuilder as _, px,
 };
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -42,6 +44,7 @@ pub struct ListItem {
     secondary_text: Option<SharedString>,
     icon: Option<SharedString>,
     disabled: bool,
+    height: Option<f32>,
 }
 
 impl ListItem {
@@ -52,6 +55,7 @@ impl ListItem {
             secondary_text: None,
             icon: None,
             disabled: false,
+            height: None,
         }
     }
 
@@ -67,6 +71,12 @@ impl ListItem {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// 显式行高;不设时由内容自然撑开(最小 40,上下 padding 8)。
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = Some(height.max(16.0));
         self
     }
 }
@@ -173,7 +183,6 @@ impl RenderOnce for List {
         let family = theme.font_family;
         let height = self.height;
         let mode = self.selection_mode;
-        let row_height = 40.0;
 
         let state = window
             .use_keyed_state(
@@ -202,12 +211,43 @@ impl RenderOnce for List {
             .clone()
             .unwrap_or_else(|| state.borrow().selected.clone());
 
+        let signature = self.items.iter().fold(self.items.len() as u64, |hash, item| {
+            let mut hash = hash.wrapping_mul(1_099_511_628_211);
+            hash = hash.wrapping_add(item.text.len() as u64);
+            hash = hash.wrapping_mul(31).wrapping_add(item.value.len() as u64);
+            hash = hash.wrapping_add(item.secondary_text.as_ref().map_or(0, |text| text.len()) as u64);
+            hash = hash.wrapping_mul(31).wrapping_add(item.icon.as_ref().map_or(0, |icon| icon.len()) as u64);
+            hash.wrapping_add(item.height.unwrap_or(0.0).to_bits() as u64)
+        });
         let items = Rc::new(self.items);
         let len = items.len();
         {
             let mut state = state.borrow_mut();
             let active = state.active.unwrap_or(0);
             state.active = Some(if len == 0 { 0 } else { active.min(len - 1) });
+        }
+        let list_state = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-list-rows-state", self.id).into()),
+                cx,
+                move |_, _| gpui::ListState::new(len, ListAlignment::Top, px(200.0)),
+            )
+            .read(cx)
+            .clone();
+        let signature_state = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-list-signature", self.id).into()),
+                cx,
+                move |_, _| Rc::new(Cell::new(signature)),
+            )
+            .read(cx)
+            .clone();
+        if list_state.item_count() != len {
+            list_state.reset(len);
+            signature_state.set(signature);
+        } else if signature_state.get() != signature {
+            signature_state.set(signature);
+            list_state.remeasure();
         }
 
         let toggle: ToggleHandler = Rc::new({
@@ -262,108 +302,109 @@ impl RenderOnce for List {
         let list_id = self.id.clone();
         let selected_for_list = selected.clone();
 
-        let list = uniform_list(
-            ElementId::Name(format!("{}-list-rows", self.id).into()),
-            len,
-            move |range, window, _cx| {
-                let focused = focus_for_list.is_focused(window);
-                let active = state_for_list.borrow().active;
-                range
-                    .map(|index| {
-                        let item = &items_for_rows[index];
-                        let selected = selected_for_list.contains(&item.value);
-                        let is_active = focused && active == Some(index);
-                        let click_toggle = toggle_for_list.clone();
-                        let focus_for_press = focus_for_list.clone();
-                        let disabled = item.disabled;
-                        let mut row = div()
-                            .id(ElementId::NamedChild(
-                                Arc::new(ElementId::Name(format!("{list_id}-list").into())),
-                                format!("row-{index}").into(),
-                            ))
-                            .debug_selector(|| "list-item".into())
-                            .role(Role::ListItem)
-                            .aria_label(item.text.clone())
-                            .aria_selected(selected)
-                            .flex()
-                            .items_center()
-                            .style_with(move |s| {
-                                s.size.height = Some(px(row_height).into());
-                                s.padding = padding_refinement(0.0, 12.0);
-                                s.gap = gap_refinement(8.0, 0.0);
-                                s.background = Some(if selected {
-                                    selected_bg.hsla().into()
-                                } else {
-                                    gpui::transparent_black().into()
-                                });
-                                s.text.color = Some(if disabled { disabled_fg } else { fg }.hsla());
-                                if is_active {
-                                    s.box_shadow = Some(vec![gpui::BoxShadow {
-                                        color: focus_color.hsla(),
-                                        offset: gpui::point(px(0.0), px(0.0)),
-                                        blur_radius: px(0.0),
-                                        spread_radius: px(2.0),
-                                        inset: true,
-                                    }]);
-                                }
-                            })
-                            .font_family(family)
-                            .text_size(px(role.size()))
-                            .line_height(px(role.line_height()))
-                            .when(!disabled, |this| {
-                                this.cursor_pointer()
-                                    .hover(move |mut s| {
-                                        if !selected {
-                                            s.background = Some(hover_bg.hsla().into());
-                                        }
-                                        s
-                                    })
-                                    .active(move |mut s| {
-                                        s.background = Some(pressed_bg.hsla().into());
-                                        s
-                                    })
-                                    .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
-                                        focus_for_press.focus(window, cx);
-                                    })
-                                    .on_click(move |_, window, cx| click_toggle(index, window, cx))
-                            });
-                        if let Some(icon) = &item.icon {
-                            row = row.child(
-                                div()
-                                    .flex_none()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .line_height(gpui::relative(1.0))
-                                    .text_size(px(20.0))
-                                    .text_color(muted.hsla())
-                                    .child(icon.clone()),
-                            );
-                        }
-                        let mut text = div().flex_1().flex().flex_col().style_with(|s| {
-                            s.gap = gap_refinement(0.0, 0.0);
-                        });
-                        text = text.child(div().truncate().child(item.text.clone()));
-                        if let Some(secondary) = &item.secondary_text {
-                            text = text.child(
-                                div()
-                                    .truncate()
-                                    .text_size(px(12.0))
-                                    .line_height(px(16.0))
-                                    .text_color(muted.hsla())
-                                    .child(secondary.clone()),
-                            );
-                        }
-                        row.child(text).into_any_element()
-                    })
-                    .collect::<Vec<AnyElement>>()
-            },
-        )
+        let list = gpui::list(list_state.clone(), move |index, window, _cx| {
+            let item = &items_for_rows[index];
+            let focused = focus_for_list.is_focused(window);
+            let active = state_for_list.borrow().active;
+            let selected = selected_for_list.contains(&item.value);
+            let is_active = focused && active == Some(index);
+            let click_toggle = toggle_for_list.clone();
+            let focus_for_press = focus_for_list.clone();
+            let disabled = item.disabled;
+            let explicit_height = item.height;
+            let list_item_debug = index;
+            let mut row = div()
+                .id(ElementId::NamedChild(
+                    Arc::new(ElementId::Name(format!("{list_id}-list").into())),
+                    format!("row-{index}").into(),
+                ))
+                .debug_selector(move || format!("list-item-{list_item_debug}"))
+                .role(Role::ListItem)
+                .aria_label(item.text.clone())
+                .aria_selected(selected)
+                .flex()
+                .items_center()
+                .style_with(move |s| {
+                    s.size.width = Some(gpui::relative(1.0).into());
+                    s.padding = padding_refinement(
+                        if explicit_height.is_some() { 0.0 } else { 8.0 },
+                        12.0,
+                    );
+                    if let Some(height) = explicit_height {
+                        s.size.height = Some(px(height).into());
+                    } else {
+                        s.min_size.height = Some(px(40.0).into());
+                    }
+                    s.gap = gap_refinement(8.0, 0.0);
+                    s.background = Some(if selected {
+                        selected_bg.hsla().into()
+                    } else {
+                        gpui::transparent_black().into()
+                    });
+                    s.text.color = Some(if disabled { disabled_fg } else { fg }.hsla());
+                    if is_active {
+                        s.box_shadow = Some(vec![gpui::BoxShadow {
+                            color: focus_color.hsla(),
+                            offset: gpui::point(px(0.0), px(0.0)),
+                            blur_radius: px(0.0),
+                            spread_radius: px(2.0),
+                            inset: true,
+                        }]);
+                    }
+                })
+                .font_family(family)
+                .text_size(px(role.size()))
+                .line_height(px(role.line_height()))
+                .when(!disabled, |this| {
+                    this.cursor_pointer()
+                        .hover(move |mut s| {
+                            if !selected {
+                                s.background = Some(hover_bg.hsla().into());
+                            }
+                            s
+                        })
+                        .active(move |mut s| {
+                            s.background = Some(pressed_bg.hsla().into());
+                            s
+                        })
+                        .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                            focus_for_press.focus(window, cx);
+                        })
+                        .on_click(move |_, window, cx| click_toggle(index, window, cx))
+                });
+            if let Some(icon) = &item.icon {
+                row = row.child(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .line_height(gpui::relative(1.0))
+                        .text_size(px(20.0))
+                        .text_color(muted.hsla())
+                        .child(icon.clone()),
+                );
+            }
+            let mut text = div().flex_1().flex().flex_col();
+            text = text.child(div().truncate().child(item.text.clone()));
+            if let Some(secondary) = &item.secondary_text {
+                text = text.child(
+                    div()
+                        .truncate()
+                        .text_size(px(12.0))
+                        .line_height(px(16.0))
+                        .text_color(muted.hsla())
+                        .child(secondary.clone()),
+                );
+            }
+            row.child(text).into_any_element()
+        })
         .size_full();
 
         let focus_for_keys = focus.clone();
         let state_for_keys = state.clone();
         let toggle_for_keys = toggle.clone();
+        let list_state_for_keys = list_state.clone();
         div()
             .id(ElementId::Name(format!("{}-list", self.id).into()))
             .debug_selector(|| "list".into())
@@ -382,22 +423,28 @@ impl RenderOnce for List {
                 let active = state_for_keys.borrow().active.unwrap_or(0);
                 match key {
                     "down" => {
-                        state_for_keys.borrow_mut().active = Some((active + 1).min(len - 1));
+                        let next = (active + 1).min(len - 1);
+                        state_for_keys.borrow_mut().active = Some(next);
+                        list_state_for_keys.scroll_to_reveal_item(next);
                         window.prevent_default();
                         window.refresh();
                     }
                     "up" => {
-                        state_for_keys.borrow_mut().active = Some(active.saturating_sub(1));
+                        let next = active.saturating_sub(1);
+                        state_for_keys.borrow_mut().active = Some(next);
+                        list_state_for_keys.scroll_to_reveal_item(next);
                         window.prevent_default();
                         window.refresh();
                     }
                     "home" => {
                         state_for_keys.borrow_mut().active = Some(0);
+                        list_state_for_keys.scroll_to_reveal_item(0);
                         window.prevent_default();
                         window.refresh();
                     }
                     "end" => {
                         state_for_keys.borrow_mut().active = Some(len - 1);
+                        list_state_for_keys.scroll_to_reveal_item(len - 1);
                         window.prevent_default();
                         window.refresh();
                     }
