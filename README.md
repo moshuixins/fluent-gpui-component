@@ -2,6 +2,9 @@
 
 Fluent 2 设计语言的 GPUI 组件库。构建在 [`gpui-fast`](https://crates.io/crates/gpui-fast) 之上。
 
+逐组件的 Fluent v9 参数/样式/动画/阴影对照与 gpui 平台限制处理，见
+[docs/fluent-v9-audit.md](docs/fluent-v9-audit.md)。
+
 ## 为什么单独做一套
 
 现有的 GPUI 组件库(`gpui-kit` / `gpui-component`)使用 shadcn 风格的语义词表

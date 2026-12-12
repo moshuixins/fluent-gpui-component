@@ -1,0 +1,165 @@
+# Fluent v9 全组件差异核对清单
+
+最后更新:2026-12-12
+
+本清单逐组件核对 `@fluentui/react-components` v9(含 `react-*-preview` /
+`*-compat` / `react-drag` 等官方包)与 `fluent-components` 的公开参数、
+样式 token、交互状态、动画与阴影。
+
+状态图例:
+
+- ✅ 对齐:参数、视觉与交互均已实现,关键路径有测试或 gallery/a11y 证据。
+- ◐ 平台近似:行为/参数已覆盖,但受 gpui 能力限制使用近似实现。
+- △ 已知差异:仍存在明确的行为、参数或视觉差异,在行内说明。
+
+验证基线:
+
+- 66 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 29 个 token/lib 单测
+- `cargo clippy --workspace --all-targets` 无警告
+- gallery 手测 + Windows UIA 无障碍树抽查
+
+---
+
+## 按钮与开关
+
+| 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
+|---|---|---|---|---|---|
+| `Button` | ✅ | appearance × color × shape × size、icon、iconPosition、disabled、disabledFocusable、ariaLabel | 24/32/40、圆角 2/4/6、1px 边框、焦点 1px+1px inset;无阴影 | hover/pressed 100ms `durationFaster` cubic 插值 | 无 |
+| `ToggleButton` | ✅ | checked、checked 语义、按钮全部参数 | 同 Button,选中用 compound 填充 | 点击切换,回调上报 | 无 |
+| `CompoundButton` | ✅ | primary/secondaryContent、icon、size | 双行文本,40px 图标区 | 同 Button | 无 |
+| `MenuButton` | ✅ | menuIcon、expanded、按钮全部参数 | 后置 ▾ 字形 | 点击由外部 Menu/Popover 控制 | 无 |
+| `SplitButton` | ✅ | primary + menu 两段、ariaLabel/menuAriaLabel | 中缝分隔、共享圆角 | 两段独立点击/键盘 | 无 |
+| `Checkbox` | ✅ | checked/default/indeterminate、shape、size、labelPosition、onChange | 16/20px 方框、选中 compound、对勾字形 | Space 切换;disabled 不可聚焦 | 图标为字形而非 Fluent 图标集 |
+| `Radio` | ✅ | checked、labelPosition、disabled、value | 圆形描边/内点 | 方向键/空格由 RadioGroup | 无 |
+| `RadioGroup` | ✅ | 单一 Tab 停靠点、方向键循环、onChange | 行/列布局 | 组键盘导航 | 无 |
+| `Switch` | ✅ | checked、labelPosition、size | 32×16 轨道、12px 拇指 | thumb 200ms spring 近似 CSS transition | 无 |
+
+## 输入与表单
+
+| 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
+|---|---|---|---|---|---|
+| `TextInput` | ✅ | appearance 四档、size、disabled、invalid、contentBefore/After、InputState | 1px 描边 + 更深底边、聚焦 2px 品牌底边 | 底边 200ms 从中心展开;IME/选区/撤销复用 gpui-base | 未暴露 `type`(password/email 等);glyph 图标 |
+| `SearchBox` | ✅ | 复用 TextInput + search 图标/清除 | Fluent SearchBox padding/图标 | 输入过滤由调用方 | 图标为字形 |
+| `Textarea` | ✅ | size、appearance、min/maxHeight、invalid | 40/52/64 与 200/260/320 | 同 Input | Fluent 本身无 underline 外观 |
+| `NumberInput` / `SpinButton` | ✅ | min/max/step/value/default/onChange、size、appearance、disabled | 右侧 24px 步进列、半高按钮 | 键盘 Up/Down/Page、长按步进 | `SpinButton` 为 `NumberInput` 别名 |
+| `Slider` | ✅ | min/max/step、value/default、vertical、length、size、disabled、onChange/onRelease | 2/4px 轨道、16/20px 拇指、compound 填充 | 拖动/键盘,gpui-base 行为 | 无 |
+| `RangeSlider` | ✅ | value/default {start,end}、min/max/step、size、vertical、disabled、onChange | 双拇指、区间填充 | 拖动按最近拇指,方向键/Home/End/Page | 重叠拇指层级由渲染顺序近似 |
+| `OtpInput` | ◐ | 格数、value、onChange、disabled | 40×48、当前格 2px 品牌描边 | 输入/退格/方向键 | Fluent v9 无 OTP,按输入框规则自定 |
+| `Label` | ✅ | size、weight、required、requiredText | 12/16、14/20、16/22 | 无 | 无 |
+| `Field` | ✅ | label、required、hint、validationState/message、orientation、size | 横向 33%/1fr、纵向 2px 间距 | 无 | 校验图标为字形 |
+| `Link` | ✅ | appearance、inline、disabled、href、onActivate | 品牌/中性、下划线 hover | 键盘 Enter/激活 | 无 |
+| `InfoLabel` | ✅ | info popover、ariaLabel | 图标 + 文本、Popover 面板 | 点击/Enter 打开,Esc 关闭 | 图标为字形 |
+| `ColorPicker` | ✅ | value/default、size、shape、onColorChange | 色块、弹出面板、H/S/L/A 滑杆 | 点击打开、Esc、拖拽 | 弹层动画复用 Popover |
+| `ColorSwatch` | ✅ | color、size、shape、selected、disabled、onSelect | 16/20/24/32、选中环 | 点击/键盘 | 无 |
+| `SwatchPicker` | ✅ | 色块列表、selected、onSelect、radiogroup 语义 | 网格/行布局 | 方向键 roving、Enter/Space | 无 |
+
+## 日期与时间
+
+| 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
+|---|---|---|---|---|---|
+| `Calendar` | ✅ | value/default、displayed/defaultDisplayed、view day/month/year、layout legacy/auto/sideBySide/overlay、dateRangeType、min/max、restricted、workWeekDays、firstDayOfWeek/FirstWeekOfYear、weekNumbers、sixWeeks、today、goToToday、closeButton、highlight*、allFocusable、strings | 220px 面板、28px 日格、40px 月/年格;月份/年份按 min/max 禁用并 aria-disabled;HC 主题适配 | 日/月/年 roving focus、Home/End/PageUp/Down、跨月翻页、side-by-side 分隔线、overlay header 切换、Auto 440px 响应式 | `formatters` 覆盖未暴露;`goToToday` 不做“已在今天则禁用” |
+| `DatePicker` | ✅ | value/default、open/default、placeholder、disabled、invalid、size、appearance、underlined/borderless、width、min/max/restricted、today、initialPickerDate、firstDay/FirstWeek、weekNumbers、goToToday、closeButton、isMonthPickerVisible、allFocusable、strings、allowTextInput、format/parse、required、inlinePopup、openOnClick、disableAutoFocus、positioning、calendarProps、textField | Fluent Input 外观 + 焦点底边;popup surface 0 padding、shadow16 | 输入提交/失焦校验、Popover 退场淡出、inline 面板 | `mountNode` 无 DOM portal 概念,不暴露 |
+| `TimePicker` | ✅ | value/default、open/default、start/endHour、increment、hourCycle、showSeconds、freeform、clearable、format/parse、onTimeChange/onValidation | 复用 Combobox 输入与下拉;时间文本按 12/24h | Down/Up/Enter、自由输入、越界校验 | `dateAnchor` 无意义(仅时间类型);回调只给 `Option<TimeOfDay>` |
+
+## 选择与数据
+
+| 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
+|---|---|---|---|---|---|
+| `Select` | ✅ | options、value/default、placeholder、appearance、size、disabled、onChange | 输入同源外观、Listbox shadow16 | 点击/方向键/Home/End/字母跳转 | 自绘 Listbox 而非原生 select |
+| `Dropdown` | ✅ | options、单选/多选、groups、clearable、value/default、onOptionSelect | 触发器 + listbox、选中 checkmark | 点击、键盘、清除 | 无 |
+| `Combobox` | ✅ | options、单选/多选、freeform、clearable、open/default、onChange/onOptionSelect | 输入 + listbox、焦点底边 | 输入过滤由 `on_change` 驱动;Down/Up/Enter/Esc/Tab | 无内置过滤(与 React 一致) |
+| `TagPicker` | ✅ | options、selected/default、selectionMode、appearance、size、open/default、placeholder、disabled、invalid、width、group_header/group、menu | Tag 内嵌输入框、分组标题、Popover | 输入过滤、Down/Up/Enter/Backspace/Esc | 无 `TagPickerCell` 等 React 槽类型;分组通过 builder |
+| `List` | ✅ | items、selectionMode、selected/default、height、onSelectionChange | Fluent 行、选中/hover | 键盘 Up/Down/Home/End/Enter | 固定行高;无可变行高/分组 |
+| `Table` / `DataGrid` | ✅ | columns、rows、selectionMode、selectAll、sort cycle、size、onSelect/onSort | Fluent 表头/行/选中 | 键盘 active row、表头排序 | 无列宽拖拽/列重排;`DataGrid` 为别名 |
+| `Tree` | ✅ | nodes、size、height、selected、onSelect/onExpand | Fluent 行高 32/28、缩进、箭头 | Up/Down/Left/Right/Enter、点击展开 | 无拖拽/重排;无多选模式 |
+
+## 导航与结构
+
+| 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
+|---|---|---|---|---|---|
+| `Tabs` | ✅ | vertical、size、appearance 四档、selected/default、onChange | 指示条 3px compound、胶囊/下划线 | 方向键、300ms spring 指示条 | 无内容面板过渡 |
+| `Breadcrumb` | ✅ | items、size、divider、icon/href/current/disabled/onClick | Fluent 字号/间距、hover 下划线 | Tab/Enter | 无溢出折叠 |
+| `Accordion` | ✅ | collapsible、multiple、openItems/default、onToggle、appearance、size、iconPosition | Fluent 面板、32/44/56 | 键盘切换、面板 200ms 淡入 | 高度收起即时,无高度动画 |
+| `Nav` | ✅ | selected/default、item icon/badge/disabled/href、category 展开、section/divider | 选中 3px 品牌条、semibold | 点击/键盘 | 无 NavDrawer / 溢出菜单 |
+| `Toolbar` | ✅ | vertical、disabled、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、8px 间距 | 方向键循环焦点 | 未暴露 `size`;子项使用通用 Button |
+| `Menu` | ✅ | 普通项、checkbox/radio/switch、link、groupHeader、separator、icon/secondary/subText、submenu | 4px 面板、138–300、shadow16 | 键盘 roving、子菜单右侧 Popover | 子菜单点击展开,不 hover 自动展开 |
+| `MenuGrid` | ✅ | circular、item icon/subText/subActions/submenu/onClick、group + header | role=menu、组头 32px | 方向键/Home/End/首字母/Enter;组头跳过 | 无 asymmetric grid / MenuGridCell 组合 |
+| `Carousel` | ◐ | cards、active/default、onActiveIndexChange、appearance、groupSize、align、circular、draggable、motion slide/fade、navLayout 五种、navAppearance、autoplayButton/interval、gap | 220–400px 视口、nav pill、elevated shadow16 | 弹簧平移、300ms 交叉淡入、拖拽 15% 阈值、自动播放 | `groupSize=auto` 按 1;无 inert/aria-live;无拖拽惯性 |
+| `Overflow` | ✅ | axis、direction、padding、minimumVisible、measureGap、hasHiddenItems、group_id、menuContent、onOverflowChange、OverflowHandle::update_overflow | 32px 行、菜单 shadow16 | 测量/收纳、Start/End、纵向、Look 菜单 | 无 group 自定义菜单分区(仅可见性) |
+
+## 展示
+
+| 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
+|---|---|---|---|---|---|
+| `Text` | ✅ | size 100–600、weight、font base/mono/numeric、align、wrap | 官方字号/行高逐档一致 | 无 | `justify` 退化为 start |
+| `Divider` | ✅ | appearance、vertical、inset、content、alignContent | 1px 线、内容两侧 12px | 无 | 无 |
+| `Image` | ◐ | fit、shape、bordered、shadow、block | 圆角裁剪、shadow4 | 无 | 未暴露 `alt`(gpui Img 限制) |
+| `Avatar` | ✅ | 13 尺寸、shape、color、image/icon/initials/name、presence/badge、active/activeAppearance、background/foreground | 品牌/调色板、ring 2/3/4px、shadow4/8/16/28 | 无 | 无 |
+| `AvatarGroup` | ◐ | stack/spread/pie、size、max、onOverflowClick、自定义 overflow | 2px 分隔环 | 溢出 +N 可聚焦 | pie 布局按 stack 近似 |
+| `Persona` | ✅ | avatar/name/primary/secondary/tertiary/quaternary、presence/presenceOnly、textAlignment | Body1/Caption1 层级 | 无 | 图标为字形 |
+| `Tag` | ✅ | appearance、size、shape、icon、dismissible、onDismiss | filled/outline/brand、20/24/32 | 关闭按钮可聚焦 | 图标为字形 |
+| `InteractionTag` / `TagGroup` | ✅ | primary/secondary 区域、appearance × size × shape、selected/disabled、onClick/onDismiss | 两段 hover/pressed 独立 | Tab/Enter/Space | 无 |
+| `MessageBar` | ✅ | intent、layout、shape、title/message/content/action(s)/dismissible/onDismiss | 意图底色/边框、图标 | 关闭按钮 | 图标为字形 |
+| `Rating` | ✅ | value/default、max、size、color、readOnly、disabled、onChange | 星形字形、尺寸 | 方向键/点击 | 图标为字形;无半星交互 |
+| `RatingDisplay` | ◐ | value(f32)、max、count、compact、size、color | 星形/数值 | 无 | 半星用字形近似 |
+| `Badge` | ✅ | appearance、color、shape、size、icon/iconPosition | 6/10/16/20/24/32 | 无 | 图标为字形 |
+| `CounterBadge` | ✅ | count、overflowCount、showZero、dot、appearance/color/shape/size | 同上 | 无 | 无 |
+| `PresenceBadge` | ✅ | 7 状态、6 尺寸 | 状态色 + 背景描边环 | 无 | 图标为字形 |
+| `Card` | ✅ | appearance 四档、size、floating、selected、horizontal、onClick | 圆角 2/4/6、shadow4/8、outline | hover/pressed | 无 |
+| `CardHeader` / `CardPreview` / `CardFooter` | ✅ | image/imageSize/header/description/action;preview children;footer children/action | 12px gap、32px 默认图像、贴边预览 | 无 | CardHeader 用 flex 两行文字近似网格 |
+| `Progress` | ✅ | value/max、thickness、shape、color、indeterminate | 轨道/填充、palette 状态色 | indeterminate 3s 滑动 | 渐变模拟 CSS,无 transform |
+| `Spinner` | ✅ | 8 尺寸、stroke 2/3/4、label、labelPosition | 整环 + 弧段 | 1.5s 旋转、弧长往返 | canvas 绘制,非 SVG |
+| `Skeleton` | ✅ | animation wave/pulse、appearance opaque/translucent、shape、size | stencil 色、圆角 | 3s/1s 循环 | 扫光用渐变近似,CSS 能力限制 |
+
+## 浮层
+
+| 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
+|---|---|---|---|---|---|
+| `Popover` | ◐ | trigger/content、open/default、onOpenChange、size、padding、offset、anchor、appearance normal/inverted/brand、withArrow | 4px 圆角、1px 透明描边、shadow16、6/8px 箭头 | trigger 点击、Esc、外部关闭、焦点恢复;受控/非受控 250ms 淡出 | 无 10px 位移动画(无 transform);关闭期间内容仍可聚焦(无 inert) |
+| `Tooltip` | ◐ | appearance normal/inverted、text、withArrow | 240px、4/11/6、1px 透明描边、shadow8、9×6 箭头 | 250ms showDelay | 仅文本,不支持富内容;箭头为 canvas 三角 |
+| `Dialog` | ◐ | open、title、description/body/actions、onClose | 8px 圆角、shadow64、24px padding、maxWidth 600 | 焦点陷阱、Esc/遮罩关闭;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
+| `AlertDialog` | ◐ | open、title/body/actions、onClose | 同 Dialog | 焦点陷阱、模态 | 退场仍即时,尚未加 Dialog 同款淡出 |
+| `Drawer` | ◐ | open、position start/end/bottom、size、title、separator、closable | 面板、shadow64 | 焦点陷阱、Esc/遮罩;400ms 滑入 | 关闭即时,无退场 |
+| `TeachingPopover` | ✅ | target、steps、open/default、step/default、appearance neutral/brand、dontShow、回调 | Fluent 教学卡、头部/底部 | Back/Next/Finish、Esc/外部关闭 | 无步骤切换动画 |
+| `Toast` / `ToastHost` | ✅ | show/dismiss/dismissAll、intent、title/body/action、timeout、position | 320px、shadow8、1px 透明描边 | 200ms 淡入/淡出、最多 5 条 | 悬停暂停未做;无高度/位移入场 |
+
+---
+
+## gpui 平台限制与处理
+
+| 限制 | 影响组件 | 处理方式 | 是否可消除 |
+|---|---|---|---|
+| 无 CSS `transform` | Dialog 缩放、Popover 退场位移、Toast 入场位移、Carousel 平移 | 用 margin/inset 百分比、opacity、spring 模拟;位移类退场改为纯淡出 | 否 |
+| 无 CSS `transition` | 所有 hover/pressed/颜色 | Button 自绘 cubic 插值;Switch/Tabs/输入底边用 spring;文字色瞬时 | 否 |
+| 无 DOM portal / `mountNode` | DatePicker、Popover、Menu | Popover 本身是独立 popup 窗口;不暴露 `mountNode` | 否 |
+| 无 `inert` | Carousel 不可见页、关闭中的 Popover | 只能视觉隐藏;无可访问性移除 | 否 |
+| 无 `aria-live` | Calendar、Carousel announcement | 通过 `aria-label` 与回调替代,不做读屏播报 | 否 |
+| 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
+| 无图标组件 | Tooltip/菜单/Field/InfoLabel/Avatar 等 | 使用 ✓、●、▾、⋯、⌕、ⓘ 等字形 | 否 |
+| gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |
+| 无 text-justify | Text | `align=justify` 降级为 start | 否 |
+| `flex_wrap` 不收缩父容器 | Gallery 中长行 | gallery 手动分行 | 否 |
+| 系统标题栏由 DWM 着色 | Gallery | 无 `TitlebarOptions` 外观字段 | 否 |
+
+## 已知行为差异汇总(非平台限制)
+
+| 组件 | 差异 | 后续 |
+|---|---|---|
+| `AlertDialog` | 退场仍即时,未接 Dialog 的 250ms 淡出 | 可按 Dialog 的 visual state 复制 |
+| `Drawer` | 关闭即时,无滑出 | gpui 可做 inset 滑出,但 BaseSheet 卸载时机需改造 |
+| `Tooltip` | 仅文本,不支持 ReactNode 富内容 | 可扩展为 `AnyElement` |
+| `Menu` | 子菜单点击展开,不 hover 自动展开 | 需要 hover 延时状态 |
+| `Carousel` | `groupSize=auto` 等价 1;无拖拽惯性;无 announcement | auto 需卡片自然宽度测量 |
+| `Table` | 无列宽拖拽/重排 | 需额外交互层 |
+| `Tree` | 无拖拽/重排/多选 | 需扩展 base state |
+| `List` | 行高固定 | uniform_list 限制 |
+| `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
+| `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |
+| `Accordion` | 面板高度收起即时 | 需测量高度+spring |
+| `Toast` | 悬停暂停、堆叠高度动画未做 | 需 hover 暂停计时器 |
+| `RatingDisplay` | 半星为字形近似 | 图标集缺失 |
+| `AvatarGroup` | pie 布局按 stack 近似 | 需真实扇形叠放算法 |
+| `CardHeader` | 用 flex 两行近似 Fluent 三列 grid | 可用 gpui grid |
+| `Calendar` | `formatters` 覆盖未暴露;`goToToday` 不禁用 | 可继续补 |
+| `Popover` | 非受控退场已支持淡出,但无位移;关闭期间无 inert | 平台限制 |
