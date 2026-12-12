@@ -5531,3 +5531,60 @@ fn list_items_measure_independent_heights(cx: &mut TestAppContext) {
         "ListItem::height overrides the measured height"
     );
 }
+
+#[gpui::test]
+fn carousel_drag_inertia_advances_fast_flicks(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let cx = carousel_window(cx, changes.clone(), false, false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let viewport = cx.debug_bounds("carousel-viewport").expect("viewport");
+    let start = viewport.center();
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(16));
+    cx.simulate_mouse_move(
+        gpui::point(start.x - px(30.0), start.y),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(16));
+    cx.simulate_mouse_up(
+        gpui::point(start.x - px(30.0), start.y),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        changes.borrow().last(),
+        Some(&1),
+        "a fast 7.5% flick carries inertia into the next page"
+    );
+
+    // 同样的 7.5% 距离,慢速拖动则不翻页。
+    let viewport = cx.debug_bounds("carousel-viewport").expect("viewport");
+    let start = viewport.center();
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.simulate_mouse_move(
+        gpui::point(start.x + px(30.0), start.y),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    cx.simulate_mouse_up(
+        gpui::point(start.x + px(30.0), start.y),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        changes.borrow().last(),
+        Some(&1),
+        "a slow short drag springs back without changing the page"
+    );
+}

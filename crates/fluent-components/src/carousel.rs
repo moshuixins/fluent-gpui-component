@@ -197,6 +197,9 @@ struct CarouselState {
     fade_generation: u64,
     drag_start_x: Option<f32>,
     drag_offset: f32,
+    drag_last_x: f32,
+    drag_last_at: Option<std::time::Instant>,
+    drag_velocity: f32,
 }
 
 impl CarouselState {
@@ -213,6 +216,9 @@ impl CarouselState {
             fade_generation: 0,
             drag_start_x: None,
             drag_offset: 0.0,
+            drag_last_x: 0.0,
+            drag_last_at: None,
+            drag_velocity: 0.0,
         }
     }
 
@@ -320,15 +326,29 @@ impl CarouselState {
         cx.notify();
     }
 
-    fn begin_drag(&mut self, x: f32) {
+    fn begin_drag(&mut self, x: f32, now: std::time::Instant) {
         self.drag_start_x = Some(x);
         self.drag_offset = 0.0;
+        self.drag_last_x = x;
+        self.drag_last_at = Some(now);
+        self.drag_velocity = 0.0;
     }
 
-    fn update_drag(&mut self, x: f32, width: f32) -> bool {
+    fn update_drag(&mut self, x: f32, width: f32, now: std::time::Instant) -> bool {
         let Some(start) = self.drag_start_x else {
             return false;
         };
+        if let Some(last_at) = self.drag_last_at {
+            let seconds = now.saturating_duration_since(last_at).as_secs_f32();
+            if seconds > 0.001 {
+                let velocity =
+                    (-(x - self.drag_last_x) / width.max(1.0)) / seconds;
+                // 轻微平滑,避免最后一帧抖动决定方向。
+                self.drag_velocity = self.drag_velocity * 0.5 + velocity * 0.5;
+            }
+        }
+        self.drag_last_x = x;
+        self.drag_last_at = Some(now);
         let mut offset = -(x - start) / width.max(1.0);
         offset = offset.clamp(-1.0, 1.0);
         if !self.circular {
@@ -348,13 +368,21 @@ impl CarouselState {
             return;
         }
         let offset = self.drag_offset;
+        let velocity = self.drag_velocity;
         self.drag_offset = 0.0;
-        if offset >= 0.15 {
-            if !self.step(1, cx) {
-                cx.notify();
-            }
-        } else if offset <= -0.15 {
-            if !self.step(-1, cx) {
+        self.drag_last_at = None;
+        self.drag_velocity = 0.0;
+        // 惯性:释放时的速度向前投影 120ms,短促快滑无需拖过 15% 也能翻页。
+        let projected = offset + velocity * 0.12;
+        let direction = if projected >= 0.15 {
+            1
+        } else if projected <= -0.15 {
+            -1
+        } else {
+            0
+        };
+        if direction != 0 {
+            if !self.step(direction, cx) {
                 cx.notify();
             }
         } else {
@@ -1389,16 +1417,18 @@ impl RenderOnce for Carousel {
             let width_for_move = width_cell.clone();
             viewport = viewport
                 .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+                    let now = cx.background_executor().now();
                     state_for_down.update(cx, |state, _| {
-                        state.begin_drag(event.position.x.as_f32());
+                        state.begin_drag(event.position.x.as_f32(), now);
                     });
                 })
                 .on_mouse_move(move |event, window, cx| {
                     let state = state_for_move.clone();
                     if state.read(cx).drag_start_x.is_some() {
                         let width = width_for_move.get();
+                        let now = cx.background_executor().now();
                         state.update(cx, |state, _| {
-                            state.update_drag(event.position.x.as_f32(), width);
+                            state.update_drag(event.position.x.as_f32(), width, now);
                         });
                         window.refresh();
                     }

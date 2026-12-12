@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 93 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 94 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -85,7 +85,7 @@
 | `Toolbar` | ✅ | vertical、disabled、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、8px 间距 | 方向键循环焦点 | 未暴露 `size`;子项使用通用 Button |
 | `Menu` | ✅ | 普通项、checkbox/radio/switch、link、groupHeader、separator、icon/secondary/subText、submenu、hoverDelay(默认 500ms)、openOnHover(子菜单默认 true) | 4px 面板、138–300、shadow16 | 键盘 roving、子菜单右侧 Popover;悬停 500ms 自动展开、离开 500ms 收回(父项与面板共同判定),点击可切换 | 无 |
 | `MenuGrid` | ✅ | circular、item icon/subText/subActions/submenu/onClick、group + header | role=menu、组头 32px | 方向键/Home/End/首字母/Enter;组头跳过 | 无 asymmetric grid / MenuGridCell 组合 |
-| `Carousel` | ◐ | cards、active/default、onActiveIndexChange、appearance、groupSize(数字或 auto)、align、circular、draggable、motion slide/fade、navLayout 五种、navAppearance、autoplayButton/interval、gap | 220–400px 视口、nav pill、elevated shadow16 | 弹簧平移、300ms 交叉淡入、拖拽 15% 阈值、自动播放;auto 按 viewport 宽度与 auto-size 卡片自然宽度(含 gap)计算,窗口变化重算 | 无 inert/aria-live;无拖拽惯性 |
+| `Carousel` | ◐ | cards、active/default、onActiveIndexChange、appearance、groupSize(数字或 auto)、align、circular、draggable、motion slide/fade、navLayout 五种、navAppearance、autoplayButton/interval、gap | 220–400px 视口、nav pill、elevated shadow16 | 弹簧平移、300ms 交叉淡入、拖拽 15% 阈值 + 释放速度惯性投影、自动播放;auto 按 viewport 宽度与 auto-size 卡片自然宽度(含 gap)计算,窗口变化重算 | 无 inert/aria-live(平台) |
 | `Overflow` | ✅ | axis、direction、padding、minimumVisible、measureGap、hasHiddenItems、group_id、menuContent、onOverflowChange、OverflowHandle::update_overflow | 32px 行、菜单 shadow16 | 测量/收纳、Start/End、纵向、Look 菜单 | 无 group 自定义菜单分区(仅可见性) |
 
 ## 展示
@@ -149,7 +149,7 @@
 
 | 组件 | 差异 | 后续 |
 |---|---|---|
-| `Carousel` | 无拖拽惯性;无 announcement | 平台限制(无惯性物理/无 aria-live) |
+| `Carousel` | 无 announcement | 平台限制:gpui 无 aria-live,无法实现读屏播报 |
 | `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
 | `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |
 | `Popover` | 非受控退场已支持淡出,但无位移;关闭期间无 inert | 平台限制 |
