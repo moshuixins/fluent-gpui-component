@@ -13,7 +13,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
-    Accordion, AccordionItem, Avatar, AvatarGroup, AvatarSize, Breadcrumb, BreadcrumbItem, Checkbox,
+    Accordion, AccordionItem, Avatar, AvatarGroup, AvatarSize, Breadcrumb, BreadcrumbItem, Button,
+    Checkbox,
     ColorPicker, ColorSwatchSize, SwatchPicker,
     Checked, Combobox, Drawer,
     Dropdown,
@@ -2521,5 +2522,122 @@ fn popover_can_render_arrow(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("popover-arrow").is_some(),
         "with_arrow draws an arrow on the trigger-facing edge"
+    );
+}
+
+#[gpui::test]
+fn date_picker_inline_popup_renders_below_field(cx: &mut TestAppContext) {
+    struct InlineHarness {
+        selections: Rc<RefCell<Vec<CalendarDate>>>,
+    }
+    impl Render for InlineHarness {
+        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            let selections = self.selections.clone();
+            div().size_full().child(
+                DatePicker::new("date-picker-inline-test")
+                    .today(calendar_date(2026, 12, 12))
+                    .default_value(calendar_date(2026, 12, 12))
+                    .inline_popup(true)
+                    .width(240.0)
+                    .on_select_date(move |date, _, _| selections.borrow_mut().push(date)),
+            )
+        }
+    }
+
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| InlineHarness {
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("date-picker").expect("field");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("date-picker-inline").is_some());
+    assert!(cx.debug_bounds("calendar").is_some());
+
+    let day = cx
+        .debug_bounds("calendar-day-2026-12-20")
+        .expect("calendar day");
+    cx.simulate_click(day.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*selections.borrow(), &[calendar_date(2026, 12, 20)]);
+    assert!(cx.debug_bounds("date-picker-inline").is_none());
+}
+
+#[gpui::test]
+fn date_picker_blur_validates_required_and_invalid(cx: &mut TestAppContext) {
+    struct BlurHarness {
+        errors: Rc<RefCell<Vec<gpui::SharedString>>>,
+    }
+    impl Render for BlurHarness {
+        fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            let errors = self.errors.clone();
+            div()
+                .size_full()
+                .flex()
+                .items_center()
+                .child(
+                    DatePicker::new("date-picker-blur-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .allow_text_input(true)
+                        .required(true)
+                        .width(220.0)
+                        .on_validation_result(move |error, _, _| {
+                            errors.borrow_mut().push(format!("{error:?}").into())
+                        }),
+                )
+                .child(
+                    div()
+                        .debug_selector(|| "blur-other".into())
+                        .child(Button::new("blur-other").label("Other")),
+                )
+        }
+    }
+
+    cx.update(init);
+    let errors = Rc::new(RefCell::new(Vec::new()));
+    let errors_for_view = errors.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| BlurHarness {
+            errors: errors_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("date-picker").expect("field");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let other = cx.debug_bounds("blur-other").expect("other button");
+    cx.simulate_click(other.center(), Modifiers::default());
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        errors.borrow().last().map(|e| e.as_ref()),
+        Some("RequiredInput"),
+        "blurring an empty required picker reports RequiredInput"
+    );
+
+    errors.borrow_mut().clear();
+    let field = cx.debug_bounds("date-picker").expect("field");
+    cx.simulate_click(field.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_input("not-a-date");
+    cx.simulate_keystrokes("escape");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let other = cx.debug_bounds("blur-other").expect("other button");
+    cx.simulate_click(other.center(), Modifiers::default());
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        errors.borrow().last().map(|e| e.as_ref()),
+        Some("InvalidInput"),
+        "blurring invalid text reports InvalidInput"
     );
 }

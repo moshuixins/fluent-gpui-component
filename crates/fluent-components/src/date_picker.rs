@@ -10,13 +10,15 @@
 //! | `min_date` / `max_date` / `restricted_dates` / `today` | 传给 [`Calendar`] |
 //! | `first_day_of_week` / `show_week_numbers` / `highlight_*` | 日历选项 |
 //! | `allow_text_input` / `parse_date_from_string` / `format_date` | 文本输入与格式化 |
+//! | `inline_popup` / `open_on_click` / `disable_auto_focus` | 内联面板、点击开合、打开时焦点 |
+//! | `required` / `initial_picker_date` / `show_close_button` | 必填校验、初始月份、关闭按钮 |
 //! | `on_select_date` / `on_open_change` / `on_validation_result` | 回调 |
 //!
 //! 外观复刻 Fluent Input:1px `NeutralStroke1` 四边 + 更深的 1px 底边,
 //! 聚焦时底边变 2px 品牌色(宽度用 spring 从中间展开);右侧日历字形。
 //! 弹层复用本库 [`Popover`] + [`Calendar`],默认宽度 240。
 //!
-//! 已知差异:文本模式只在 Enter 时校验/提交,Fluent 还会在 blur 时校验。
+//! 文本模式在 Enter 时提交,失焦时只做校验(required / invalid / out-of-bounds)。
 
 use fluent_base::{
     ActiveTheme, BaseInput, ColorExt, ControlSize, InputBase, InputEditorStyle, InputState,
@@ -25,15 +27,14 @@ use fluent_base::{
 };
 use fluent_tokens::{Color, Duration as MotionDuration};
 use gpui::{
-    AnimationExt as _, App, AppContext as _, ElementId, Entity, Focusable as _,
+    AnimationExt as _, AnyElement, App, AppContext as _, ElementId, Entity, Focusable as _,
     InteractiveElement, IntoElement, MouseButton, ParentElement, RenderOnce, Role, SharedString,
-    SpringAnimation, Styled,
-    Subscription, Window, div, px,
+    SpringAnimation, StatefulInteractiveElement as _, Styled, Subscription, Window, div, px,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::calendar::{Calendar, CalendarDate, DayOfWeek};
+use crate::calendar::{Calendar, CalendarDate, DayOfWeek, FirstWeekOfYear};
 use crate::input_appearance::{self, InputAppearance};
 use crate::popover::Popover;
 
@@ -43,6 +44,7 @@ type FormatHandler = Rc<dyn Fn(CalendarDate) -> String>;
 type ParseHandler = Rc<dyn Fn(&str) -> Option<CalendarDate>>;
 type ValidationHandler = Rc<dyn Fn(DatePickerValidationError, &mut Window, &mut App)>;
 type ActionHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+type CalendarBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 /// 文本输入校验失败的原因。对应 DatePicker 的 `onValidationResult`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -57,6 +59,7 @@ struct DatePickerState {
     selected: Option<CalendarDate>,
     synced_value: Option<CalendarDate>,
     synced_text: Option<String>,
+    was_focused: bool,
 }
 
 struct DatePickerOwned {
@@ -85,11 +88,19 @@ pub struct DatePicker {
     max_date: Option<CalendarDate>,
     restricted_dates: Vec<CalendarDate>,
     first_day_of_week: DayOfWeek,
+    first_week_of_year: FirstWeekOfYear,
     show_week_numbers: bool,
     highlight_current_month: bool,
     highlight_selected_month: bool,
     show_go_to_today: bool,
+    show_close_button: bool,
+    month_picker_visible: bool,
     allow_text_input: bool,
+    inline_popup: bool,
+    required: bool,
+    open_on_click: bool,
+    disable_auto_focus: bool,
+    initial_picker_date: Option<CalendarDate>,
     format_date: Option<FormatHandler>,
     parse_date_from_string: Option<ParseHandler>,
     on_select_date: Option<SelectHandler>,
@@ -117,11 +128,19 @@ impl DatePicker {
             max_date: None,
             restricted_dates: Vec::new(),
             first_day_of_week: DayOfWeek::Sunday,
+            first_week_of_year: FirstWeekOfYear::FirstDay,
             show_week_numbers: false,
             highlight_current_month: false,
             highlight_selected_month: false,
             show_go_to_today: true,
+            show_close_button: false,
+            month_picker_visible: true,
             allow_text_input: false,
+            inline_popup: false,
+            required: false,
+            open_on_click: true,
+            disable_auto_focus: false,
+            initial_picker_date: None,
             format_date: None,
             parse_date_from_string: None,
             on_select_date: None,
@@ -230,6 +249,11 @@ impl DatePicker {
         self
     }
 
+    pub fn first_week_of_year(mut self, week: FirstWeekOfYear) -> Self {
+        self.first_week_of_year = week;
+        self
+    }
+
     pub fn show_week_numbers(mut self, show: bool) -> Self {
         self.show_week_numbers = show;
         self
@@ -250,9 +274,50 @@ impl DatePicker {
         self
     }
 
-    /// 允许直接输入日期文本;Enter 时用 `parse_date_from_string` 校验。
+    pub fn show_close_button(mut self, show: bool) -> Self {
+        self.show_close_button = show;
+        self
+    }
+
+    /// 是否允许进入月份选择器,默认 true。
+    pub fn is_month_picker_visible(mut self, visible: bool) -> Self {
+        self.month_picker_visible = visible;
+        self
+    }
+
+    /// 允许直接输入日期文本;Enter / 失焦时用 `parse_date_from_string` 校验。
     pub fn allow_text_input(mut self, allow: bool) -> Self {
         self.allow_text_input = allow;
+        self
+    }
+
+    /// 日历直接排在输入框下方,不使用浮层(`inlinePopup`)。
+    pub fn inline_popup(mut self, inline: bool) -> Self {
+        self.inline_popup = inline;
+        self
+    }
+
+    /// 必填:空输入失焦/提交时上报 `RequiredInput`。
+    pub fn required(mut self, required: bool) -> Self {
+        self.required = required;
+        self
+    }
+
+    /// 点击输入框是否打开弹层,默认 true(`openOnClick`)。
+    pub fn open_on_click(mut self, open_on_click: bool) -> Self {
+        self.open_on_click = open_on_click;
+        self
+    }
+
+    /// 打开时不自动把焦点移入日历(`disableAutoFocus`)。
+    pub fn disable_auto_focus(mut self, disable: bool) -> Self {
+        self.disable_auto_focus = disable;
+        self
+    }
+
+    /// 日历初始显示月份(`initialPickerDate`)。
+    pub fn initial_picker_date(mut self, date: CalendarDate) -> Self {
+        self.initial_picker_date = Some(date);
         self
     }
 
@@ -352,6 +417,7 @@ impl RenderOnce for DatePicker {
                         selected: initial_value,
                         synced_value: None,
                         synced_text: None,
+                        was_focused: false,
                     })),
                     _observed: observed,
                 }
@@ -399,6 +465,47 @@ impl RenderOnce for DatePicker {
 
         let focus = input.read(cx).focus_handle(cx).clone();
         let focused = focus.is_focused(window) && !self.disabled;
+        let was_focused = state.borrow().was_focused;
+        if was_focused
+            && !focused
+            && !open
+            && !self.disabled
+            && self.allow_text_input
+        {
+            let text = input.read(cx).value().to_string();
+            let parse = parse.clone();
+            let required = self.required;
+            let on_validation = on_validation.clone();
+            let min = min_date;
+            let max = max_date;
+            window.defer(cx, move |window, cx| {
+                if text.trim().is_empty() {
+                    if required
+                        && let Some(handler) = on_validation.as_ref()
+                    {
+                        handler(DatePickerValidationError::RequiredInput, window, cx);
+                    }
+                    return;
+                }
+                match parse(&text) {
+                    Some(date)
+                        if min.is_some_and(|min| date < min)
+                            || max.is_some_and(|max| date > max) =>
+                    {
+                        if let Some(handler) = on_validation.as_ref() {
+                            handler(DatePickerValidationError::OutOfBounds, window, cx);
+                        }
+                    }
+                    Some(_) => {}
+                    None => {
+                        if let Some(handler) = on_validation.as_ref() {
+                            handler(DatePickerValidationError::InvalidInput, window, cx);
+                        }
+                    }
+                }
+            });
+        }
+        state.borrow_mut().was_focused = focused;
         let frame = input_appearance::frame(
             &theme,
             self.appearance,
@@ -421,7 +528,7 @@ impl RenderOnce for DatePicker {
         input.update(cx, |state, _| {
             state.set_editor_style(InputEditorStyle {
                 foreground: fg.hsla(),
-                muted_foreground: colors.neutral_foreground_disabled.hsla(),
+                muted_foreground: colors.neutral_foreground_4.hsla(),
                 background: Color::TRANSPARENT.hsla(),
                 border: Color::TRANSPARENT.hsla(),
                 selection: colors.brand_background.alpha(0.35).hsla(),
@@ -484,6 +591,8 @@ impl RenderOnce for DatePicker {
         });
 
         let state_for_click = state.clone();
+        let inline_popup = self.inline_popup;
+        let open_on_click = self.open_on_click;
         let state_for_keys = state.clone();
         let focus_for_click = focus.clone();
         let open_for_click = on_open_change.clone();
@@ -569,13 +678,13 @@ impl RenderOnce for DatePicker {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(px(14.0))
-                .line_height(px(1.0))
+                .text_size(px(16.0))
+                .line_height(px(20.0))
                 .text_color(
                     if self.disabled {
                         colors.neutral_foreground_disabled
                     } else {
-                        colors.neutral_foreground_3
+                        colors.neutral_foreground_2
                     }
                     .hsla(),
                 )
@@ -589,10 +698,21 @@ impl RenderOnce for DatePicker {
                     focus_for_click.focus(window, cx);
                     let mut state = state_for_click.borrow_mut();
                     if !state.open {
+                        if !open_on_click {
+                            window.prevent_default();
+                            return;
+                        }
                         state.open = true;
                         drop(state);
                         if let Some(handler) = open_for_click.as_ref() {
                             handler(true, window, cx);
+                        }
+                        window.refresh();
+                    } else if inline_popup {
+                        state.open = false;
+                        drop(state);
+                        if let Some(handler) = open_for_click.as_ref() {
+                            handler(false, window, cx);
                         }
                         window.refresh();
                     }
@@ -645,41 +765,42 @@ impl RenderOnce for DatePicker {
         let calendar_max = max_date;
         let calendar_restricted = restricted;
         let calendar_first_day = self.first_day_of_week;
+        let calendar_first_week = self.first_week_of_year;
         let calendar_week_numbers = self.show_week_numbers;
         let calendar_current = self.highlight_current_month;
-        let calendar_selected = self.highlight_selected_month;
+        let calendar_selected_month = self.highlight_selected_month;
         let calendar_go_today = self.show_go_to_today;
+        let calendar_close = self.show_close_button;
+        let calendar_month_picker = self.month_picker_visible;
+        let calendar_initial = self.initial_picker_date;
         let state_for_select = state.clone();
         let on_select_for_calendar = on_select.clone();
         let open_for_calendar = on_open_change.clone();
-        let state_for_open = state.clone();
-        let on_open_for_popover = on_open_change.clone();
         let selected_for_calendar = selected;
-
-        let mut popover = Popover::new(ElementId::Name(format!("{id}-date-picker-popover").into()))
-            .padding(4.0)
-            .open(open)
-            .on_open_change(move |is_open, window, cx| {
-                state_for_open.borrow_mut().open = *is_open;
-                if let Some(handler) = on_open_for_popover.as_ref() {
-                    handler(*is_open, window, cx);
-                }
-                window.refresh();
-            });
-        if allow_text {
-            // 可输入模式:弹层打开时把焦点留在输入框,用户可以继续键入。
-            popover = popover.track_focus(&focus);
-        }
-        popover
-            .trigger(move |_, _, _| root.into_any_element())
-            .content(move |_, _| {
-                let mut calendar = Calendar::new(format!("{id}-date-picker-calendar"))
+        let calendar_id = id.clone();
+        let build_calendar: CalendarBuilder = Rc::new(
+            move |_window, _cx| {
+                let mut calendar = Calendar::new(format!("{calendar_id}-date-picker-calendar"))
                     .today(calendar_today)
                     .first_day_of_week(calendar_first_day)
+                    .first_week_of_year(calendar_first_week)
                     .show_week_numbers(calendar_week_numbers)
                     .highlight_current_month(calendar_current)
-                    .highlight_selected_month(calendar_selected)
+                    .highlight_selected_month(calendar_selected_month)
                     .show_go_to_today(calendar_go_today)
+                    .show_close_button(calendar_close)
+                    .month_picker_visible(calendar_month_picker)
+                    .on_dismiss({
+                        let state = state_for_select.clone();
+                        let on_open = open_for_calendar.clone();
+                        move |window, cx| {
+                            state.borrow_mut().open = false;
+                            if let Some(handler) = on_open.as_ref() {
+                                handler(false, window, cx);
+                            }
+                            window.refresh();
+                        }
+                    })
                     .on_select_date({
                         let state = state_for_select.clone();
                         let on_select = on_select_for_calendar.clone();
@@ -702,6 +823,9 @@ impl RenderOnce for DatePicker {
                 if let Some(value) = selected_for_calendar {
                     calendar = calendar.value(value);
                 }
+                if let Some(initial) = calendar_initial {
+                    calendar = calendar.default_displayed_date(initial);
+                }
                 if let Some(min) = calendar_min {
                     calendar = calendar.min_date(min);
                 }
@@ -712,7 +836,71 @@ impl RenderOnce for DatePicker {
                     calendar = calendar.restricted_dates(calendar_restricted.clone());
                 }
                 calendar.into_any_element()
-            })
+            },
+        );
+
+        if self.inline_popup {
+            let mut column = div().flex().flex_col().child(root);
+            if open {
+                let surface = div()
+                    .id(ElementId::Name(
+                        format!("{id}-date-picker-inline-surface").into(),
+                    ))
+                    .debug_selector(|| "date-picker-inline".into())
+                    .role(Role::Dialog)
+                    .aria_label("Calendar")
+                    .style_with(move |s| {
+                        s.margin.top = Some(px(4.0).into());
+                        // Fluent DatePicker popup surface 不再额外加 padding;Calendar 自带 12。
+                        s.padding = padding_refinement(0.0, 0.0);
+                        s.background = Some(colors.neutral_background_1.hsla().into());
+                        s.corner_radii =
+                            corners_refinement(theme.radius(fluent_tokens::Radius::Medium));
+                        s.border_widths = border_refinement(1.0);
+                        s.border_color = Some(Color::TRANSPARENT.hsla());
+                        s.box_shadow = Some(vec![
+                            gpui::BoxShadow {
+                                color: colors.shadow_key.hsla(),
+                                offset: gpui::point(px(0.0), px(8.0)),
+                                blur_radius: px(16.0),
+                                spread_radius: px(0.0),
+                                inset: false,
+                            },
+                            gpui::BoxShadow {
+                                color: colors.shadow_ambient.hsla(),
+                                offset: gpui::point(px(0.0), px(0.0)),
+                                blur_radius: px(2.0),
+                                spread_radius: px(0.0),
+                                inset: false,
+                            },
+                        ]);
+                    })
+                    .child(build_calendar(window, cx));
+                column = column.child(surface);
+            }
+            return column.into_any_element();
+        }
+
+        let state_for_open = state.clone();
+        let on_open_for_popover = on_open_change.clone();
+        let mut popover = Popover::new(ElementId::Name(format!("{id}-date-picker-popover").into()))
+            .padding(0.0)
+            .open(open)
+            .on_open_change(move |is_open, window, cx| {
+                state_for_open.borrow_mut().open = *is_open;
+                if let Some(handler) = on_open_for_popover.as_ref() {
+                    handler(*is_open, window, cx);
+                }
+                window.refresh();
+            });
+        if allow_text || self.disable_auto_focus {
+            // 可输入 / disableAutoFocus:弹层打开时把焦点留在输入框。
+            popover = popover.track_focus(&focus);
+        }
+        let calendar_for_popover = build_calendar.clone();
+        popover
+            .trigger(move |_, _, _| root.into_any_element())
+            .content(move |window, cx| calendar_for_popover(window, cx))
             .into_any_element()
     }
 }

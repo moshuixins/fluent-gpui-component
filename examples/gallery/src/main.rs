@@ -1311,6 +1311,13 @@ impl Gallery {
                         .default_value(CalendarDate::new(2026, 12, 12).unwrap())
                         .allow_text_input(true)
                         .into_any_element(),
+                    DatePicker::new("date-picker-inline-demo")
+                        .today(CalendarDate::new(2026, 12, 12).unwrap())
+                        .default_value(CalendarDate::new(2026, 12, 12).unwrap())
+                        .inline_popup(true)
+                        .width(240.0)
+                        .on_select_date(|_, _, _| {})
+                        .into_any_element(),
                     TimePicker::new("time-picker-demo")
                         .default_value(TimeOfDay::new(9, 30).unwrap())
                         .hour_cycle(HourCycle::H12)

@@ -731,6 +731,7 @@ pub struct Calendar {
     show_six_weeks: bool,
     show_go_to_today: bool,
     show_close_button: bool,
+    month_picker_visible: bool,
     highlight_current_month: bool,
     highlight_selected_month: bool,
     aria_label: Option<SharedString>,
@@ -768,6 +769,7 @@ impl Calendar {
             show_six_weeks: false,
             show_go_to_today: true,
             show_close_button: false,
+            month_picker_visible: true,
             highlight_current_month: false,
             highlight_selected_month: false,
             aria_label: None,
@@ -865,6 +867,12 @@ impl Calendar {
 
     pub fn show_close_button(mut self, show: bool) -> Self {
         self.show_close_button = show;
+        self
+    }
+
+    /// 是否允许进入月份选择器(`isMonthPickerVisible`)。
+    pub fn month_picker_visible(mut self, visible: bool) -> Self {
+        self.month_picker_visible = visible;
         self
     }
 
@@ -1032,7 +1040,7 @@ impl RenderOnce for Calendar {
                 format!("{base} - {}", base + 11)
             }
         };
-        let header_clickable = view != CalendarView::Year;
+        let header_clickable = view != CalendarView::Year && self.month_picker_visible;
         let (prev_label, next_label) = match view {
             CalendarView::Day => ("Previous month", "Next month"),
             CalendarView::Month => ("Previous year", "Next year"),
@@ -1092,6 +1100,7 @@ impl RenderOnce for Calendar {
             }
         });
         let header_on_press: Option<ActionHandler> = match view {
+            CalendarView::Day if !self.month_picker_visible => None,
             CalendarView::Day => {
                 let ctx = ctx.clone();
                 Some(Rc::new(move |window, cx| {
