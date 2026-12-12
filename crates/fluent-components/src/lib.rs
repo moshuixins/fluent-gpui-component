@@ -120,7 +120,7 @@ pub use number_input::NumberInput;
 pub type SpinButton = NumberInput;
 pub use otp_input::OtpInput;
 pub use overflow::{
-    Overflow, OverflowAxis, OverflowChange, OverflowDirection, OverflowItem,
+    Overflow, OverflowAxis, OverflowChange, OverflowDirection, OverflowHandle, OverflowItem,
 };
 pub use persona::{Persona, PersonaTextAlignment};
 pub use popover::{Popover, PopoverAppearance, PopoverSize};

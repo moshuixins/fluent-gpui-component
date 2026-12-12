@@ -33,6 +33,7 @@ type ClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 type OverflowChangeHandler = Rc<dyn Fn(OverflowChange, &mut Window, &mut App)>;
 type CustomMenuHandler =
     Rc<dyn Fn(Vec<OverflowItem>, &mut Window, &mut App) -> AnyElement>;
+type Recompute = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// 溢出方向。对应 `overflowAxis`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -40,6 +41,29 @@ pub enum OverflowAxis {
     #[default]
     Horizontal,
     Vertical,
+}
+
+/// 命令式重算句柄。对应 Fluent 的 `imperativeRef.updateOverflow()`。
+///
+/// 布局在提交后发生变化、但外层没有重新 prepaint 时,调用
+/// [`OverflowHandle::update_overflow`] 强制按当前缓存尺寸重新计算可见项。
+#[derive(Clone, Default)]
+pub struct OverflowHandle {
+    request: Rc<RefCell<Option<Recompute>>>,
+}
+
+impl OverflowHandle {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn update_overflow(&self, window: &mut Window, cx: &mut App) {
+        let request = self.request.borrow().clone();
+        if let Some(recompute) = request {
+            recompute(window, cx);
+            window.refresh();
+        }
+    }
 }
 
 /// 溢出方向:从尾部还是头部移除。对应 `overflowDirection`。
@@ -203,6 +227,7 @@ pub struct Overflow {
     aria_label: Option<SharedString>,
     on_overflow_change: Option<OverflowChangeHandler>,
     custom_menu: Option<CustomMenuHandler>,
+    handle: Option<OverflowHandle>,
 }
 
 impl Overflow {
@@ -219,6 +244,7 @@ impl Overflow {
             aria_label: None,
             on_overflow_change: None,
             custom_menu: None,
+            handle: None,
         }
     }
 
@@ -268,6 +294,13 @@ impl Overflow {
         self
     }
 
+    /// 绑定命令式重算句柄,调用方保存 `OverflowHandle` 即可在布局提交后
+    /// 主动触发 `update_overflow()`。
+    pub fn handle(mut self, handle: OverflowHandle) -> Self {
+        self.handle = Some(handle);
+        self
+    }
+
     /// 自定义「⋯」菜单内容,收到隐藏项列表。对应自定义 overflow 菜单。
     pub fn menu_content(
         mut self,
@@ -312,6 +345,7 @@ impl RenderOnce for Overflow {
         let measure_gap = self.measure_gap;
         let has_hidden_items = self.has_hidden_items;
         let on_overflow_change = self.on_overflow_change.clone();
+        let handle = self.handle.clone();
         let items = Rc::new(self.items);
         let len = items.len();
         let minimum_visible = self.minimum_visible.min(len.max(1));
@@ -368,7 +402,7 @@ impl RenderOnce for Overflow {
         let open = state.borrow().open;
         let more_shown = visible < len;
 
-        let recompute = {
+        let recompute: Recompute = {
             let state = state.clone();
             let widths = widths.clone();
             let available = available.clone();
@@ -376,7 +410,7 @@ impl RenderOnce for Overflow {
             let items_for_report = items.clone();
             let last_report = last_report.clone();
             let on_overflow_change = on_overflow_change.clone();
-            move |window: &mut Window, cx: &mut App| {
+            Rc::new(move |window: &mut Window, cx: &mut App| {
                 let current = state.borrow().visible.min(len);
                 let measured = available.get();
                 if measured <= 0.0 {
@@ -453,8 +487,11 @@ impl RenderOnce for Overflow {
                     window.refresh();
                     window.request_animation_frame();
                 }
-            }
+            })
         };
+        if let Some(handle) = handle {
+            *handle.request.borrow_mut() = Some(recompute.clone());
+        }
 
         let outer_recompute = recompute.clone();
         let row_recompute = recompute.clone();

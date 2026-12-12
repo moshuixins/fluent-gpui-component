@@ -24,7 +24,7 @@ use fluent_components::{
     TimePicker,
     ListSelectionMode,
     Overflow,
-    OverflowAxis, OverflowChange, OverflowDirection, OverflowItem, Rating, Select, Table, TableColumn, TableRow,
+    OverflowAxis, OverflowChange, OverflowDirection, OverflowHandle, OverflowItem, Rating, Select, Table, TableColumn, TableRow,
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
@@ -2982,5 +2982,72 @@ fn overflow_custom_menu_and_group_visibility(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("custom-overflow-menu").is_some(),
         "custom menu content replaces the default hidden list"
+    );
+}
+
+#[gpui::test]
+fn overflow_handle_triggers_recompute(cx: &mut TestAppContext) {
+    cx.update(init);
+    let handle = OverflowHandle::new();
+    let width = Rc::new(std::cell::Cell::new(500.0f32));
+    let handle_for_view = handle.clone();
+    let width_for_view = width.clone();
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct HandleHarness {
+            width: Rc<std::cell::Cell<f32>>,
+            handle: OverflowHandle,
+            changes: Rc<RefCell<Vec<OverflowChange>>>,
+        }
+        impl Render for HandleHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let changes = self.changes.clone();
+                let mut overflow = Overflow::new("overflow-handle-test")
+                    .handle(self.handle.clone())
+                    .on_overflow_change(move |change, _, _| changes.borrow_mut().push(change));
+                for index in 0..5 {
+                    overflow = overflow.item(OverflowItem::new(
+                        format!("handle-{index}"),
+                        format!("Handle {index}"),
+                    ));
+                }
+                div()
+                    .style_with(|s| s.size.width = Some(px(self.width.get()).into()))
+                    .child(overflow)
+            }
+        }
+        let harness = cx.new(move |_| HandleHarness {
+            width: width_for_view,
+            handle: handle_for_view,
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    for _ in 0..5 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("overflow-more").is_none());
+
+    width.set(120.0);
+    cx.update(|window, cx| handle.update_overflow(window, cx));
+    for _ in 0..3 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("overflow-more").is_some(),
+        "update_overflow requests a recalculation after the container shrinks"
+    );
+    assert!(
+        changes.borrow().last().is_some_and(|change| change.has_overflow),
+        "recalculation reports the collapsed state"
     );
 }
