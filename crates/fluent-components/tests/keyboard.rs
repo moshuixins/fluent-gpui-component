@@ -6364,3 +6364,162 @@ fn menu_grid_arrow_keys_move_between_rows_and_cells(cx: &mut TestAppContext) {
         "Up clamps the column when the previous row has one cell"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Overflow:分组菜单分区与 grouped_menu_content
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn overflow_default_menu_groups_items_by_group_id(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct GroupedOverflowHarness;
+        impl Render for GroupedOverflowHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let mut overflow = Overflow::new("overflow-grouped")
+                    .minimum_visible(1)
+                    .group_label("actions", "Actions")
+                    .group_label("views", "Views");
+                let items = [
+                    ("a0", "Action one", "actions"),
+                    ("a1", "Action two", "actions"),
+                    ("a2", "Action three", "actions"),
+                    ("a3", "Action four", "actions"),
+                    ("v0", "View one", "views"),
+                    ("v1", "View two", "views"),
+                    ("v2", "View three", "views"),
+                    ("v3", "View four", "views"),
+                ];
+                for (id, label, group) in items {
+                    overflow = overflow
+                        .item(OverflowItem::new(id, label).group_id(group));
+                }
+                div()
+                    .size_full()
+                    .style_with(|s| s.size.width = Some(px(170.0).into()))
+                    .child(overflow)
+            }
+        }
+        Root::new(cx.new(|_| GroupedOverflowHarness), window, cx)
+    });
+
+    for _ in 0..5 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    cx.run_until_parked();
+    let more = cx
+        .debug_bounds("overflow-more")
+        .expect("overflow button");
+    cx.simulate_click(more.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("overflow-menu-group-actions").is_some(),
+        "hidden action items are grouped under Actions"
+    );
+    assert!(
+        cx.debug_bounds("overflow-menu-group-views").is_some(),
+        "hidden view items are grouped under Views"
+    );
+}
+
+#[gpui::test]
+fn overflow_custom_grouped_menu_receives_groups(cx: &mut TestAppContext) {
+    cx.update(init);
+    type CapturedGroups = Rc<
+        RefCell<
+            Vec<(
+                Option<gpui::SharedString>,
+                Option<gpui::SharedString>,
+                usize,
+            )>,
+        >,
+    >;
+    let captured: CapturedGroups = Rc::new(RefCell::new(Vec::new()));
+    let captured_for_view = captured.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct GroupedCustomHarness {
+            captured: CapturedGroups,
+        }
+        impl Render for GroupedCustomHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let captured = self.captured.clone();
+                let mut overflow = Overflow::new("overflow-grouped-custom")
+                    .minimum_visible(1)
+                    .group_label("actions", "Actions")
+                    .group_label("views", "Views")
+                    .grouped_menu_content(move |groups, _, _| {
+                        captured.borrow_mut().extend(groups.iter().map(|group| {
+                            (
+                                group.id.clone(),
+                                group.label.clone(),
+                                group.items.len(),
+                            )
+                        }));
+                        div()
+                            .debug_selector(|| "custom-grouped-menu".into())
+                            .child("Grouped")
+                            .into_any_element()
+                    });
+                let items = [
+                    ("a0", "Action one", "actions"),
+                    ("a1", "Action two", "actions"),
+                    ("a2", "Action three", "actions"),
+                    ("a3", "Action four", "actions"),
+                    ("v0", "View one", "views"),
+                    ("v1", "View two", "views"),
+                    ("v2", "View three", "views"),
+                    ("v3", "View four", "views"),
+                ];
+                for (id, label, group) in items {
+                    overflow = overflow
+                        .item(OverflowItem::new(id, label).group_id(group));
+                }
+                div()
+                    .size_full()
+                    .style_with(|s| s.size.width = Some(px(170.0).into()))
+                    .child(overflow)
+            }
+        }
+        let harness = cx.new(|_| GroupedCustomHarness {
+            captured: captured_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    for _ in 0..5 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    cx.run_until_parked();
+    let more = cx
+        .debug_bounds("overflow-more")
+        .expect("overflow button");
+    cx.simulate_click(more.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("custom-grouped-menu").is_some(),
+        "grouped menuContent replaces the default menu"
+    );
+    let groups = captured.borrow();
+    assert!(
+        groups.iter().any(|(id, label, count)| {
+            id.as_ref().is_some_and(|id| id.as_ref() == "actions")
+                && label.as_ref().is_some_and(|label| label.as_ref() == "Actions")
+                && *count > 0
+        }),
+        "Actions group carries its label and hidden items: {groups:?}"
+    );
+    assert!(
+        groups.iter().any(|(id, label, count)| {
+            id.as_ref().is_some_and(|id| id.as_ref() == "views")
+                && label.as_ref().is_some_and(|label| label.as_ref() == "Views")
+                && *count > 0
+        }),
+        "Views group carries its label and hidden items: {groups:?}"
+    );
+}

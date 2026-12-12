@@ -33,6 +33,8 @@ type ClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 type OverflowChangeHandler = Rc<dyn Fn(OverflowChange, &mut Window, &mut App)>;
 type CustomMenuHandler =
     Rc<dyn Fn(Vec<OverflowItem>, &mut Window, &mut App) -> AnyElement>;
+type GroupedMenuHandler =
+    Rc<dyn Fn(Vec<OverflowGroup>, &mut Window, &mut App) -> AnyElement>;
 type Recompute = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// 溢出方向。对应 `overflowAxis`。
@@ -145,6 +147,46 @@ impl OverflowItem {
     }
 }
 
+/// 溢出菜单中的一个分组。`id`/`label` 来自 `OverflowItem::group_id` 与
+/// `Overflow::group_label`;没有 group_id 的项归入 `id == None` 的无标题组。
+#[derive(Clone)]
+pub struct OverflowGroup {
+    pub id: Option<SharedString>,
+    pub label: Option<SharedString>,
+    pub items: Vec<OverflowItem>,
+}
+
+fn build_groups(
+    hidden: &[(usize, OverflowItem)],
+    labels: &[(SharedString, SharedString)],
+) -> Vec<OverflowGroup> {
+    let mut groups: Vec<OverflowGroup> = Vec::new();
+    for (_, item) in hidden {
+        let id = item.group_id.clone();
+        let position = groups
+            .iter()
+            .position(|group| group.id == id);
+        let group = if let Some(position) = position {
+            position
+        } else {
+            let label = id.as_ref().and_then(|id| {
+                labels
+                    .iter()
+                    .find(|(group, _)| group == id)
+                    .map(|(_, label)| label.clone())
+            });
+            groups.push(OverflowGroup {
+                id: id.clone(),
+                label,
+                items: Vec::new(),
+            });
+            groups.len() - 1
+        };
+        groups[group].items.push(item.clone());
+    }
+    groups
+}
+
 struct OverflowState {
     visible: usize,
     open: bool,
@@ -227,6 +269,8 @@ pub struct Overflow {
     aria_label: Option<SharedString>,
     on_overflow_change: Option<OverflowChangeHandler>,
     custom_menu: Option<CustomMenuHandler>,
+    grouped_menu: Option<GroupedMenuHandler>,
+    group_labels: Vec<(SharedString, SharedString)>,
     handle: Option<OverflowHandle>,
 }
 
@@ -244,6 +288,8 @@ impl Overflow {
             aria_label: None,
             on_overflow_change: None,
             custom_menu: None,
+            grouped_menu: None,
+            group_labels: Vec::new(),
             handle: None,
         }
     }
@@ -310,6 +356,25 @@ impl Overflow {
         self
     }
 
+    /// 为 group id 提供菜单分区标题;默认菜单会把隐藏项按 group id 分区。
+    pub fn group_label(
+        mut self,
+        group: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+    ) -> Self {
+        self.group_labels.push((group.into(), label.into()));
+        self
+    }
+
+    /// 自定义「⋯」菜单,收到按 `group_id` 聚合后的分组列表。
+    pub fn grouped_menu_content(
+        mut self,
+        builder: impl Fn(Vec<OverflowGroup>, &mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.grouped_menu = Some(Rc::new(builder));
+        self
+    }
+
     /// 可见项变化时回调;`OverflowChange` 含 hasOverflow、每项与每组可见性。
     pub fn on_overflow_change(
         mut self,
@@ -331,12 +396,14 @@ impl RenderOnce for Overflow {
         let c = &theme.colors;
         let fg = c.neutral_foreground_1;
         let muted = c.neutral_foreground_2;
+        let group_color = c.neutral_foreground_3;
         let disabled_fg = c.neutral_foreground_disabled;
         let hover_bg = c.neutral_background_1_hover;
         let pressed_bg = c.neutral_background_1_pressed;
         let focus_color = c.stroke_focus_2;
         let family = theme.font_family;
         let role = TextRole::Body1.style();
+        let group_role = TextRole::Caption1Strong.style();
         let axis = self.overflow_axis;
         let vertical = axis == OverflowAxis::Vertical;
         let direction = self.overflow_direction;
@@ -736,10 +803,19 @@ impl RenderOnce for Overflow {
             };
             let state_for_open = state_for_more.clone();
             let custom_menu = self.custom_menu.clone();
+            let grouped_menu = self.grouped_menu.clone();
+            let menu_labels = self.group_labels.clone();
             let menu = {
                 let overflow_id = overflow_id.clone();
                 let hidden = hidden;
                 move |window: &mut Window, cx: &mut App| {
+                    if let Some(builder) = grouped_menu.as_ref() {
+                        let groups = build_groups(&hidden, &menu_labels);
+                        return div()
+                            .debug_selector(|| "overflow-menu".into())
+                            .child(builder(groups, window, cx))
+                            .into_any_element();
+                    }
                     if let Some(builder) = custom_menu.as_ref() {
                         let items: Vec<OverflowItem> = hidden
                             .iter()
@@ -763,7 +839,59 @@ impl RenderOnce for Overflow {
                         .font_family(family)
                         .text_size(px(role.size()))
                         .line_height(px(role.line_height()));
-                    for (index, item) in hidden {
+                    let groups = build_groups(&hidden, &menu_labels);
+                    enum MenuNode {
+                        Group(Option<SharedString>, SharedString),
+                        Item(OverflowItem),
+                    }
+                    let mut nodes = Vec::new();
+                    for group in groups {
+                        if let Some(label) = group.label.clone() {
+                            nodes.push(MenuNode::Group(group.id.clone(), label));
+                        }
+                        nodes.extend(group.items.into_iter().map(MenuNode::Item));
+                    }
+                    let mut item_counter = 0usize;
+                    for node in nodes {
+                        let item = match node {
+                            MenuNode::Group(id, label) => {
+                                let debug_id = id.clone();
+                                let group_key = id.as_deref().unwrap_or("ungrouped");
+                                menu = menu.child(
+                                    div()
+                                        .id(ElementId::Name(
+                                            format!(
+                                                "{overflow_id}-overflow-group-{group_key}"
+                                            )
+                                            .into(),
+                                        ))
+                                        .debug_selector(move || match &debug_id {
+                                            Some(id) => format!("overflow-menu-group-{id}"),
+                                            None => "overflow-menu-group".to_string(),
+                                        })
+                                        .role(Role::Group)
+                                        .aria_label(label.clone())
+                                        .flex()
+                                        .items_center()
+                                        .style_with(move |s| {
+                                            s.size.height = Some(px(32.0).into());
+                                            s.padding = padding_refinement(0.0, 8.0);
+                                            s.text.color = Some(group_color.hsla());
+                                        })
+                                        .font_family(family)
+                                        .text_size(px(group_role.size()))
+                                        .line_height(px(group_role.line_height()))
+                                        .font_weight(gpui::FontWeight::from(
+                                            group_role.weight.value() as f32,
+                                        ))
+                                        .child(label),
+                                );
+                                continue;
+                            }
+                            MenuNode::Item(item) => item,
+                        };
+                        let index = item_counter;
+                        item_counter += 1;
                         let focus = window
                             .use_keyed_state(
                                 ElementId::NamedChild(
