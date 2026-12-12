@@ -21,12 +21,21 @@ use fluent_base::{
 };
 use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole, Theme};
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ClickEvent, FontWeight, IntoElement,
-    ParentElement, RenderOnce, SharedString, Styled, Window, div, point,
+    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ClickEvent, ElementId, FontWeight,
+    IntoElement, InteractiveElement as _, ParentElement, RenderOnce, SharedString, Styled,
+    Window, div, point,
     prelude::FluentBuilder as _, px,
 };
+use std::cell::RefCell;
+use std::rc::Rc;
 
 type CloseHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
+struct DialogVisualState {
+    visible: bool,
+    closing: bool,
+    generation: u64,
+}
 
 /// Fluent 对话框。
 #[derive(IntoElement)]
@@ -112,8 +121,70 @@ fn text(
 }
 
 impl RenderOnce for Dialog {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
+        let visual = window
+            .use_keyed_state(
+                ElementId::Name("fluent-dialog-visual".into()),
+                cx,
+                |_, _| {
+                    Rc::new(RefCell::new(DialogVisualState {
+                        visible: self.open,
+                        closing: false,
+                        generation: 0,
+                    }))
+                },
+            )
+            .read(cx)
+            .clone();
+        let (visible, closing, generation, start_close) = {
+            let mut state = visual.borrow_mut();
+            let mut start_close = false;
+            if self.open {
+                if !state.visible || state.closing {
+                    state.visible = true;
+                    state.closing = false;
+                    state.generation = state.generation.wrapping_add(1);
+                }
+            } else if state.visible && !state.closing {
+                state.closing = true;
+                state.generation = state.generation.wrapping_add(1);
+                start_close = true;
+            }
+            (
+                state.visible,
+                state.closing,
+                state.generation,
+                start_close,
+            )
+        };
+        if start_close {
+            let handle = window.window_handle();
+            let timer_state = visual.clone();
+            cx.spawn(async move |cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(
+                        MotionDuration::Gentle.ms(),
+                    ))
+                    .await;
+                let finished = {
+                    let mut state = timer_state.borrow_mut();
+                    if state.generation == generation && state.closing {
+                        state.visible = false;
+                        state.closing = false;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if finished {
+                    handle
+                        .update(cx, |_, window, _| window.refresh())
+                        .ok();
+                }
+            })
+            .detach();
+        }
         let radius = theme.radius(Radius::XLarge);
         let fg = theme.colors.neutral_foreground_1;
 
@@ -153,12 +224,16 @@ impl RenderOnce for Dialog {
             .size_full()
             .bg(theme.colors.background_overlay.hsla())
             .with_animation(
-                "fluent-dialog-backdrop",
+                ElementId::Name(
+                    format!("fluent-dialog-backdrop-{generation}").into(),
+                ),
                 Animation::new(std::time::Duration::from_millis(
                     MotionDuration::Gentle.ms(),
                 ))
                 .with_easing(fluent_base::easing(Curve::DecelerateMid)),
-                |el, delta| el.opacity(delta),
+                move |el, delta| {
+                    el.opacity(if closing { 1.0 - delta } else { delta })
+                },
             )
             .into_any_element();
 
@@ -166,6 +241,7 @@ impl RenderOnce for Dialog {
         // 注意样式必须落在 popup 上,而不是 Dialog 本身 —— Dialog 的根是全屏
         // 定位容器,给它上背景会把整块视口涂满。
         let panel = div()
+            .debug_selector(|| "dialog".into())
             .style_with(move |s| {
             s.background = Some(theme.colors.neutral_background_1.hsla().into());
             s.corner_radii = corners_refinement(radius);
@@ -195,17 +271,21 @@ impl RenderOnce for Dialog {
             // DialogSurfaceMotion:250ms 淡入 + 缩放(0.85→1)。gpui 的普通元素
             // 没有 transform,这里只能做淡入;缩放差异记录在 README。
             .with_animation(
-                "fluent-dialog-surface",
+                ElementId::Name(
+                    format!("fluent-dialog-surface-{generation}").into(),
+                ),
                 Animation::new(std::time::Duration::from_millis(
                     MotionDuration::Gentle.ms(),
                 ))
                 .with_easing(fluent_base::easing(Curve::DecelerateMid)),
-                |el, delta| el.opacity(delta),
+                move |el, delta| {
+                    el.opacity(if closing { 1.0 - delta } else { delta })
+                },
             )
             .into_any_element();
 
         BaseDialog::new(cx)
-            .open(self.open)
+            .open(visible)
             .backdrop(backdrop)
             .popup(panel)
             .when_some(self.on_close, |this, handler| {

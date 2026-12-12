@@ -17,7 +17,7 @@ use fluent_components::{
     Accordion, AccordionItem, Avatar, AvatarGroup, AvatarSize, Breadcrumb, BreadcrumbItem, Button,
     Checkbox,
     ColorPicker, ColorSwatchSize, SwatchPicker,
-    Checked, Combobox, Drawer,
+    Checked, Combobox, Dialog, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, CalendarLayout, CalendarView, Carousel, DatePickerAlign,
@@ -310,6 +310,7 @@ fn info_button_opens_with_tab_and_enter(cx: &mut TestAppContext) {
 
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(
         cx.debug_bounds("info-label-popover-content").is_none(),
         "Escape closes the popover"
@@ -393,6 +394,7 @@ fn select_opens_with_down_and_commits_with_enter(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down");
     cx.simulate_keystrokes("enter");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(
         cx.debug_bounds("select-listbox").is_none(),
         "Enter closes the listbox"
@@ -405,6 +407,7 @@ fn select_opens_with_down_and_commits_with_enter(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("select-listbox").is_some());
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(cx.debug_bounds("select-listbox").is_none());
     assert_eq!(changes.borrow().len(), 1, "Escape must not commit");
     cx.update(|window, cx| {
@@ -447,6 +450,7 @@ fn select_mouse_opens_and_click_commits_an_option(cx: &mut TestAppContext) {
         Modifiers::default(),
     );
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(cx.debug_bounds("select-listbox").is_none());
     assert_eq!(&*changes.borrow(), &[gpui::SharedString::from("apple")]);
 }
@@ -500,6 +504,7 @@ fn dropdown_single_select_commits_and_closes(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down");
     cx.simulate_keystrokes("enter");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(
         cx.debug_bounds("dropdown-listbox").is_none(),
         "single select closes after Enter"
@@ -514,6 +519,7 @@ fn dropdown_single_select_commits_and_closes(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(cx.debug_bounds("dropdown-listbox").is_none());
     assert_eq!(events.borrow().len(), 1, "Escape must not commit");
 }
@@ -561,6 +567,7 @@ fn dropdown_multiselect_toggles_and_clearable_clears(cx: &mut TestAppContext) {
     }
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(cx.debug_bounds("dropdown-listbox").is_none());
 
     // 悬停触发器后出现清除按钮;点它清空且不上报 optionValue。
@@ -647,6 +654,7 @@ fn combobox_commits_with_enter_and_reports_input(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down");
     cx.simulate_keystrokes("enter");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(cx.debug_bounds("combobox-listbox").is_none());
     let last = events.borrow().last().cloned().expect("one option event");
     assert_eq!(last.option_value.as_deref(), Some("banana"));
@@ -668,6 +676,7 @@ fn combobox_commits_with_enter_and_reports_input(cx: &mut TestAppContext) {
     // Esc 关闭并清空未提交的输入(没有选择可恢复)。
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(cx.debug_bounds("combobox-listbox").is_none());
 }
 
@@ -716,6 +725,7 @@ fn combobox_multiselect_toggles_and_restores_labels(cx: &mut TestAppContext) {
     }
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(cx.debug_bounds("combobox-listbox").is_none());
 }
 
@@ -1458,6 +1468,7 @@ fn color_picker_opens_and_closes_with_escape(cx: &mut TestAppContext) {
     );
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(
         cx.debug_bounds("color-picker-panel").is_none(),
         "Escape closes the picker"
@@ -1554,6 +1565,7 @@ fn teaching_popover_steps_and_finishes(cx: &mut TestAppContext) {
         .expect("Finish button is laid out");
     cx.simulate_click(next.center(), Modifiers::default());
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert_eq!(*finishes.borrow(), 1, "Finish fires at the last step");
     assert!(
         cx.debug_bounds("teaching-popover-panel").is_none(),
@@ -1597,6 +1609,14 @@ impl Render for OverflowHarness {
 
 fn px_label(index: usize) -> gpui::SharedString {
     format!("item-{index}").into()
+}
+
+/// 受控 Popover 关闭有 250ms 退场动画,断言卸载前先走完时钟。
+fn finish_exit(cx: &mut VisualTestContext) {
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
 }
 
 #[gpui::test]
@@ -1643,6 +1663,7 @@ fn overflow_collapses_items_and_menu_selects(cx: &mut TestAppContext) {
         clicks.borrow().last().is_some_and(|id| id.starts_with("item-")),
         "clicking a hidden item runs its handler"
     );
+    finish_exit(cx);
     assert!(cx.debug_bounds("overflow-menu").is_none());
 }
 
@@ -2067,6 +2088,7 @@ fn date_picker_opens_selects_and_reopens(cx: &mut TestAppContext) {
         .expect("calendar day");
     cx.simulate_click(day.center(), Modifiers::default());
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert_eq!(&*selections.borrow(), &[calendar_date(2026, 12, 20)]);
     assert!(
         cx.debug_bounds("calendar").is_none(),
@@ -2078,6 +2100,7 @@ fn date_picker_opens_selects_and_reopens(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.simulate_keystrokes("escape");
     cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
     assert!(cx.debug_bounds("calendar").is_none(), "Esc closes the popup");
 
     cx.simulate_keystrokes("enter");
@@ -2128,6 +2151,7 @@ fn date_picker_accepts_typed_dates(cx: &mut TestAppContext) {
         Some(&calendar_date(2027, 1, 5)),
         "typed date is parsed and committed on Enter"
     );
+    finish_exit(cx);
     assert!(cx.debug_bounds("calendar").is_none());
 }
 
@@ -2199,6 +2223,7 @@ fn time_picker_selects_option_with_keyboard(cx: &mut TestAppContext) {
         Some(&Some(TimeOfDay::new(10, 0).unwrap())),
         "Down + Enter selects the next 30-minute option"
     );
+    finish_exit(cx);
     assert!(cx.debug_bounds("combobox-listbox").is_none());
 }
 
@@ -3317,4 +3342,137 @@ fn calendar_month_cells_respect_min_max(cx: &mut TestAppContext) {
         "enabled months still navigate and return to the day grid"
     );
     assert!(cx.debug_bounds("calendar-day-2026-09-01").is_some());
+}
+
+#[gpui::test]
+fn dialog_fades_out_before_unmounting(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct DialogHarness {
+        open: bool,
+        entity: Rc<RefCell<Option<gpui::Entity<DialogHarness>>>>,
+    }
+    impl Render for DialogHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            let entity = cx.entity();
+            div().size_full().child(
+                Dialog::new()
+                    .open(self.open)
+                    .title("Dialog title")
+                    .body(
+                        div()
+                            .debug_selector(|| "dialog-body".into())
+                            .child("Body"),
+                    )
+                    .on_close(move |_, _, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.open = false;
+                            cx.notify();
+                        });
+                    }),
+            )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| DialogHarness {
+            open: true,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("dialog").is_some());
+    let harness = entity_cell
+        .borrow()
+        .clone()
+        .expect("dialog harness entity");
+
+    harness.update(cx, |this, cx| {
+        this.open = false;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("dialog").is_some(),
+        "dialog stays mounted during its fade-out"
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("dialog").is_none(),
+        "dialog unmounts after the exit animation"
+    );
+}
+
+#[gpui::test]
+fn popover_fades_out_before_unmounting(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct PopoverHarness {
+        open: bool,
+        entity: Rc<RefCell<Option<gpui::Entity<PopoverHarness>>>>,
+    }
+    impl Render for PopoverHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            div().size_full().child(
+                Popover::new("popover-exit-test")
+                    .open(self.open)
+                    .trigger(|_, _, _| {
+                        div()
+                            .id("popover-exit-trigger")
+                            .style_with(|s| {
+                                s.size.width = Some(px(100.0).into());
+                                s.size.height = Some(px(32.0).into());
+                            })
+                            .child("Open")
+                            .into_any_element()
+                    })
+                    .content(|_, _| {
+                        div()
+                            .debug_selector(|| "popover-exit-content".into())
+                            .child("Content")
+                            .into_any_element()
+                    }),
+            )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| PopoverHarness {
+            open: true,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    for _ in 0..2 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    assert!(cx.debug_bounds("popover-exit-content").is_some());
+    let harness = entity_cell
+        .borrow()
+        .clone()
+        .expect("popover harness entity");
+
+    harness.update(cx, |this, cx| {
+        this.open = false;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("popover-exit-content").is_some(),
+        "controlled popover stays mounted during fade-out"
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("popover-exit-content").is_none(),
+        "popover unmounts after the exit animation"
+    );
 }

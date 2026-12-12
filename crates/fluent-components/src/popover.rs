@@ -25,10 +25,18 @@ use gpui::{
     Styled, Window, canvas, div,
     point, prelude::FluentBuilder as _, px,
 };
+use std::cell::RefCell;
+use std::rc::Rc;
 
 type TriggerBuilder = Box<dyn FnOnce(bool, &Window, &App) -> AnyElement>;
 type OpenChangeHandler = Box<dyn Fn(&bool, &mut Window, &mut App) + 'static>;
 type ContentBuilder = Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>;
+
+struct PopoverVisualState {
+    visible: bool,
+    closing: bool,
+    generation: u64,
+}
 
 /// 面板尺寸。对应 Fluent `PopoverSurface` 的 `size`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -316,6 +324,79 @@ impl RenderOnce for Popover {
         let appearance = self.appearance;
         let with_arrow = self.with_arrow;
         let arrow_side = arrow_side(anchor);
+        let controlled_open = self.open;
+        let visual = _window
+            .use_keyed_state(
+                ElementId::NamedChild(
+                    std::sync::Arc::new(self.id.clone()),
+                    "visual".into(),
+                ),
+                _cx,
+                |_, _| {
+                    Rc::new(RefCell::new(PopoverVisualState {
+                        visible: controlled_open.unwrap_or(false),
+                        closing: false,
+                        generation: 0,
+                    }))
+                },
+            )
+            .read(_cx)
+            .clone();
+        let (effective_open, closing, generation, start_close) =
+            if let Some(open) = controlled_open {
+                let (visible, closing, generation, start_close) = {
+                    let mut state = visual.borrow_mut();
+                    let mut start_close = false;
+                    if open {
+                        if !state.visible || state.closing {
+                            state.visible = true;
+                            state.closing = false;
+                            state.generation = state.generation.wrapping_add(1);
+                        }
+                    } else if state.visible && !state.closing {
+                        state.closing = true;
+                        state.generation = state.generation.wrapping_add(1);
+                        start_close = true;
+                    }
+                    (
+                        state.visible,
+                        state.closing,
+                        state.generation,
+                        start_close,
+                    )
+                };
+                if start_close {
+                    let handle = _window.window_handle();
+                    let timer_state = visual.clone();
+                    _cx.spawn(async move |cx| {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(
+                                MotionDuration::Gentle.ms(),
+                            ))
+                            .await;
+                        let finished = {
+                            let mut state = timer_state.borrow_mut();
+                            if state.generation == generation && state.closing {
+                                state.visible = false;
+                                state.closing = false;
+                                true
+                            } else {
+                                false
+                            }
+                        };
+                        if finished {
+                            handle
+                                .update(cx, |_, window, _| window.refresh())
+                                .ok();
+                        }
+                    })
+                    .detach();
+                }
+                (Some(visible), closing, generation, start_close)
+            } else {
+                (None, false, 0, false)
+            };
+        let _ = start_close;
         let arrow_height = match self.size {
             PopoverSize::Small => 6.0,
             PopoverSize::Medium | PopoverSize::Large => 8.0,
@@ -398,24 +479,28 @@ impl RenderOnce for Popover {
                     surface
                 };
                 // PopoverSurfaceMotion:400ms 淡入(React 还带 10px 方向滑动;
-                // gpui 没有 transform,这里只做淡入。
+                // gpui 没有 transform,这里只做淡入。关闭时滞留 250ms 淡出。
                 div()
                     .child(panel)
                     .with_animation(
                         ElementId::NamedChild(
                             std::sync::Arc::new(popover_id.clone()),
-                            "surface".into(),
+                            format!("surface-{generation}").into(),
                         ),
-                        Animation::new(std::time::Duration::from_millis(
-                            MotionDuration::Slower.ms(),
-                        ))
+                        Animation::new(std::time::Duration::from_millis(if closing {
+                            MotionDuration::Gentle.ms()
+                        } else {
+                            MotionDuration::Slower.ms()
+                        }))
                         .with_easing(fluent_base::easing(Curve::DecelerateMid)),
-                        |el, delta| el.opacity(delta),
+                        move |el, delta| {
+                            el.opacity(if closing { 1.0 - delta } else { delta })
+                        },
                     )
                     .into_any_element()
             });
 
-        if let Some(open) = self.open {
+        if let Some(open) = effective_open {
             popover = popover.open(open);
         }
         popover

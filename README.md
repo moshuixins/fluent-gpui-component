@@ -344,10 +344,10 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Card` | 圆角 2 / 4 / 6;gap 与 padding 同值;filled / filled-alternative 用 shadow4(交互 hover 抬到 shadow8),outline/subtle 无阴影;新增 `selected` 与 `on_click`(hover/pressed 换色) |
 | `CardHeader` / `CardPreview` / `CardFooter` | CardHeader:`image`(`image_size`,默认 32)/ `header` / `description` / `action`,间距 12;CardPreview:贴边内容并裁剪;CardFooter:左侧内容 + 右侧 action(自动推到最右) |
 | `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;1px 透明描边;shadow8;显示延迟 250ms(官方 `showDelay`);`tooltip_with_arrow` / `tooltip_inverted_with_arrow` 用 canvas 画 9×6 下方箭头 |
-| `Popover` | appearance normal / inverted / brand;半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;`withArrow` 按 size 画 6/8px 高箭头,方向随 anchor;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入(滑动因无 transform 未做) |
+| `Popover` | appearance normal / inverted / brand;半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;`withArrow` 按 size 画 6/8px 高箭头,方向随 anchor;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入、受控关闭 250ms 淡出后卸载(滑动因无 transform 未做) |
 | `MenuGrid` | circular(默认 true)、MenuGridGroup + 组头、MenuGridItem 的 icon / sub_text / firstSubAction / secondSubAction / submenu / disabled / onClick / aria-label;子菜单用右侧「⋯」触发器(Popover);role=menu,上下键/Home/End roving focus(跳过组头)、首字母跳转、Enter/Space 激活 |
 | `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;`MenuItem` 支持 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)、`MenuGroupHeader`(32 高、12px semibold);`Menu::submenu` / `MenuItem::submenu` 用右侧锚定的嵌套 Popover,父项显示「›」 |
-| `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入(缩放 0.85→1 因无 transform 未做) |
+| `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入,关闭时保持挂载 250ms 淡出后卸载(缩放 0.85→1 因无 transform 未做) |
 | `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
 | `PresenceBadge` | 7 种状态(available/away/busy/dnd/offline/out-of-office/unknown)、6 档尺寸(6/10/12/16/20/28);用 marigold/lightGreen/berry 色阶与 1px Background1 描边环;图标用字形近似 |
 | `Text` | 新增 `wrap`(默认 true,false 时 nowrap);逐档核对官方 `typographyStyles`:100–600 的字号/行高 10/14、12/16、14/20、16/22、20/28、24/32 全部一致;weight regular/medium/semibold/bold、font base/monospace/numeric 也对齐。gpui 没有 text-justify,`align="justify"` 退化为 start |
@@ -457,7 +457,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark 双主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 62 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 64 个集成测试覆盖。
 
 ### 已知限制
 
