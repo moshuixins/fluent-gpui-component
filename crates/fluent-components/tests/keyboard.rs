@@ -3820,3 +3820,198 @@ fn tooltip_rich_content_shows_after_show_delay(cx: &mut TestAppContext) {
         "custom AnyElement content is rendered in the tooltip"
     );
 }
+
+#[gpui::test]
+fn menu_submenu_opens_on_hover_and_closes_after_leave_delay(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let harness = cx.new(|_| {
+            struct HoverSubmenuHarness;
+            impl Render for HoverSubmenuHarness {
+                fn render(
+                    &mut self,
+                    _window: &mut Window,
+                    _cx: &mut Context<Self>,
+                ) -> impl IntoElement {
+                    div().size_full().child(
+                        Popover::new("submenu-hover-root")
+                            .padding(4.0)
+                            .trigger(|_, _, _| {
+                                div()
+                                    .id("submenu-hover-root-trigger")
+                                    .debug_selector(|| "menu-open".into())
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .style_with(|s| {
+                                        s.size.width = Some(px(100.0).into());
+                                        s.size.height = Some(px(32.0).into());
+                                    })
+                                    .child("Open menu")
+                                    .into_any_element()
+                            })
+                            .content(|_, _| {
+                                Menu::new("submenu-hover-parent")
+                                    .hover_delay(std::time::Duration::from_millis(200))
+                                    .action("First", |_, _, _| {})
+                                    .submenu(
+                                        "More",
+                                        Menu::new("submenu-hover-child")
+                                            .action("Nested one", |_, _, _| {})
+                                            .action("Nested two", |_, _, _| {}),
+                                    )
+                                    .into_any_element()
+                            }),
+                    )
+                }
+            }
+            HoverSubmenuHarness
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let trigger = cx.debug_bounds("menu-open").expect("menu trigger");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let submenu_item = cx
+        .debug_bounds("menu-submenu-trigger")
+        .expect("submenu item");
+    cx.simulate_mouse_move(submenu_item.center(), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_none(),
+        "hover does not open the submenu before hoverDelay"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(100));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_none(),
+        "custom hoverDelay is respected"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(120));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_some(),
+        "hover opens the submenu after hoverDelay"
+    );
+
+    // 移入子菜单面板:父项 hover 结束,但面板 hover 接管,不会收回。
+    let submenu_panel = cx.debug_bounds("menu-submenu").expect("submenu panel");
+    cx.simulate_mouse_move(submenu_panel.center(), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_some(),
+        "moving into the submenu panel keeps it open"
+    );
+
+    cx.simulate_mouse_move(gpui::point(px(4.0), px(4.0)), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_some(),
+        "submenu stays mounted during the leave delay"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(100));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_some(),
+        "leave delay uses the same hoverDelay"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(120));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    finish_exit(cx);
+    assert!(
+        cx.debug_bounds("menu-submenu").is_none(),
+        "leaving closes the submenu after the delay"
+    );
+}
+
+#[gpui::test]
+fn menu_submenu_hover_can_be_disabled(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let harness = cx.new(|_| {
+            struct NoHoverSubmenuHarness;
+            impl Render for NoHoverSubmenuHarness {
+                fn render(
+                    &mut self,
+                    _window: &mut Window,
+                    _cx: &mut Context<Self>,
+                ) -> impl IntoElement {
+                    div().size_full().child(
+                        Popover::new("submenu-no-hover-root")
+                            .padding(4.0)
+                            .trigger(|_, _, _| {
+                                div()
+                                    .id("submenu-no-hover-root-trigger")
+                                    .debug_selector(|| "menu-open".into())
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .style_with(|s| {
+                                        s.size.width = Some(px(100.0).into());
+                                        s.size.height = Some(px(32.0).into());
+                                    })
+                                    .child("Open menu")
+                                    .into_any_element()
+                            })
+                            .content(|_, _| {
+                                Menu::new("submenu-no-hover-parent")
+                                    .open_on_hover(false)
+                                    .submenu(
+                                        "More",
+                                        Menu::new("submenu-no-hover-child")
+                                            .action("Nested", |_, _, _| {}),
+                                    )
+                                    .into_any_element()
+                            }),
+                    )
+                }
+            }
+            NoHoverSubmenuHarness
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let trigger = cx.debug_bounds("menu-open").expect("menu trigger");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let submenu_item = cx
+        .debug_bounds("menu-submenu-trigger")
+        .expect("submenu item");
+    cx.simulate_mouse_move(submenu_item.center(), None, Modifiers::default());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(600));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_none(),
+        "openOnHover=false disables hover opening"
+    );
+
+    cx.simulate_click(submenu_item.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("menu-submenu").is_some(),
+        "clicking still opens the submenu"
+    );
+}

@@ -175,7 +175,7 @@ cx.open_window(options, |window, cx| {
 | DatePicker | 点击打开、选日关闭、Esc 关闭、Enter 重开 |
 | DatePicker 文本 | 输入 1/5/2027 + Enter 提交 |
 | TimePicker | Down+Enter 选下一档、自由输入 14:45、18:00 越界 |
-| Menu 子菜单 | 点击父项展开嵌套菜单 |
+| Menu 子菜单 | 点击父项展开;悬停 500ms 自动展开、离开 500ms 收回 |
 | RangeSlider | 两个拇指分别用方向键步进 |
 | TagPicker | 打开、Down+Enter 添加标签、Backspace 删除 |
 | MenuGrid | Tab 进入、Down 移动、Enter 激活 |
@@ -349,7 +349,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;1px 透明描边;shadow8;内容槽支持纯文本与任意 `AnyElement`(`FluentTooltip::content` / `TooltipExt::tooltip_rich`,工厂每次显示重建);`TooltipOptions` 暴露 appearance / withArrow / showDelay / relationship;`tooltip_with_arrow` / `tooltip_inverted_with_arrow` 用 canvas 画 9×6 下方箭头 |
 | `Popover` | appearance normal / inverted / brand;半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;`withArrow` 按 size 画 6/8px 高箭头,方向随 anchor;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入、受控关闭 250ms 淡出后卸载(滑动因无 transform 未做) |
 | `MenuGrid` | circular(默认 true)、MenuGridGroup + 组头、MenuGridItem 的 icon / sub_text / firstSubAction / secondSubAction / submenu / disabled / onClick / aria-label;子菜单用右侧「⋯」触发器(Popover);role=menu,上下键/Home/End roving focus(跳过组头)、首字母跳转、Enter/Space 激活 |
-| `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;`MenuItem` 支持 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)、`MenuGroupHeader`(32 高、12px semibold);`Menu::submenu` / `MenuItem::submenu` 用右侧锚定的嵌套 Popover,父项显示「›」 |
+| `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;`MenuItem` 支持 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)、`MenuGroupHeader`(32 高、12px semibold);`Menu::submenu` / `MenuItem::submenu` 用右侧锚定的嵌套 Popover,父项显示「›」;`hoverDelay`(默认 500ms)与 `openOnHover`(子菜单默认 true)控制悬停自动展开、离开同延迟收回(父项与子菜单面板都算 hover 区域),点击仍可切换 |
 | `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入,关闭时保持挂载 250ms 淡出后卸载(缩放 0.85→1 因无 transform 未做) |
 | `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
 | `PresenceBadge` | 7 种状态(available/away/busy/dnd/offline/out-of-office/unknown)、6 档尺寸(6/10/12/16/20/28);用 marigold/lightGreen/berry 色阶与 1px Background1 描边环;图标用字形近似 |
@@ -460,7 +460,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 70 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 72 个集成测试覆盖。
 
 ### 已知限制
 

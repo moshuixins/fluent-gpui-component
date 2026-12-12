@@ -16,7 +16,10 @@
 //! - 复选/单选项前面是 16px checkmark(未选中占位不可见),图标 20px;
 //! - switch 项右侧是 32×16 的开关;
 //! - 组头:32 高、12px semibold `Foreground3`;
-//! - 分隔线:1px `colorNeutralStroke2`,上下 4px、左右 -5px(吃到面板边缘)。
+//! - 分隔线:1px `colorNeutralStroke2`,上下 4px、左右 -5px(吃到面板边缘);
+//! - 子菜单:默认 `openOnHover`。悬停父项 `hoverDelay`(默认 500ms,与 Fluent
+//!   `useMenu` 一致)后展开,离开父项与子菜单面板同样延迟后收回;
+//!   父项与面板都算 hover 区域,移入面板不会触发收回。
 
 use fluent_base::{
     ActiveTheme, BaseButton, ColorExt, StyleBuilderExt, corners_refinement, gap_refinement,
@@ -28,13 +31,111 @@ use gpui::{
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
     Window, div, prelude::FluentBuilder as _, px,
 };
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::popover::Popover;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 type ToggleHandler = Box<dyn Fn(bool, &mut App) + 'static>;
 type SelectHandler = Box<dyn Fn(&mut App) + 'static>;
+
+/// Fluent `useMenu` 的 `hoverDelay` 默认值,同时用于进入与离开。
+const DEFAULT_HOVER_DELAY: Duration = Duration::from_millis(500);
+
+/// 子菜单的 hover 开合状态。父项与子菜单面板都算 hover 区域:
+/// 只有当两者都离开时才延迟收回。`generation` 用来取消尚未到期的开/合计时。
+#[derive(Default)]
+struct SubmenuHoverState {
+    open: bool,
+    trigger_hovered: bool,
+    content_hovered: bool,
+    generation: u64,
+}
+
+#[derive(Clone, Copy)]
+enum SubmenuHoverRegion {
+    Trigger,
+    Content,
+}
+
+impl SubmenuHoverState {
+    fn set_hover(
+        state: &Rc<RefCell<Self>>,
+        region: SubmenuHoverRegion,
+        hovered: bool,
+        delay: Duration,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let open = {
+            let mut state = state.borrow_mut();
+            match region {
+                SubmenuHoverRegion::Trigger => state.trigger_hovered = hovered,
+                SubmenuHoverRegion::Content => state.content_hovered = hovered,
+            }
+            state.trigger_hovered || state.content_hovered
+        };
+        Self::schedule(state, open, delay, window, cx);
+    }
+
+    /// 在 `hoverDelay` 后切到 `open`;已处于目标状态时只取消反方向的待定计时。
+    fn schedule(
+        state: &Rc<RefCell<Self>>,
+        open: bool,
+        delay: Duration,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let generation = {
+            let mut state = state.borrow_mut();
+            state.generation = state.generation.wrapping_add(1);
+            if state.open == open {
+                return;
+            }
+            state.generation
+        };
+        let handle = window.window_handle();
+        let timer_state = state.clone();
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(delay).await;
+            let changed = {
+                let mut state = timer_state.borrow_mut();
+                if state.generation == generation && state.open != open {
+                    state.open = open;
+                    true
+                } else {
+                    false
+                }
+            };
+            if changed {
+                handle
+                    .update(cx, |_, window, _| window.refresh())
+                    .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// 立即切换(用于点击/Esc/外部点击),并取消所有待定计时。
+    fn set_now(state: &Rc<RefCell<Self>>, open: bool, window: &mut Window) {
+        let changed = {
+            let mut state = state.borrow_mut();
+            state.generation = state.generation.wrapping_add(1);
+            if state.open == open {
+                false
+            } else {
+                state.open = open;
+                true
+            }
+        };
+        if changed {
+            window.refresh();
+        }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MenuItemKind {
@@ -167,11 +268,19 @@ enum Entry {
     Separator,
 }
 
+#[derive(Clone, Copy)]
+struct MenuHoverConfig {
+    delay: Duration,
+    open_on_hover: bool,
+}
+
 /// Fluent 菜单,放在 [`crate::Popover`] 的 content 里(面板用 `padding(4.0)`)。
 #[derive(IntoElement)]
 pub struct Menu {
     id: SharedString,
     entries: Vec<Entry>,
+    hover_delay: Duration,
+    open_on_hover: bool,
 }
 
 impl Menu {
@@ -179,7 +288,21 @@ impl Menu {
         Self {
             id: id.into(),
             entries: Vec::new(),
+            hover_delay: DEFAULT_HOVER_DELAY,
+            open_on_hover: true,
         }
+    }
+
+    /// 子菜单 hover 开/合的延迟。对应 Fluent `Menu` 的 `hoverDelay`,默认 500ms。
+    pub fn hover_delay(mut self, delay: Duration) -> Self {
+        self.hover_delay = delay;
+        self
+    }
+
+    /// 是否允许悬停展开子菜单。对应 Fluent 子菜单默认的 `openOnHover=true`。
+    pub fn open_on_hover(mut self, open_on_hover: bool) -> Self {
+        self.open_on_hover = open_on_hover;
+        self
     }
 
     /// 追加一个普通项。
@@ -266,11 +389,27 @@ impl Menu {
         id: ElementId,
         group: SharedString,
         theme: &Theme,
+        hover: MenuHoverConfig,
+        window: &mut Window,
+        cx: &mut App,
     ) -> AnyElement {
         let submenu = item.submenu.take();
         let has_submenu = submenu.is_some();
-        let submenu_popover_id =
-            ElementId::NamedChild(Arc::new(id.clone()), "submenu".into());
+        let submenu_popover_id = ElementId::NamedChild(Arc::new(id.clone()), "submenu".into());
+        // 子菜单的 hover 开合状态(每个父项一份)。
+        let hover_state = submenu.as_ref().map(|_| {
+            window
+                .use_keyed_state(
+                    ElementId::NamedChild(
+                        Arc::new(id.clone()),
+                        "submenu-hover".into(),
+                    ),
+                    cx,
+                    |_, _| Rc::new(RefCell::new(SubmenuHoverState::default())),
+                )
+                .read(cx)
+                .clone()
+        });
         let style = TextRole::Body1.style();
         let caption1 = TextRole::Caption1.style();
         let caption2 = TextRole::Caption2.style();
@@ -358,6 +497,22 @@ impl Menu {
                     button = button.on_click(move |event, window, cx| handler(event, window, cx));
                 }
             }
+        }
+
+        // Hover 自动展开子菜单(默认 500ms hoverDelay);离开同样延迟收回,
+        // 以留出从父项移动到子菜单面板的时间。
+        if !disabled && hover.open_on_hover && let Some(state) = hover_state.as_ref() {
+            let state = state.clone();
+            button = button.on_hover(move |hovered, window, cx| {
+                SubmenuHoverState::set_hover(
+                    &state,
+                    SubmenuHoverRegion::Trigger,
+                    *hovered,
+                    hover.delay,
+                    window,
+                    cx,
+                );
+            });
         }
 
         // 内容:checkmark → icon → 文字列 → secondary → switch。
@@ -546,19 +701,53 @@ impl Menu {
         }
 
         let item_el = button.child(row).into_any_element();
-        if let Some(submenu) = submenu {
+        if let Some(mut submenu) = submenu {
+            // Fluent 通过 MenuContext 让嵌套层级继承 hoverDelay/openOnHover。
+            submenu.hover_delay = hover.delay;
+            submenu.open_on_hover = hover.open_on_hover;
+            let hover_state = hover_state.expect("submenu hover state");
+            let open = hover_state.borrow().open;
             let trigger = div()
+                .id(ElementId::NamedChild(
+                    Arc::new(submenu_popover_id.clone()),
+                    "trigger".into(),
+                ))
                 .debug_selector(|| "menu-submenu-trigger".into())
                 .child(item_el)
                 .into_any_element();
+            let content_hover = hover_state.clone();
+            let content_id = ElementId::NamedChild(
+                Arc::new(submenu_popover_id.clone()),
+                "content".into(),
+            );
             return Popover::new(submenu_popover_id)
+                .open(open)
                 .padding(4.0)
                 .offset(2.0)
                 .anchor(Anchor::RightCenter)
+                .on_open_change({
+                    let hover_state = hover_state.clone();
+                    move |open, window, _cx| {
+                        SubmenuHoverState::set_now(&hover_state, *open, window);
+                    }
+                })
                 .trigger(move |_, _, _| trigger)
                 .content(move |_, _| {
                     div()
+                        .id(content_id)
                         .debug_selector(|| "menu-submenu".into())
+                        .when(hover.open_on_hover, |this| {
+                            this.on_hover(move |hovered, window, cx| {
+                                SubmenuHoverState::set_hover(
+                                    &content_hover,
+                                    SubmenuHoverRegion::Content,
+                                    *hovered,
+                                    hover.delay,
+                                    window,
+                                    cx,
+                                );
+                            })
+                        })
                         .child(submenu)
                         .into_any_element()
                 })
@@ -569,7 +758,7 @@ impl Menu {
 }
 
 impl RenderOnce for Menu {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let separator_color = theme.colors.neutral_stroke_2;
         let header_style = TextRole::Caption1Strong.style();
@@ -587,7 +776,18 @@ impl RenderOnce for Menu {
                 Entry::Item(item) => {
                     let id = ElementId::Name(format!("{}-{}", self.id, index).into());
                     let group: SharedString = format!("{}-group-{}", self.id, index).into();
-                    column = column.child(Self::render_item(item, id, group, &theme));
+                    column = column.child(Self::render_item(
+                        item,
+                        id,
+                        group,
+                        &theme,
+                        MenuHoverConfig {
+                            delay: self.hover_delay,
+                            open_on_hover: self.open_on_hover,
+                        },
+                        window,
+                        cx,
+                    ));
                 }
                 Entry::Header(label) => {
                     column = column.child(
