@@ -16,3 +16,8 @@ Thumbs.db
 # Test/build artifacts.
 *.log
 /screenshots
+
+# Documentation site
+/website/node_modules
+/website/docs/.vitepress/dist
+/website/docs/.vitepress/cache

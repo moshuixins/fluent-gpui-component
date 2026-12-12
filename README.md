@@ -1,8 +1,11 @@
 # fluent-gpui-component
 
 [![CI](https://github.com/moshuixins/fluent-gpui-component/actions/workflows/ci.yml/badge.svg)](https://github.com/moshuixins/fluent-gpui-component/actions/workflows/ci.yml)
+[![Docs](https://github.com/moshuixins/fluent-gpui-component/actions/workflows/docs.yml/badge.svg)](https://moshuixins.github.io/fluent-gpui-component/)
 
 Fluent 2 设计语言的 GPUI 组件库。构建在 [`gpui-fast`](https://crates.io/crates/gpui-fast) 之上。
+
+组件文档：https://moshuixins.github.io/fluent-gpui-component/
 
 逐组件的 Fluent v9 参数/样式/动画/阴影对照与 gpui 平台限制处理，见
 [docs/fluent-v9-audit.md](docs/fluent-v9-audit.md)。
