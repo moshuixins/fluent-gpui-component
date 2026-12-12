@@ -391,6 +391,7 @@ struct CalendarState {
     selected: Option<CalendarDate>,
     focus_date: CalendarDate,
     focus_month: u32,
+    focus_year: i32,
     view: CalendarView,
     pending_focus: Option<CalendarDate>,
     pending_grid: PendingGrid,
@@ -487,6 +488,7 @@ impl CalendarCtx {
             state.displayed = displayed;
             state.focus_date = date;
             state.focus_month = displayed.month;
+            state.focus_year = displayed.year();
             changed
         };
         if changed {
@@ -504,6 +506,20 @@ impl CalendarCtx {
             return;
         }
         self.set_displayed(target, window, cx);
+    }
+
+    fn year_in_bounds(&self, year: i32) -> bool {
+        let Some(start) = CalendarDate::new(year, 1, 1) else {
+            return false;
+        };
+        let end = CalendarDate::new(year, 12, 31).unwrap_or(start);
+        if self.min_date.is_some_and(|min| end < min) {
+            return false;
+        }
+        if self.max_date.is_some_and(|max| start > max) {
+            return false;
+        }
+        true
     }
 
     fn month_in_bounds(&self, month: CalendarDate) -> bool {
@@ -580,6 +596,7 @@ impl CalendarCtx {
             if changed_month {
                 state.displayed = displayed;
                 state.focus_month = displayed.month;
+                state.focus_year = displayed.year();
                 state.pending_focus = Some(date);
             }
             (changed_month, displayed)
@@ -1066,6 +1083,7 @@ impl RenderOnce for Calendar {
                         selected: initial_selected,
                         focus_date: initial_selected.unwrap_or(today),
                         focus_month: initial_displayed.month(),
+                        focus_year: initial_displayed.year(),
                         view: self.default_view,
                         pending_focus: None,
                         pending_grid: PendingGrid::Day,
@@ -1089,6 +1107,7 @@ impl RenderOnce for Calendar {
                     if self.displayed_date.is_none() {
                         state.displayed = value.first_day_of_month();
                         state.focus_month = value.month();
+                        state.focus_year = value.year();
                     }
                 }
             }
@@ -1098,6 +1117,7 @@ impl RenderOnce for Calendar {
                     state.displayed = displayed.first_day_of_month();
                     state.focus_date = displayed.first_day_of_month();
                     state.focus_month = displayed.month();
+                    state.focus_year = displayed.year();
                 }
             }
             if self.view != state.synced_view {
@@ -2149,7 +2169,7 @@ fn build_year_grid(
     let family = theme.font_family;
     let radius = theme.radius(Radius::Medium);
     let base = year_base(displayed.year);
-    let focus_year = displayed.year;
+    let focus_year = ctx.state.borrow().focus_year;
     let year_focus = |year: i32, window: &mut Window, cx: &mut App| {
         window
             .use_keyed_state(
@@ -2188,22 +2208,26 @@ fn build_year_grid(
             let year = base + row * 4 + column;
             let is_selected = selected.is_some_and(|date| date.year == year);
             let is_focus = year == focus_year;
+            let enabled = ctx.year_in_bounds(year);
+            let can_focus = enabled || ctx.all_focusable;
             let focus = year_focus(year, window, cx);
-            let focus = focus.tab_stop(is_focus || ctx.all_focusable);
+            let focus = focus.tab_stop((is_focus || ctx.all_focusable) && can_focus);
             let ctx_for_mouse = ctx.clone();
             let ctx_for_click = ctx.clone();
+            let ctx_for_disabled = ctx.clone();
             let focus_for_mouse = focus.clone();
             let focus_for_click = focus.clone();
+            let focus_for_disabled = focus.clone();
             let hover_bg = colors.brand_background_2;
             let focus_color = colors.stroke_focus_2;
             let selected_bg = colors.brand_background_2;
-            let cell = div()
+            let mut cell = div()
                 .id(ElementId::Name(
                     format!("{id}-calendar-year-{year}").into(),
                 ))
                 .debug_selector(move || format!("calendar-year-{year}"))
                 .track_focus(&focus)
-                .tab_stop(is_focus || ctx.all_focusable)
+                .tab_stop((is_focus || ctx.all_focusable) && can_focus)
                 .role(Role::GridCell)
                 .aria_label(format!("{year}"))
                 .aria_selected(is_selected)
@@ -2216,42 +2240,62 @@ fn build_year_grid(
                     s.corner_radii = corners_refinement(radius);
                     s.border_widths = border_refinement(2.0);
                     s.border_color = Some(Color::TRANSPARENT.hsla());
-                    if is_selected {
+                    if enabled && is_selected {
                         s.background = Some(selected_bg.hsla().into());
                     }
-                })
-                .hover(move |mut s| {
-                    s.background = Some(hover_bg.hsla().into());
-                    s
-                })
-                .focus_visible(move |mut s| {
-                    s.border_color = Some(focus_color.hsla());
-                    s
-                })
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    focus_for_mouse.focus(window, cx);
-                    let current = ctx_for_mouse.state.borrow().displayed;
-                    if let Some(target) = CalendarDate::new(year, current.month, 1) {
-                        let mut state = ctx_for_mouse.state.borrow_mut();
-                        state.pending_focus = Some(target);
-                        state.pending_grid = PendingGrid::Month;
-                    }
-                })
-                .on_click(move |_, window, cx| {
-                    focus_for_click.focus(window, cx);
-                    let current = ctx_for_click.state.borrow().displayed;
-                    let target = CalendarDate::new(year, current.month, 1)
-                        .unwrap_or(current);
-                    ctx_for_click.set_displayed(target, window, cx);
-                    {
-                        let mut state = ctx_for_click.state.borrow_mut();
-                        state.pending_focus = Some(target);
-                        state.pending_grid = PendingGrid::Month;
-                    }
-                    ctx_for_click.set_view(CalendarView::Month, window, cx);
-                })
-                .child(
+                });
+            if enabled {
+                cell = cell
+                    .hover(move |mut s| {
+                        s.background = Some(hover_bg.hsla().into());
+                        s
+                    })
+                    .focus_visible(move |mut s| {
+                        s.border_color = Some(focus_color.hsla());
+                        s
+                    })
+                    .cursor_pointer()
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        focus_for_mouse.focus(window, cx);
+                        let current = ctx_for_mouse.state.borrow().displayed;
+                        if let Some(target) = CalendarDate::new(year, current.month, 1) {
+                            let mut state = ctx_for_mouse.state.borrow_mut();
+                            state.focus_year = year;
+                            state.pending_focus = Some(target);
+                            state.pending_grid = PendingGrid::Month;
+                        }
+                    })
+                    .on_click(move |_, window, cx| {
+                        focus_for_click.focus(window, cx);
+                        let current = ctx_for_click.state.borrow().displayed;
+                        let target = CalendarDate::new(year, current.month, 1)
+                            .unwrap_or(current);
+                        ctx_for_click.set_displayed(target, window, cx);
+                        {
+                            let mut state = ctx_for_click.state.borrow_mut();
+                            state.pending_focus = Some(target);
+                            state.pending_grid = PendingGrid::Month;
+                        }
+                        ctx_for_click.set_view(CalendarView::Month, window, cx);
+                    });
+            } else if ctx.all_focusable {
+                cell = cell
+                    .focus_visible(move |mut s| {
+                        s.border_color = Some(focus_color.hsla());
+                        s
+                    })
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        focus_for_disabled.focus(window, cx);
+                        let current = ctx_for_disabled.state.borrow().displayed;
+                        if let Some(target) = CalendarDate::new(year, current.month, 1) {
+                            let mut state = ctx_for_disabled.state.borrow_mut();
+                            state.focus_year = year;
+                            state.pending_focus = Some(target);
+                            state.pending_grid = PendingGrid::Month;
+                        }
+                    });
+            }
+            cell = cell.child(
                     div()
                         .font_family(family)
                         .text_size(px(12.0))
@@ -2261,9 +2305,21 @@ fn build_year_grid(
                         } else {
                             gpui::FontWeight::NORMAL
                         })
-                        .text_color(colors.neutral_foreground_1.hsla())
+                        .text_color(
+                            if enabled {
+                                colors.neutral_foreground_1
+                            } else {
+                                colors.neutral_foreground_disabled
+                            }
+                            .hsla(),
+                        )
                         .child(format!("{year}")),
                 );
+            let cell: AnyElement = if enabled {
+                cell.into_any_element()
+            } else {
+                cell.a11y_disabled(true).into_any_element()
+            };
             row_el = row_el.child(cell);
         }
         grid = grid.child(row_el);
@@ -2284,7 +2340,7 @@ fn handle_year_key(
     let key = event.keystroke.key.as_str();
     let displayed = ctx.state.borrow().displayed;
     let base = year_base(displayed.year);
-    let current = displayed.year;
+    let current = ctx.state.borrow().focus_year;
     let target = match key {
         "left" => Some((current - 1).max(base)),
         "right" => Some((current + 1).min(base + 11)),
@@ -2293,9 +2349,13 @@ fn handle_year_key(
         "home" => Some(base),
         "end" => Some(base + 11),
         "enter" | "space" => {
-            let current = ctx.state.borrow().displayed;
-            let target = CalendarDate::new(current.year, current.month, 1)
-                .unwrap_or(current);
+            let displayed = ctx.state.borrow().displayed;
+            let year = ctx.state.borrow().focus_year;
+            if !ctx.year_in_bounds(year) {
+                return;
+            }
+            let target = CalendarDate::new(year, displayed.month, 1)
+                .unwrap_or(displayed);
             {
                 let mut state = ctx.state.borrow_mut();
                 state.pending_focus = Some(target);

@@ -3476,3 +3476,65 @@ fn popover_fades_out_before_unmounting(cx: &mut TestAppContext) {
         "popover unmounts after the exit animation"
     );
 }
+
+#[gpui::test]
+fn calendar_year_cells_respect_min_max(cx: &mut TestAppContext) {
+    cx.update(init);
+    let navigations = Rc::new(RefCell::new(Vec::new()));
+    let navigations_for_view = navigations.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct YearBoundsHarness {
+            navigations: Rc<RefCell<Vec<CalendarDate>>>,
+        }
+        impl Render for YearBoundsHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let navigations = self.navigations.clone();
+                div().size_full().child(
+                    Calendar::new("calendar-year-bounds-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_displayed_date(calendar_date(2026, 12, 12))
+                        .default_view(CalendarView::Year)
+                        .min_date(calendar_date(2026, 3, 15))
+                        .max_date(calendar_date(2026, 9, 10))
+                        .all_focusable(true)
+                        .on_navigate_date(move |date, _, _| {
+                            navigations.borrow_mut().push(date)
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(move |_| YearBoundsHarness {
+            navigations: navigations_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-year-grid").is_some());
+
+    let disabled = cx
+        .debug_bounds("calendar-year-2025")
+        .expect("2025 cell");
+    cx.simulate_click(disabled.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        navigations.borrow().is_empty(),
+        "a year fully before minDate cannot be selected"
+    );
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        navigations.borrow().is_empty(),
+        "Enter on a disabled year cannot navigate"
+    );
+    assert!(cx.debug_bounds("calendar-year-grid").is_some());
+
+    let enabled = cx
+        .debug_bounds("calendar-year-2026")
+        .expect("2026 cell");
+    cx.simulate_click(enabled.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("calendar-month-grid").is_some(),
+        "an in-range year advances to the month picker"
+    );
+}
