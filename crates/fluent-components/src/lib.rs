@@ -151,4 +151,6 @@ pub use toggles::{
     Checkbox, CheckboxShape, CheckboxSize, Checked, LabelPosition, Radio, RadioLabelPosition,
     Switch, SwitchLabelPosition, SwitchSize,
 };
-pub use tooltip::{FluentTooltip, TooltipAppearance, TooltipExt};
+pub use tooltip::{
+    FluentTooltip, TooltipAppearance, TooltipExt, TooltipOptions, TooltipRelationship,
+};

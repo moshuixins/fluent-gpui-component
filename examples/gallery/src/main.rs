@@ -36,6 +36,7 @@ use fluent_components::{
     TagPicker, TeachingPopoverAppearance, TeachingStep, ToastHost, ToastIntent,
     ToastOptions,
     Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
+    TooltipOptions,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, RangeSlider, RangeSliderValue, Skeleton, SkeletonShape, Slider, SliderSize, Spinner,
     SpinnerLabelPosition, Switch,
@@ -164,6 +165,39 @@ impl Gallery {
                 section_title("Button · appearance × color × shape", theme).into_any_element(),
                 first.into_any_element(),
                 second.into_any_element(),
+                row(vec![
+                    div()
+                        .id("tooltip-rich-demo")
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .style_with(|s| {
+                            s.size.width = Some(px(160.0).into());
+                            s.size.height = Some(px(32.0).into());
+                            s.background = Some(theme.colors.neutral_background_2.hsla().into());
+                            s.corner_radii =
+                                corners_refinement(theme.radius(fluent_tokens::Radius::Medium));
+                        })
+                        .tooltip_rich_with_options(
+                            |_, _| {
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .style_with(|s| s.gap = gap_refinement(0.0, 4.0))
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::from(600.0))
+                                            .child("Rich tooltip"),
+                                    )
+                                    .child("任意 AnyElement:多行文本、图标或实体视图")
+                                    .into_any_element()
+                            },
+                            TooltipOptions::default().with_arrow(true),
+                        )
+                        .child("Rich tooltip")
+                        .into_any_element(),
+                ])
+                .into_any_element(),
                 row(vec![
                     Button::new("size-s").label("Small").size(ControlSize::Small).into_any_element(),
                     Button::new("size-m").label("Medium").size(ControlSize::Medium).into_any_element(),

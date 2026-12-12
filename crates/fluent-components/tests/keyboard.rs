@@ -18,7 +18,8 @@ use fluent_components::{
     BreadcrumbItem, Button,
     Checkbox,
     ColorPicker, ColorSwatchSize, SwatchPicker,
-    Checked, Combobox, Dialog, Drawer, DrawerPosition,
+    Checked, Combobox, Dialog, Drawer, DrawerPosition, FluentTooltip, TooltipAppearance,
+    TooltipExt, TooltipOptions,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, CalendarLayout, CalendarView, Carousel, DatePickerAlign,
@@ -3718,5 +3719,104 @@ fn alert_dialog_fades_out_before_unmounting(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("alert-dialog").is_none(),
         "alert dialog unmounts after fade-out"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Tooltip:纯文本与富内容(AnyElement)共用内容槽
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn tooltip_renders_plain_text_content(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct TooltipTextHarness;
+        impl Render for TooltipTextHarness {
+            fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let tooltip = cx.new(|_| FluentTooltip::new("Plain tooltip"));
+                div().size_full().child(tooltip)
+            }
+        }
+        let harness = cx.new(|_| TooltipTextHarness);
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("tooltip-surface").is_some(),
+        "text tooltip renders its Fluent surface"
+    );
+    assert!(
+        cx.debug_bounds("tooltip-text-content").is_some(),
+        "plain text still uses the content slot"
+    );
+}
+
+#[gpui::test]
+fn tooltip_rich_content_shows_after_show_delay(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct TooltipRichHarness;
+        impl Render for TooltipRichHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    div()
+                        .id("tooltip-rich-trigger")
+                        .debug_selector(|| "tooltip-rich-trigger".into())
+                        .style_with(|s| {
+                            s.size.width = Some(px(120.0).into());
+                            s.size.height = Some(px(40.0).into());
+                        })
+                        .tooltip_rich_with_options(
+                            |_, _| {
+                                div()
+                                    .debug_selector(|| "tooltip-rich-content".into())
+                                    .child("Rich content with an action")
+                                    .into_any_element()
+                            },
+                            TooltipOptions::default()
+                                .appearance(TooltipAppearance::Inverted)
+                                .with_arrow(true)
+                                .show_delay(std::time::Duration::from_millis(120)),
+                        ),
+                )
+            }
+        }
+        let harness = cx.new(|_| TooltipRichHarness);
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("tooltip-surface").is_none());
+    let trigger = cx
+        .debug_bounds("tooltip-rich-trigger")
+        .expect("tooltip trigger is laid out");
+    cx.simulate_mouse_move(trigger.center(), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("tooltip-surface").is_none(),
+        "tooltip waits for showDelay"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(80));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("tooltip-surface").is_none(),
+        "custom showDelay is respected"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(60));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("tooltip-surface").is_some(),
+        "tooltip appears after showDelay"
+    );
+    assert!(
+        cx.debug_bounds("tooltip-rich-content").is_some(),
+        "custom AnyElement content is rendered in the tooltip"
     );
 }

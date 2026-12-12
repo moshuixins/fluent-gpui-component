@@ -20,14 +20,31 @@
 //! `ForegroundStaticInverted`。
 //!
 //! 与 React v9 (`useTooltipStyles`) 对齐:最大宽 240px、padding
-//! `4px 11px 6px`、12/16 字号、4px 圆角、shadow16 的双层阴影。
+//! `4px 11px 6px`、12/16 字号、4px 圆角、shadow8 的双层阴影。
+//!
+//! ### 参数对照
+//!
+//! | Fluent v9 | 本库 |
+//! |---|---|
+//! | `content` | `FluentTooltip::new(text)` 或 `.content(factory)`(任意 `AnyElement`,每次渲染重建) |
+//! | `appearance` | `TooltipAppearance::Normal / Inverted` |
+//! | `withArrow` | `with_arrow(bool)`,默认 false |
+//! | `showDelay` | `TooltipOptions::show_delay(Duration)`,默认 250ms |
+//! | `relationship` | `TooltipRelationship::Label / Description(默认) / Inaccessible` |
+//! | `hideDelay` | 不支持(gpui 在指针离开时立即隐藏,等价默认 0) |
+//! | `positioning` | 不支持(gpui tooltip 管线自动选择上下方) |
+//! | `visible` / `defaultVisible` / `onVisibleChange` | 不支持(gpui tooltip 完全由 hover 驱动) |
+//! | `mountNode` | 无 DOM portal 概念,不适用 |
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, corners_refinement, padding_refinement};
 use fluent_tokens::{Color, Radius, TextRole};
 use gpui::{
-    AnyView, AppContext as _, IntoElement, ParentElement, PathBuilder, Pixels, Render, SharedString,
-    Styled, Window, canvas, div, point, px,
+    AnyElement, AnyView, App, AppContext as _, ElementId, InteractiveElement as _, IntoElement,
+    ParentElement, PathBuilder, Pixels, Render, Role, SharedString,
+    StatefulInteractiveElement as _, Styled, Window, canvas, div, point, px,
 };
+use std::rc::Rc;
+use std::time::Duration;
 
 /// 外观。对应 Fluent 的 `appearance`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -39,9 +56,78 @@ pub enum TooltipAppearance {
     Inverted,
 }
 
+/// 触发器与 tooltip 内容的无障碍关系。对应 Fluent 的 `relationship`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TooltipRelationship {
+    /// tooltip 内容作为触发器的可访问名称(映射到 `aria_label`)。
+    Label,
+    /// tooltip 内容作为触发器的补充描述(映射到 `aria_description`,默认)。
+    #[default]
+    Description,
+    /// 不建立无障碍关系。
+    Inaccessible,
+}
+
+/// Tooltip 的展示参数。对应 Fluent v9 `Tooltip` 的 props。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TooltipOptions {
+    appearance: TooltipAppearance,
+    with_arrow: bool,
+    show_delay: Duration,
+    relationship: TooltipRelationship,
+}
+
+impl TooltipOptions {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn appearance(mut self, appearance: TooltipAppearance) -> Self {
+        self.appearance = appearance;
+        self
+    }
+
+    /// 气泡下方的小三角。对应 Fluent 的 `withArrow`,默认 false。
+    pub fn with_arrow(mut self, with_arrow: bool) -> Self {
+        self.with_arrow = with_arrow;
+        self
+    }
+
+    /// 显示延迟。对应 Fluent 的 `showDelay`,默认 250ms。
+    pub fn show_delay(mut self, delay: Duration) -> Self {
+        self.show_delay = delay;
+        self
+    }
+
+    /// 与触发器的无障碍关系。对应 Fluent 的 `relationship`,默认 Description。
+    pub fn relationship(mut self, relationship: TooltipRelationship) -> Self {
+        self.relationship = relationship;
+        self
+    }
+}
+
+impl Default for TooltipOptions {
+    fn default() -> Self {
+        Self {
+            appearance: TooltipAppearance::Normal,
+            with_arrow: false,
+            show_delay: Duration::from_millis(250),
+            relationship: TooltipRelationship::Description,
+        }
+    }
+}
+
+type ContentFactory = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+enum TooltipContent {
+    Text(SharedString),
+    /// 富内容工厂:每次渲染重建,可捕获 Entity 等可克隆状态。
+    Custom(ContentFactory),
+}
+
 /// Fluent 工具提示气泡。由 gpui 的 tooltip 管线显示,不需要手动挂载。
 pub struct FluentTooltip {
-    text: SharedString,
+    content: TooltipContent,
     appearance: TooltipAppearance,
     with_arrow: bool,
 }
@@ -49,10 +135,20 @@ pub struct FluentTooltip {
 impl FluentTooltip {
     pub fn new(text: impl Into<SharedString>) -> Self {
         Self {
-            text: text.into(),
+            content: TooltipContent::Text(text.into()),
             appearance: TooltipAppearance::Normal,
             with_arrow: false,
         }
+    }
+
+    /// 富内容槽(对应 Fluent 的 `content: ReactNode`)。工厂在每次渲染时调用,
+    /// 因此可以捕获 `Entity`、`Rc<RefCell<_>>` 等并返回任意元素。
+    pub fn content(
+        mut self,
+        content: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.content = TooltipContent::Custom(Rc::new(content));
+        self
     }
 
     pub fn appearance(mut self, appearance: TooltipAppearance) -> Self {
@@ -83,7 +179,7 @@ fn arrow_path(bounds: gpui::Bounds<Pixels>) -> Option<gpui::Path> {
 }
 
 impl Render for FluentTooltip {
-    fn render(&mut self, _window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let radius = theme.radius(Radius::Medium);
         let role = TextRole::Caption1.style();
@@ -101,7 +197,19 @@ impl Render for FluentTooltip {
         let shadow_key = theme.colors.shadow_key;
         let family = theme.font_family;
 
+        // 纯文本与富内容共用同一个内容槽;富内容每次渲染重建。
+        let content: AnyElement = match &self.content {
+            TooltipContent::Text(text) => div()
+                .debug_selector(|| "tooltip-text-content".into())
+                .child(text.clone())
+                .into_any_element(),
+            TooltipContent::Custom(factory) => factory(window, cx),
+        };
+
         let surface = div()
+            .id(ElementId::Name("fluent-tooltip-surface".into()))
+            .role(Role::Tooltip)
+            .debug_selector(|| "tooltip-surface".into())
             .style_with(move |s| {
                 s.background = Some(bg.hsla().into());
                 s.corner_radii = corners_refinement(radius);
@@ -137,7 +245,7 @@ impl Render for FluentTooltip {
                     .text_size(px(role.size()))
                     .line_height(px(role.line_height()))
                     .text_color(fg.hsla())
-                    .child(self.text.clone()),
+                    .child(content),
             );
         if !self.with_arrow {
             return surface.into_any_element();
@@ -176,46 +284,113 @@ pub trait TooltipExt: gpui::StatefulInteractiveElement + Sized {
     ///
     /// 默认显示延迟 250ms,与 Fluent 的 `showDelay` 一致。
     fn tooltip_text(self, text: impl Into<SharedString>) -> Self {
-        let text: SharedString = text.into();
-        self.tooltip(move |_, cx| {
-            let tooltip = FluentTooltip::new(text.clone());
-            AnyView::from(cx.new(|_| tooltip))
-        })
-        .tooltip_show_delay(std::time::Duration::from_millis(250))
+        self.tooltip_with_options(text, TooltipOptions::default())
     }
 
     /// 浅色气泡 + 下方箭头(`withArrow`)。
     fn tooltip_with_arrow(self, text: impl Into<SharedString>) -> Self {
-        let text: SharedString = text.into();
-        self.tooltip(move |_, cx| {
-            let tooltip = FluentTooltip::new(text.clone()).with_arrow(true);
-            AnyView::from(cx.new(|_| tooltip))
-        })
-        .tooltip_show_delay(std::time::Duration::from_millis(250))
+        self.tooltip_with_options(text, TooltipOptions::default().with_arrow(true))
     }
 
     /// 深色气泡 + 下方箭头。
     fn tooltip_inverted_with_arrow(self, text: impl Into<SharedString>) -> Self {
-        let text: SharedString = text.into();
-        self.tooltip(move |_, cx| {
-            let tooltip = FluentTooltip::new(text.clone())
+        self.tooltip_with_options(
+            text,
+            TooltipOptions::default()
                 .appearance(TooltipAppearance::Inverted)
-                .with_arrow(true);
-            AnyView::from(cx.new(|_| tooltip))
-        })
-        .tooltip_show_delay(std::time::Duration::from_millis(250))
+                .with_arrow(true),
+        )
     }
 
     /// 鼠标悬停时显示深色 Fluent 工具提示(`appearance="inverted"`)。
     fn tooltip_inverted(self, text: impl Into<SharedString>) -> Self {
+        self.tooltip_with_options(
+            text,
+            TooltipOptions::default().appearance(TooltipAppearance::Inverted),
+        )
+    }
+
+    /// 纯文本 + 完整 Fluent 参数:appearance、withArrow、showDelay、relationship。
+    fn tooltip_with_options(
+        self,
+        text: impl Into<SharedString>,
+        options: TooltipOptions,
+    ) -> Self {
         let text: SharedString = text.into();
+        let accessible = text.clone();
+        let element = self
+            .tooltip(move |_, cx| {
+                let tooltip = FluentTooltip::new(text.clone())
+                    .appearance(options.appearance)
+                    .with_arrow(options.with_arrow);
+                AnyView::from(cx.new(|_| tooltip))
+            })
+            .tooltip_show_delay(options.show_delay);
+        match options.relationship {
+            TooltipRelationship::Label => element.aria_label(accessible),
+            TooltipRelationship::Description => element.aria_description(accessible),
+            TooltipRelationship::Inaccessible => element,
+        }
+    }
+
+    /// 富内容 tooltip(对应 Fluent 的 `content: ReactNode`)。
+    ///
+    /// 工厂在每次显示/重绘时调用,可捕获 `Entity`、`Rc<RefCell<_>>` 等状态
+    /// 并返回任意 `AnyElement`。默认浅色、无箭头、250ms。
+    fn tooltip_rich(
+        self,
+        content: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.tooltip_rich_with_options(content, TooltipOptions::default())
+    }
+
+    /// 富内容 + 完整 Fluent 参数。
+    ///
+    /// `relationship` 只对纯文本 tooltip 生效:gpui 无法从任意元素推导可访问
+    /// 描述文本,富内容请自行在触发器上设置 `aria_label` / `aria_description`。
+    fn tooltip_rich_with_options(
+        self,
+        content: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+        options: TooltipOptions,
+    ) -> Self {
+        let content = Rc::new(content);
         self.tooltip(move |_, cx| {
-            let tooltip =
-                FluentTooltip::new(text.clone()).appearance(TooltipAppearance::Inverted);
+            let content = content.clone();
+            let tooltip = FluentTooltip::new("")
+                .content(move |window, cx| content.as_ref()(window, cx))
+                .appearance(options.appearance)
+                .with_arrow(options.with_arrow);
             AnyView::from(cx.new(|_| tooltip))
         })
-        .tooltip_show_delay(std::time::Duration::from_millis(250))
+        .tooltip_show_delay(options.show_delay)
     }
 }
 
 impl<T: gpui::StatefulInteractiveElement> TooltipExt for T {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_default_to_fluent_values() {
+        let options = TooltipOptions::default();
+        assert_eq!(options.appearance, TooltipAppearance::Normal);
+        assert!(!options.with_arrow);
+        assert_eq!(options.show_delay, Duration::from_millis(250));
+        assert_eq!(options.relationship, TooltipRelationship::Description);
+    }
+
+    #[test]
+    fn options_builders_override_defaults() {
+        let options = TooltipOptions::new()
+            .appearance(TooltipAppearance::Inverted)
+            .with_arrow(true)
+            .show_delay(Duration::from_millis(50))
+            .relationship(TooltipRelationship::Label);
+        assert_eq!(options.appearance, TooltipAppearance::Inverted);
+        assert!(options.with_arrow);
+        assert_eq!(options.show_delay, Duration::from_millis(50));
+        assert_eq!(options.relationship, TooltipRelationship::Label);
+    }
+}

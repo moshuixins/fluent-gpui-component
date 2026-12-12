@@ -14,8 +14,8 @@
 
 验证基线:
 
-- 68 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
-- 29 个 token/lib 单测
+- 70 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 45 个 lib 单测(fluent-base 9 / fluent-components 7 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
 
@@ -117,7 +117,7 @@
 | 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
 |---|---|---|---|---|---|
 | `Popover` | ◐ | trigger/content、open/default、onOpenChange、size、padding、offset、anchor、appearance normal/inverted/brand、withArrow | 4px 圆角、1px 透明描边、shadow16、6/8px 箭头 | trigger 点击、Esc、外部关闭、焦点恢复;受控/非受控 250ms 淡出 | 无 10px 位移动画(无 transform);关闭期间内容仍可聚焦(无 inert) |
-| `Tooltip` | ◐ | appearance normal/inverted、text、withArrow | 240px、4/11/6、1px 透明描边、shadow8、9×6 箭头 | 250ms showDelay | 仅文本,不支持富内容;箭头为 canvas 三角 |
+| `Tooltip` | ◐ | content(纯文本或 AnyElement 工厂)、appearance normal/inverted、withArrow、showDelay、relationship label/description/inaccessible | 240px、4/11/6、1px 透明描边、shadow8、9×6 箭头 | 250ms 可配 showDelay;hover 驱动,指针离开立即隐藏 | 受 gpui tooltip 管线限制:无受控 visible/onVisibleChange、无显式 positioning、无 hideDelay;富内容无法自动映射 relationship;箭头为 canvas 三角 |
 | `Dialog` | ◐ | open、title、description/body/actions、onClose | 8px 圆角、shadow64、24px padding、maxWidth 600 | 焦点陷阱、Esc/遮罩关闭;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
 | `AlertDialog` | ◐ | open、title/body/actions、onClose | 同 Dialog | 焦点陷阱、模态;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
 | `Drawer` | ◐ | open、position start/end/bottom、size、title、separator、closable | 面板、shadow64 | 焦点陷阱、Esc/遮罩;400ms 滑入,关闭时 400ms 滑出 + 遮罩淡出后卸载 | 滑动用 inset 模拟 transform |
@@ -135,6 +135,7 @@
 | 无 DOM portal / `mountNode` | DatePicker、Popover、Menu | Popover 本身是独立 popup 窗口;不暴露 `mountNode` | 否 |
 | 无 `inert` | Carousel 不可见页、关闭中的 Popover | 只能视觉隐藏;无可访问性移除 | 否 |
 | 无 `aria-live` | Calendar、Carousel announcement | 通过 `aria-label` 与回调替代,不做读屏播报 | 否 |
+| 无 tooltip 受控/定位 API | Tooltip | hover 驱动、自动上下方定位、showDelay 可配;不暴露 visible/onVisibleChange/hideDelay/positioning | 否 |
 | 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
 | 无图标组件 | Tooltip/菜单/Field/InfoLabel/Avatar 等 | 使用 ✓、●、▾、⋯、⌕、ⓘ 等字形 | 否 |
 | gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |
@@ -146,7 +147,6 @@
 
 | 组件 | 差异 | 后续 |
 |---|---|---|
-| `Tooltip` | 仅文本,不支持 ReactNode 富内容 | 可扩展为 `AnyElement` |
 | `Menu` | 子菜单点击展开,不 hover 自动展开 | 需要 hover 延时状态 |
 | `Carousel` | `groupSize=auto` 等价 1;无拖拽惯性;无 announcement | auto 需卡片自然宽度测量 |
 | `Table` | 无列宽拖拽/重排 | 需额外交互层 |
