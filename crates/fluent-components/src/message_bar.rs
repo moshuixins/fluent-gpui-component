@@ -132,6 +132,17 @@ impl MessageBar {
         self
     }
 
+    /// 多个操作元素(`actions` 槽)。
+    pub fn actions<I, E>(mut self, actions: I) -> Self
+    where
+        I: IntoIterator<Item = E>,
+        E: IntoElement,
+    {
+        self.actions
+            .extend(actions.into_iter().map(IntoElement::into_any_element));
+        self
+    }
+
     pub fn dismissible(mut self, dismissible: bool) -> Self {
         self.dismissible = dismissible;
         self

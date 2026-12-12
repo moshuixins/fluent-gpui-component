@@ -66,6 +66,7 @@ struct TagPickerOwned {
 pub struct TagPicker {
     id: SharedString,
     options: Vec<SelectOption>,
+    group_headers: Vec<(usize, SharedString)>,
     selected_options: Option<Vec<SharedString>>,
     default_selected_options: Vec<SharedString>,
     selection_mode: TagPickerSelectionMode,
@@ -87,6 +88,7 @@ impl TagPicker {
         Self {
             id: id.into(),
             options: Vec::new(),
+            group_headers: Vec::new(),
             selected_options: None,
             default_selected_options: Vec::new(),
             selection_mode: TagPickerSelectionMode::Multiselect,
@@ -114,6 +116,23 @@ impl TagPicker {
     }
 
     pub fn options(mut self, options: impl IntoIterator<Item = SelectOption>) -> Self {
+        self.options.extend(options);
+        self
+    }
+
+    /// 在当前位置插入分组标题(`TagPickerOptionGroup`)。
+    pub fn group_header(mut self, label: impl Into<SharedString>) -> Self {
+        self.group_headers.push((self.options.len(), label.into()));
+        self
+    }
+
+    /// 分组标题 + 该组选项。
+    pub fn group(
+        mut self,
+        label: impl Into<SharedString>,
+        options: impl IntoIterator<Item = SelectOption>,
+    ) -> Self {
+        self.group_headers.push((self.options.len(), label.into()));
         self.options.extend(options);
         self
     }
@@ -323,6 +342,7 @@ impl RenderOnce for TagPicker {
         let select_for_change = self.on_selection_change.clone();
         let selection_mode = self.selection_mode;
         let disabled = self.disabled;
+        let group_headers = self.group_headers.clone();
 
         // 统一的选中集合写入 + 回调。
         let apply_selection: SelectionHandler = {
@@ -698,7 +718,45 @@ impl RenderOnce for TagPicker {
                             .child("No options"),
                     );
                 } else {
-                    for (index, (_, option)) in filtered.iter().enumerate() {
+                    let mut rendered_headers: Vec<usize> = Vec::new();
+                    for (index, (original, option)) in filtered.iter().enumerate() {
+                        if let Some((header_index, label)) = group_headers
+                            .iter()
+                            .filter(|(at, _)| *at <= *original)
+                            .max_by_key(|(at, _)| *at)
+                            && !rendered_headers.contains(header_index)
+                        {
+                            rendered_headers.push(*header_index);
+                            list = list.child(
+                                div()
+                                    .id(ElementId::Name(
+                                        format!("{id}-tag-picker-group-{header_index}").into(),
+                                    ))
+                                    .debug_selector(|| "tag-picker-group-header".into())
+                                    .role(Role::Group)
+                                    .aria_label(label.clone())
+                                    .flex()
+                                    .items_center()
+                                    .style_with(|s| {
+                                        s.size.height = Some(px(32.0).into());
+                                        s.padding = padding_refinement(0.0, 8.0);
+                                    })
+                                    .child(
+                                        div()
+                                            .font_family(family)
+                                            .text_size(px(TextRole::Caption1Strong.style().size()))
+                                            .line_height(px(
+                                                TextRole::Caption1Strong.style().line_height(),
+                                            ))
+                                            .font_weight(gpui::FontWeight::from(
+                                                TextRole::Caption1Strong.style().weight.value()
+                                                    as f32,
+                                            ))
+                                            .text_color(colors.neutral_foreground_3.hsla())
+                                            .child(label.clone()),
+                                    ),
+                            );
+                        }
                         let is_selected = selected.contains(&option.value);
                         list = list.child(option_row(
                             &ElementId::Name(format!("{id}-tag-picker-listbox").into()),

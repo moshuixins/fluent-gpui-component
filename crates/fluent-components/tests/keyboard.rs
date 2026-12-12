@@ -2356,6 +2356,7 @@ impl Render for TagPickerHarness {
             TagPicker::new("tag-picker-test")
                 .width(300.0)
                 .default_selected_options(["apple"])
+                .group_header("Fruit")
                 .option("apple", "Apple")
                 .option("banana", "Banana")
                 .option("cherry", "Cherry")
@@ -2382,6 +2383,7 @@ fn tag_picker_selects_and_removes_tags(cx: &mut TestAppContext) {
     cx.simulate_click(field.center(), Modifiers::default());
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(cx.debug_bounds("tag-picker-listbox").is_some());
+    assert!(cx.debug_bounds("tag-picker-group-header").is_some());
 
     cx.simulate_keystrokes("down");
     cx.simulate_keystrokes("enter");

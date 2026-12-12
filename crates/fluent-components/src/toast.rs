@@ -18,7 +18,7 @@
 //! ```
 //!
 //! 视觉:320px 宽、`NeutralBackground1` 底、1px `NeutralStroke1`、4px 圆角、
-//! shadow16;intent 图标用字形近似;默认 5s 自动消失,关闭时 200ms 淡出。
+//! shadow8;intent 图标用字形近似;默认 5s 自动消失,关闭时 200ms 淡出。
 //! 已知差异:没有高度/位移动画,悬停暂停自动消失尚未实现。
 
 use fluent_base::{
@@ -233,7 +233,8 @@ impl Render for ToastHost {
         let body_role = TextRole::Caption1.style();
         let family = theme.font_family;
         let frame_bg = c.neutral_background_1;
-        let frame_border = c.neutral_stroke_1;
+        // Fluent Toast:1px colorTransparentStroke(高对比主题下才可见)。
+        let frame_border = fluent_tokens::Color::TRANSPARENT;
         let shadow_ambient = c.shadow_ambient;
         let shadow_key = c.shadow_key;
         let title_color = c.neutral_foreground_1;
@@ -307,8 +308,8 @@ impl Render for ToastHost {
                         },
                         gpui::BoxShadow {
                             color: shadow_key.hsla(),
-                            offset: gpui::point(px(0.0), px(8.0)),
-                            blur_radius: px(16.0),
+                            offset: gpui::point(px(0.0), px(4.0)),
+                            blur_radius: px(8.0),
                             spread_radius: px(0.0),
                             inset: false,
                         },

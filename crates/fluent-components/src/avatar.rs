@@ -219,6 +219,12 @@ impl Avatar {
         self
     }
 
+    /// Fluent 的 `badge` 槽:等同于 [`Self::presence`](Avatar::presence)。
+    pub fn badge(mut self, status: PresenceStatus) -> Self {
+        self.presence = Some(status);
+        self
+    }
+
     /// 覆盖计算出的底色/前景色。
     pub fn background(mut self, color: Color) -> Self {
         self.background = Some(color);
