@@ -27,7 +27,7 @@ pub use palette::SharedPalette;
 pub use scales::{
     CubicBezier, Curve, Duration, Elevation, ElevationLevel, Radius, Shadow, Spacing, StrokeWidth,
 };
-pub use theme::{ColorScheme, SemanticColors, Theme};
+pub use theme::{ColorScheme, HighContrast, SemanticColors, Theme};
 pub use typography::{FontSize, FontWeight, TextRole, TextStyle};
 
 /// 常用 re-export,方便 `use fluent_tokens::prelude::*`。

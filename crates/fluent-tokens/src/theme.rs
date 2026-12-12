@@ -422,6 +422,8 @@ impl SemanticColors {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Theme {
     pub scheme: ColorScheme,
+    /// `Some` 表示 Windows forced-colors 等价的高对比主题。
+    pub high_contrast: Option<HighContrast>,
     pub brand: BrandRamp,
     pub colors: SemanticColors,
     /// 正文字体族。Windows 11 推荐 `Segoe UI Variable Text`。
@@ -434,7 +436,29 @@ pub struct Theme {
     pub control_height: f32,
 }
 
+/// 高对比变体。对应 Windows forced-colors 的黑/白系统主题。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HighContrast {
+    Black,
+    White,
+}
+
 impl Theme {
+    pub fn high_contrast(variant: HighContrast) -> Self {
+        let scheme = match variant {
+            HighContrast::Black => ColorScheme::Dark,
+            HighContrast::White => ColorScheme::Light,
+        };
+        let mut theme = Self::with_brand(scheme, BrandRamp::WEB);
+        theme.colors = SemanticColors::high_contrast(variant);
+        theme.high_contrast = Some(variant);
+        theme
+    }
+
+    pub fn is_high_contrast(&self) -> bool {
+        self.high_contrast.is_some()
+    }
+
     pub fn light() -> Self {
         Self::with_brand(ColorScheme::Light, BrandRamp::WEB)
     }
@@ -446,6 +470,7 @@ impl Theme {
     pub fn with_brand(scheme: ColorScheme, brand: BrandRamp) -> Self {
         Self {
             scheme,
+            high_contrast: None,
             brand,
             colors: Self::colors_for(scheme, brand),
             font_family: crate::typography::family::BASE,
@@ -481,6 +506,219 @@ impl Theme {
     /// 按主题缩放后的圆角像素值。组件必须通过这里取圆角。
     pub fn radius(&self, radius: Radius) -> f32 {
         radius.px() * self.radius_scale
+    }
+}
+
+
+impl SemanticColors {
+    /// forced-colors 等价调色板。只使用 canvas/text/accent/disabled 四类系统色,
+    /// 阴影全部透明,边框与焦点环保证在纯黑/纯白背景上可见。
+    pub fn high_contrast(variant: HighContrast) -> Self {
+        let black = variant == HighContrast::Black;
+        let canvas = if black {
+            Color::BLACK
+        } else {
+            Color::WHITE
+        };
+        let text = if black {
+            Color::WHITE
+        } else {
+            Color::BLACK
+        };
+        let gray = if black {
+            Color::rgb(0x8a, 0x8a, 0x8a)
+        } else {
+            Color::rgb(0x76, 0x76, 0x76)
+        };
+        let on_brand = if black {
+            Color::BLACK
+        } else {
+            Color::WHITE
+        };
+        let accent = if black {
+            Color::rgb(0xff, 0xff, 0x00)
+        } else {
+            Color::rgb(0x00, 0x00, 0xff)
+        };
+        let hover = if black {
+            Color::rgb(0x1f, 0x1f, 0x1f)
+        } else {
+            Color::rgb(0xe5, 0xe5, 0xe5)
+        };
+        let pressed = if black {
+            Color::rgb(0x3a, 0x3a, 0x3a)
+        } else {
+            Color::rgb(0xcc, 0xcc, 0xcc)
+        };
+        let selected = if black {
+            Color::rgb(0x33, 0x33, 0x33)
+        } else {
+            Color::rgb(0xcc, 0xcc, 0xcc)
+        };
+        let focus_inner = canvas;
+        let primary = if black {
+            Color::rgb(0xff, 0xff, 0x00)
+        } else {
+            Color::rgb(0x00, 0x00, 0xff)
+        };
+        let primary_hover = if black {
+            Color::rgb(0xe6, 0xe6, 0x00)
+        } else {
+            Color::rgb(0x00, 0x00, 0xcc)
+        };
+        let primary_pressed = if black {
+            Color::rgb(0xcc, 0xcc, 0x00)
+        } else {
+            Color::rgb(0x00, 0x00, 0x99)
+        };
+        let danger = if black {
+            Color::rgb(0xff, 0x00, 0x00)
+        } else {
+            Color::rgb(0xc5, 0x0f, 0x1f)
+        };
+        let danger_fg = if black {
+            Color::rgb(0xff, 0x80, 0x80)
+        } else {
+            Color::rgb(0xa8, 0x00, 0x00)
+        };
+        let success = if black {
+            Color::rgb(0x00, 0xb3, 0x00)
+        } else {
+            Color::rgb(0x10, 0x7c, 0x10)
+        };
+        let success_fg = if black {
+            Color::rgb(0x66, 0xff, 0x66)
+        } else {
+            Color::rgb(0x0b, 0x5a, 0x0b)
+        };
+        let warning = if black {
+            Color::rgb(0xff, 0xff, 0x00)
+        } else {
+            Color::rgb(0x8a, 0x6d, 0x00)
+        };
+        let warning_fg = warning;
+        let stencil = if black {
+            Color::rgb(0x33, 0x33, 0x33)
+        } else {
+            Color::rgb(0xcc, 0xcc, 0xcc)
+        };
+        let overlay = canvas.alpha(0.8);
+
+        Self {
+            neutral_foreground_1: text,
+            neutral_foreground_2: text,
+            neutral_foreground_3: text,
+            neutral_foreground_3_hover: text,
+            neutral_foreground_3_pressed: text,
+            neutral_foreground_4: text,
+            neutral_foreground_disabled: gray,
+            neutral_foreground_on_brand: on_brand,
+            neutral_foreground_inverted: canvas,
+            neutral_foreground_static_inverted: canvas,
+            neutral_foreground_1_static: canvas,
+            neutral_foreground_1_hover: text,
+            neutral_foreground_1_pressed: text,
+            neutral_foreground_1_selected: text,
+            neutral_foreground_2_hover: text,
+            neutral_foreground_2_pressed: text,
+            neutral_foreground_2_selected: text,
+            neutral_foreground_2_brand_selected: accent,
+            neutral_foreground_2_brand_hover: accent,
+            neutral_foreground_2_brand_pressed: accent,
+            neutral_foreground_2_link: accent,
+            neutral_foreground_2_link_hover: accent,
+            neutral_foreground_2_link_pressed: accent,
+            neutral_foreground_inverted_link: accent,
+            neutral_foreground_inverted_link_hover: accent,
+            neutral_foreground_inverted_link_pressed: accent,
+
+            neutral_background_1: canvas,
+            neutral_background_1_hover: hover,
+            neutral_background_1_pressed: pressed,
+            neutral_background_1_selected: selected,
+            neutral_background_2: canvas,
+            neutral_background_3: canvas,
+            neutral_background_3_hover: hover,
+            neutral_background_3_pressed: pressed,
+            neutral_background_4: canvas,
+            neutral_background_5: canvas,
+            neutral_background_6: canvas,
+            neutral_background_disabled: canvas,
+            neutral_background_inverted: text,
+            neutral_background_static: text,
+            neutral_card_background: canvas,
+            background_overlay: overlay,
+
+            neutral_stencil_1: stencil,
+            neutral_stencil_2: pressed,
+            neutral_stencil_1_alpha: stencil.alpha(0.5),
+
+            neutral_stroke_1: text,
+            neutral_stroke_1_hover: accent,
+            neutral_stroke_1_pressed: accent,
+            neutral_stroke_1_selected: accent,
+            neutral_stroke_2: text,
+            neutral_stroke_3: text,
+            neutral_stroke_4: text,
+            neutral_stroke_accessible: text,
+            neutral_stroke_accessible_hover: accent,
+            neutral_stroke_accessible_pressed: accent,
+            neutral_stroke_disabled: gray,
+            stroke_focus_1: focus_inner,
+            stroke_focus_2: accent,
+
+            brand_foreground_1: accent,
+            brand_foreground_2: accent,
+            brand_foreground_link: accent,
+            brand_foreground_link_hover: accent,
+            brand_foreground_link_pressed: accent,
+            brand_foreground_inverted: accent,
+            brand_foreground_inverted_hover: accent,
+            brand_foreground_inverted_pressed: accent,
+            brand_background: primary,
+            brand_background_hover: primary_hover,
+            brand_background_pressed: primary_pressed,
+            brand_background_selected: primary,
+            brand_background_2: selected,
+            brand_background_2_hover: hover,
+            brand_background_2_pressed: pressed,
+            brand_stroke_1: accent,
+            brand_stroke_2: accent,
+
+            compound_brand_background: primary,
+            compound_brand_background_hover: primary_hover,
+            compound_brand_background_pressed: primary_pressed,
+            compound_brand_stroke: accent,
+            compound_brand_stroke_hover: accent,
+            compound_brand_stroke_pressed: accent,
+            compound_brand_foreground_1: on_brand,
+            compound_brand_foreground_1_hover: on_brand,
+            compound_brand_foreground_1_pressed: on_brand,
+
+            subtle_background: canvas,
+            subtle_background_hover: hover,
+            subtle_background_pressed: pressed,
+            subtle_background_selected: selected,
+
+            danger_foreground: danger_fg,
+            danger_background: danger,
+            danger_background_hover: danger,
+            danger_background_pressed: danger,
+            danger_background_subtle: canvas,
+            danger_border: danger_fg,
+            danger_border_2: danger_fg,
+            success_foreground: success_fg,
+            success_background: success,
+            success_background_subtle: canvas,
+            success_border: success_fg,
+            warning_foreground: warning_fg,
+            warning_background: warning,
+            warning_background_subtle: canvas,
+            warning_border: warning_fg,
+
+            shadow_ambient: Color::TRANSPARENT,
+            shadow_key: Color::TRANSPARENT,
+        }
     }
 }
 
@@ -577,5 +815,36 @@ mod tests {
                 theme.scheme
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod high_contrast_tests {
+    use super::{Color, HighContrast, Theme};
+
+    #[test]
+    fn high_contrast_black_uses_system_style_palette() {
+        let theme = Theme::high_contrast(HighContrast::Black);
+        assert!(theme.is_high_contrast());
+        assert_eq!(theme.colors.neutral_background_1.to_hex(), "#000000");
+        assert_eq!(theme.colors.neutral_foreground_1.to_hex(), "#ffffff");
+        assert_eq!(theme.colors.neutral_foreground_disabled.to_hex(), "#8a8a8a");
+        assert_eq!(theme.colors.neutral_stroke_1.to_hex(), "#ffffff");
+        assert_eq!(theme.colors.stroke_focus_2.to_hex(), "#ffff00");
+        assert_eq!(theme.colors.brand_background.to_hex(), "#ffff00");
+        assert_eq!(theme.colors.neutral_foreground_on_brand.to_hex(), "#000000");
+        assert_eq!(theme.colors.shadow_key, Color::TRANSPARENT);
+        assert_eq!(theme.colors.shadow_ambient, Color::TRANSPARENT);
+    }
+
+    #[test]
+    fn high_contrast_white_inverts_canvas_and_keeps_shadows_off() {
+        let theme = Theme::high_contrast(HighContrast::White);
+        assert_eq!(theme.colors.neutral_background_1.to_hex(), "#ffffff");
+        assert_eq!(theme.colors.neutral_foreground_1.to_hex(), "#000000");
+        assert_eq!(theme.colors.neutral_stroke_1.to_hex(), "#000000");
+        assert_eq!(theme.colors.stroke_focus_2.to_hex(), "#0000ff");
+        assert_eq!(theme.colors.neutral_foreground_on_brand.to_hex(), "#ffffff");
+        assert_eq!(theme.colors.shadow_key, Color::TRANSPARENT);
     }
 }

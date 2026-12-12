@@ -43,7 +43,7 @@ use fluent_components::{
     Textarea,
     ValidationState,
 };
-use fluent_tokens::{BrandRamp, TextRole, Theme};
+use fluent_tokens::{BrandRamp, HighContrast, TextRole, Theme};
 use gpui::{
     App, AppContext, Bounds, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
     InteractiveElement, Styled, Window, WindowBounds, WindowOptions, div,
@@ -1398,6 +1398,13 @@ impl Render for Gallery {
             Button::new("toggle-theme")
                 .label(toggle_label)
                 .on_click(|_, _, cx| toggle_scheme(cx))
+                .into_any_element(),
+            Button::new("theme-high-contrast")
+                .label("High contrast")
+                .subtle()
+                .on_click(|_, _, cx| {
+                    set_theme(cx, Theme::high_contrast(HighContrast::Black))
+                })
                 .into_any_element(),
             Button::new("brand-teams")
                 .label("Teams brand")
