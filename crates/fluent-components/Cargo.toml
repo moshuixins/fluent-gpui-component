@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# 转发主题 serde 支持。
+serde = ["fluent-base/serde"]
+
 [dependencies]
 fluent-tokens = { workspace = true }
 fluent-base = { workspace = true }

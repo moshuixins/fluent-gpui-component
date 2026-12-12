@@ -14,6 +14,7 @@ use crate::scales::Radius;
 
 /// 明暗模式。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ColorScheme {
     #[default]
     Light,
@@ -35,6 +36,7 @@ impl ColorScheme {
 
 /// 语义颜色。字段名是 Fluent 原名的 snake_case 形式。
 #[derive(Clone, Copy, PartialEq, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SemanticColors {
     // ---- 前景 colorNeutralForeground* ----
     pub neutral_foreground_1: Color,
@@ -420,6 +422,7 @@ impl SemanticColors {
 
 /// 完整主题:明暗模式 + 品牌 + 语义色 + 排版与形状参数。
 #[derive(Clone, Copy, PartialEq, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Theme {
     pub scheme: ColorScheme,
     /// `Some` 表示 Windows forced-colors 等价的高对比主题。
@@ -427,10 +430,13 @@ pub struct Theme {
     pub brand: BrandRamp,
     pub colors: SemanticColors,
     /// 正文字体族。Windows 11 推荐 `Segoe UI Variable Text`。
+    #[cfg_attr(feature = "serde", serde(with = "static_str_serde"))]
     pub font_family: &'static str,
     /// 等宽字体族。
+    #[cfg_attr(feature = "serde", serde(with = "static_str_serde"))]
     pub mono_family: &'static str,
     /// 数字/表格字体族（对应 Fluent `fontFamilyNumeric`）。
+    #[cfg_attr(feature = "serde", serde(with = "static_str_serde"))]
     pub numeric_family: &'static str,
     /// 圆角缩放系数。设为 `0.0` 时整个界面变为方角。
     pub radius_scale: f32,
@@ -440,6 +446,7 @@ pub struct Theme {
 
 /// 高对比变体。对应 Windows forced-colors 的黑/白系统主题。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum HighContrast {
     Black,
     White,
@@ -618,13 +625,17 @@ impl Theme {
 }
 
 /// 部分主题覆盖。只改提供的 token，其余沿用基础主题。
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct ThemeOverrides {
     pub scheme: Option<ColorScheme>,
     pub brand: Option<BrandRamp>,
     pub colors: ColorOverrides,
+    #[cfg_attr(feature = "serde", serde(default, with = "static_str_serde_option"))]
     pub font_family: Option<&'static str>,
+    #[cfg_attr(feature = "serde", serde(default, with = "static_str_serde_option"))]
     pub mono_family: Option<&'static str>,
+    #[cfg_attr(feature = "serde", serde(default, with = "static_str_serde_option"))]
     pub numeric_family: Option<&'static str>,
     pub radius_scale: Option<f32>,
     pub control_height: Option<f32>,
@@ -633,7 +644,8 @@ pub struct ThemeOverrides {
 macro_rules! color_overrides {
     ($($field:ident),* $(,)?) => {
         /// 语义色部分覆盖；未设置的字段保持基础主题的值。
-        #[derive(Clone, Copy, Default, Debug)]
+        #[derive(Clone, Copy, Default, Debug, PartialEq)]
+        #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
         pub struct ColorOverrides {
             $(pub $field: Option<Color>,)*
         }
@@ -901,6 +913,115 @@ impl Default for Theme {
     }
 }
 
+#[cfg(feature = "serde")]
+mod static_str_serde {
+    use serde::Serializer;
+
+    pub fn serialize<S>(value: &&'static str, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(value)
+    }
+}
+
+#[cfg(feature = "serde")]
+mod static_str_serde_option {
+    use serde::Serializer;
+
+    pub fn serialize<S>(value: &Option<&'static str>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        match value {
+            Some(value) => serializer.serialize_some(value),
+            None => serializer.serialize_none(),
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+#[derive(serde::Deserialize)]
+struct ThemeRepr {
+    scheme: ColorScheme,
+    high_contrast: Option<HighContrast>,
+    brand: BrandRamp,
+    colors: SemanticColors,
+    font_family: String,
+    mono_family: String,
+    numeric_family: String,
+    radius_scale: f32,
+    control_height: f32,
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for Theme {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let repr = ThemeRepr::deserialize(deserializer)?;
+        Ok(Self {
+            scheme: repr.scheme,
+            high_contrast: repr.high_contrast,
+            brand: repr.brand,
+            colors: repr.colors,
+            font_family: Box::leak(repr.font_family.into_boxed_str()),
+            mono_family: Box::leak(repr.mono_family.into_boxed_str()),
+            numeric_family: Box::leak(repr.numeric_family.into_boxed_str()),
+            radius_scale: repr.radius_scale,
+            control_height: repr.control_height,
+        })
+    }
+}
+
+#[cfg(feature = "serde")]
+#[derive(serde::Deserialize)]
+struct ThemeOverridesRepr {
+    #[serde(default)]
+    scheme: Option<ColorScheme>,
+    #[serde(default)]
+    brand: Option<BrandRamp>,
+    #[serde(default)]
+    colors: ColorOverrides,
+    #[serde(default)]
+    font_family: Option<String>,
+    #[serde(default)]
+    mono_family: Option<String>,
+    #[serde(default)]
+    numeric_family: Option<String>,
+    #[serde(default)]
+    radius_scale: Option<f32>,
+    #[serde(default)]
+    control_height: Option<f32>,
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for ThemeOverrides {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let repr = ThemeOverridesRepr::deserialize(deserializer)?;
+        Ok(Self {
+            scheme: repr.scheme,
+            brand: repr.brand,
+            colors: repr.colors,
+            font_family: repr
+                .font_family
+                .map(|value| Box::leak(value.into_boxed_str()) as &'static str),
+            mono_family: repr
+                .mono_family
+                .map(|value| Box::leak(value.into_boxed_str()) as &'static str),
+            numeric_family: repr
+                .numeric_family
+                .map(|value| Box::leak(value.into_boxed_str()) as &'static str),
+            radius_scale: repr.radius_scale,
+            control_height: repr.control_height,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -957,6 +1078,51 @@ mod tests {
         for r in Radius::ALL {
             assert_eq!(t.radius(r), 0.0);
         }
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn theme_roundtrips_through_json() {
+        let theme = Theme::create_dark_theme(BrandRamp::TEAMS)
+            .with_radius_scale(0.0)
+            .with_font_family("Test Sans")
+            .with_mono_family("Test Mono")
+            .with_numeric_family("Test Numeric");
+        let json = serde_json::to_string(&theme).expect("serialize theme");
+        assert!(json.contains('#'), "colors should use hex strings");
+        let restored: Theme = serde_json::from_str(&json).expect("deserialize theme");
+        assert_eq!(restored, theme);
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn color_json_uses_hex_and_rejects_invalid_values() {
+        assert_eq!(
+            serde_json::to_string(&Color::rgb(1, 2, 3)).expect("serialize color"),
+            "\"#010203\""
+        );
+        assert_eq!(
+            serde_json::from_str::<Color>("\"#010203\"").expect("parse color"),
+            Color::rgb(1, 2, 3)
+        );
+        assert!(serde_json::from_str::<Color>("\"not-a-color\"").is_err());
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn overrides_roundtrip_through_json() {
+        let overrides = ThemeOverrides {
+            colors: ColorOverrides {
+                brand_background: Some(Color::rgb(0x8b, 0x2f, 0xd8)),
+                ..ColorOverrides::default()
+            },
+            font_family: Some("Test Sans"),
+            radius_scale: Some(0.5),
+            ..ThemeOverrides::default()
+        };
+        let json = serde_json::to_string(&overrides).expect("serialize overrides");
+        let restored: ThemeOverrides = serde_json::from_str(&json).expect("deserialize overrides");
+        assert_eq!(restored, overrides);
     }
 
     #[test]

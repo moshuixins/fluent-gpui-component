@@ -6,9 +6,16 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-# 刻意保持零依赖:token 层应当能在任何上下文中被复用和单测,
-# 也不应该因为 gpui 升级而被迫改动。
+# 默认零依赖:token 层应当能在任何上下文中被复用和单测,
+# 也不应该因为 gpui 升级而被迫改动。serde 只在需要持久化主题时开启。
+[features]
+serde = ["dep:serde"]
+
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+serde_json = "1"
 
 [lints]
 workspace = true

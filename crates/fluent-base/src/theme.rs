@@ -10,9 +10,10 @@ use fluent_tokens::typography::{
 use fluent_tokens::{BrandRamp, ColorScheme, Radius, Spacing, Theme};
 
 use gpui::{App, Context, FontWeight, Global, px};
+use gpui_base::input::CursorBlink;
 use gpui_base::{
-    ColorTokens, RadiusTokens, ShadowTokens, SpacingTokens, TextStyleToken, ThemeAppearance,
-    TypographyTokens,
+    ColorTokens, PlotTheme, RadiusTokens, ResizableTheme, ScrollbarTheme, ShadowTokens,
+    SpacingTokens, TextStyleToken, ThemeAppearance, TypographyTokens,
 };
 
 use crate::ColorExt as _;
@@ -28,6 +29,63 @@ pub trait ActiveTheme {
 struct ThemeGlobal(Theme);
 
 impl Global for ThemeGlobal {}
+
+/// gpui-base 自带的组件级主题覆盖（滚动条、可调整面板、图表、光标闪烁）。
+///
+/// 这些不属于 Fluent token，但基础部件会读取它们；设置后会在每次
+/// `set_theme` 时重新投影，不会因切换明暗/品牌而丢失。
+#[derive(Clone, Default)]
+pub struct BaseThemeOverrides {
+    pub scrollbar: Option<ScrollbarTheme>,
+    pub resizable: Option<ResizableTheme>,
+    pub plot: Option<PlotTheme>,
+    pub cursor_blink: Option<CursorBlink>,
+}
+
+impl BaseThemeOverrides {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with_scrollbar(mut self, scrollbar: ScrollbarTheme) -> Self {
+        self.scrollbar = Some(scrollbar);
+        self
+    }
+
+    pub fn with_resizable(mut self, resizable: ResizableTheme) -> Self {
+        self.resizable = Some(resizable);
+        self
+    }
+
+    pub fn with_plot(mut self, plot: PlotTheme) -> Self {
+        self.plot = Some(plot);
+        self
+    }
+
+    pub fn with_cursor_blink(mut self, cursor_blink: CursorBlink) -> Self {
+        self.cursor_blink = Some(cursor_blink);
+        self
+    }
+
+    fn apply_to(&self, base: &mut gpui_base::Theme) {
+        if let Some(scrollbar) = self.scrollbar.clone() {
+            base.scrollbar = scrollbar;
+        }
+        if let Some(resizable) = self.resizable {
+            base.resizable = resizable;
+        }
+        if let Some(plot) = self.plot.clone() {
+            base.plot = plot;
+        }
+        if let Some(cursor_blink) = self.cursor_blink {
+            base.cursor_blink = cursor_blink;
+        }
+    }
+}
+
+struct BaseThemeOverridesGlobal(BaseThemeOverrides);
+
+impl Global for BaseThemeOverridesGlobal {}
 
 impl ActiveTheme for App {
     fn theme(&self) -> &Theme {
@@ -123,7 +181,27 @@ pub fn init_with_system(cx: &mut App) {
 /// 等基础部件读取它）。这里把 Fluent 语义色映射到它的通用角色，避免暗色/
 /// 品牌/高对比主题下基础部件仍停留在默认浅色。
 fn sync_base_theme(cx: &mut App, theme: &Theme) {
-    cx.set_global(base_theme_for(theme));
+    let mut base = base_theme_for(theme);
+    if let Some(overrides) = cx.try_global::<BaseThemeOverridesGlobal>() {
+        overrides.0.apply_to(&mut base);
+    }
+    cx.set_global(base);
+}
+
+/// 设置 gpui-base 组件级主题覆盖，并重新投影当前 Fluent 主题。
+pub fn set_base_theme_overrides(cx: &mut App, overrides: BaseThemeOverrides) {
+    cx.set_global(BaseThemeOverridesGlobal(overrides));
+    if let Some(theme) = cx.try_global::<ThemeGlobal>().map(|global| global.0) {
+        sync_base_theme(cx, &theme);
+        cx.refresh_windows();
+    }
+}
+
+/// 读取当前的 gpui-base 组件级主题覆盖。
+pub fn base_theme_overrides(cx: &App) -> BaseThemeOverrides {
+    cx.try_global::<BaseThemeOverridesGlobal>()
+        .map(|global| global.0.clone())
+        .unwrap_or_default()
 }
 
 fn base_theme_for(theme: &Theme) -> gpui_base::Theme {
@@ -248,6 +326,22 @@ mod tests {
             fluent.colors.text_selection(true).hsla()
         );
         assert_eq!(base.tokens.colors.selection.a, 1.0);
+    }
+
+    #[test]
+    fn base_component_overrides_apply() {
+        let mut base = base_theme_for(&Theme::light());
+        let handle = gpui::hsla(0.6, 0.5, 0.5, 1.0);
+        let mut resizable = ResizableTheme::default();
+        resizable.handle = Some(handle);
+        let overrides = BaseThemeOverrides::new()
+            .with_scrollbar(ScrollbarTheme::new().with_mode(gpui_base::ScrollbarMode::Hover))
+            .with_resizable(resizable)
+            .with_cursor_blink(CursorBlink::steady());
+        overrides.apply_to(&mut base);
+        assert_eq!(base.scrollbar.mode(), gpui_base::ScrollbarMode::Hover);
+        assert_eq!(base.resizable.handle, Some(handle));
+        assert_eq!(base.cursor_blink, CursorBlink::steady());
     }
 
     #[test]

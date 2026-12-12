@@ -62,6 +62,8 @@ impl BrandShade {
 
 /// 一组 16 档品牌色阶。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct BrandRamp {
     colors: [Color; 16],
 }

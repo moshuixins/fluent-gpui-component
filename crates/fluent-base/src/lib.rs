@@ -58,8 +58,13 @@ pub use styled::{
     edges, edges_xy, gap_refinement, p, padding_refinement,
 };
 pub use theme::{
-    ActiveTheme, init, init_with_system, set_brand, set_scheme, set_theme, toggle_scheme,
-    update_theme,
+    ActiveTheme, BaseThemeOverrides, base_theme_overrides, init, init_with_system, set_base_theme_overrides,
+    set_brand, set_scheme, set_theme, toggle_scheme, update_theme,
+};
+pub use gpui_base::input::CursorBlink;
+pub use gpui_base::{
+    PlotMotion, PlotTheme, ResizableTheme, ScrollbarMode, ScrollbarMotion, ScrollbarStyles,
+    ScrollbarTheme,
 };
 
 /// 常用 re-export。

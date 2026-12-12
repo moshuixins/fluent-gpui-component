@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# 让 fluent-tokens 的 Theme/ThemeOverrides 支持 serde。
+serde = ["fluent-tokens/serde"]
+
 [dependencies]
 fluent-tokens = { workspace = true }
 gpui = { workspace = true }

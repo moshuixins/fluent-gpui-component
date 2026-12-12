@@ -256,3 +256,25 @@ mod tests {
         assert!(c.is_opaque());
     }
 }
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for Color {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(&self.to_hex())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for Color {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let text = <std::string::String as serde::Deserialize>::deserialize(deserializer)?;
+        Color::from_hex(&text)
+            .ok_or_else(|| serde::de::Error::custom(format!("invalid color: {text}")))
+    }
+}
