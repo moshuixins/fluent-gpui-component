@@ -2472,3 +2472,52 @@ fn menu_grid_roves_and_activates(cx: &mut TestAppContext) {
         "two Down presses move focus to the third item, Enter activates it"
     );
 }
+
+#[gpui::test]
+fn popover_can_render_arrow(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct ArrowHarness;
+        impl Render for ArrowHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    Popover::new("popover-arrow-test")
+                        .with_arrow(true)
+                        .trigger(|_, _, _| {
+                            div()
+                                .id("popover-arrow-trigger")
+                                .debug_selector(|| "popover-trigger".into())
+                                .style_with(|s| {
+                                    s.size.width = Some(px(100.0).into());
+                                    s.size.height = Some(px(32.0).into());
+                                })
+                                .child("Open")
+                                .into_any_element()
+                        })
+                        .content(|_, _| {
+                            div()
+                                .debug_selector(|| "popover-content".into())
+                                .child("Content")
+                                .into_any_element()
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| ArrowHarness);
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let trigger = cx.debug_bounds("popover-trigger").expect("trigger");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    for _ in 0..2 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    assert!(
+        cx.debug_bounds("popover-content").is_some(),
+        "popover content is open"
+    );
+    assert!(
+        cx.debug_bounds("popover-arrow").is_some(),
+        "with_arrow draws an arrow on the trigger-facing edge"
+    );
+}

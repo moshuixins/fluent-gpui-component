@@ -180,6 +180,26 @@ impl DatePicker {
         self
     }
 
+    /// Fluent 兼容别名:下划线外观。
+    pub fn underlined(mut self, underlined: bool) -> Self {
+        self.appearance = if underlined {
+            InputAppearance::Underline
+        } else {
+            InputAppearance::Outline
+        };
+        self
+    }
+
+    /// Fluent 兼容别名:无可见描边(使用 filled-lighter 底)。
+    pub fn borderless(mut self, borderless: bool) -> Self {
+        self.appearance = if borderless {
+            InputAppearance::FilledLighter
+        } else {
+            InputAppearance::Outline
+        };
+        self
+    }
+
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
         self

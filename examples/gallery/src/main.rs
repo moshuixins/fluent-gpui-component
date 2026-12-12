@@ -12,7 +12,8 @@ use fluent_base::{
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
     CardFooter, CardHeader, CardPreview, TooltipExt,
-    Accordion, AccordionItem, AccordionSize, Avatar, AvatarColor, AvatarGroup, AvatarGroupLayout,
+    Accordion, AccordionItem, AccordionSize, Avatar, AvatarActiveAppearance, AvatarColor, AvatarGroup,
+    AvatarGroupLayout,
     AvatarShape, AvatarSize,
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
     ColorPicker, ColorPickerSize, ColorSwatch, ColorSwatchShape, ColorSwatchSize, CompoundButton,
@@ -553,6 +554,26 @@ impl Gallery {
                         .name("Ada Lovelace")
                         .color(AvatarColor::Brand)
                         .size(AvatarSize::Size40)
+                        .into_any_element(),
+                    Avatar::new("avatar-active-ring")
+                        .name("Ada Ring")
+                        .color(AvatarColor::Brand)
+                        .size(AvatarSize::Size40)
+                        .active(true)
+                        .active_appearance(AvatarActiveAppearance::Ring)
+                        .into_any_element(),
+                    Avatar::new("avatar-active-shadow")
+                        .name("Ada Shadow")
+                        .color(AvatarColor::Green)
+                        .size(AvatarSize::Size40)
+                        .active(true)
+                        .active_appearance(AvatarActiveAppearance::Shadow)
+                        .into_any_element(),
+                    Avatar::new("avatar-inactive")
+                        .name("Ada Inactive")
+                        .color(AvatarColor::Neutral)
+                        .size(AvatarSize::Size40)
+                        .active(false)
                         .into_any_element(),
                     Avatar::new("avatar-colorful")
                         .name("Grace Hopper")
@@ -1793,7 +1814,9 @@ fn display(theme: &Theme) -> impl IntoElement {
 
 impl Gallery {
     fn overlays(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let trigger = Popover::new("demo-popover").trigger(|open, _, _| {
+        let trigger = Popover::new("demo-popover")
+            .with_arrow(true)
+            .trigger(|open, _, _| {
             Button::new("open-menu")
                 .label(if open { "Menu open" } else { "Open menu" })
                 .primary()

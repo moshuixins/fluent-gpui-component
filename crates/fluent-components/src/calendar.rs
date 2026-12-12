@@ -1535,6 +1535,9 @@ fn build_day_grid(
                         s.background = Some(colors.brand_background_2.hsla().into());
                     }
                     if is_today && !in_range {
+                        s.size.width = Some(px(20.0).into());
+                        s.size.height = Some(px(20.0).into());
+                        s.corner_radii = corners_refinement(10.0);
                         s.background = Some(colors.brand_background.hsla().into());
                     }
                 });

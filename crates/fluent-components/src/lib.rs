@@ -64,7 +64,7 @@ pub use accordion::{
     Accordion, AccordionAppearance, AccordionIconPosition, AccordionItem, AccordionSize,
     AccordionToggle,
 };
-pub use avatar::{Avatar, AvatarColor, AvatarShape, AvatarSize};
+pub use avatar::{Avatar, AvatarActiveAppearance, AvatarColor, AvatarShape, AvatarSize};
 pub use avatar_group::{AvatarGroup, AvatarGroupLayout};
 pub use breadcrumb::{Breadcrumb, BreadcrumbItem, BreadcrumbSize};
 pub use badge::{
@@ -120,7 +120,7 @@ pub type SpinButton = NumberInput;
 pub use otp_input::OtpInput;
 pub use overflow::{Overflow, OverflowItem};
 pub use persona::{Persona, PersonaTextAlignment};
-pub use popover::{Popover, PopoverSize};
+pub use popover::{Popover, PopoverAppearance, PopoverSize};
 pub use progress::{Progress, ProgressColor, ProgressShape, ProgressThickness};
 pub use rating::{Rating, RatingColor, RatingDisplay, RatingSize};
 pub use radio_group::RadioGroup;

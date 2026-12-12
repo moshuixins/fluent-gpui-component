@@ -23,7 +23,7 @@
 //! `4px 11px 6px`、12/16 字号、4px 圆角、shadow16 的双层阴影。
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, corners_refinement, padding_refinement};
-use fluent_tokens::{Radius, TextRole};
+use fluent_tokens::{Color, Radius, TextRole};
 use gpui::{
     AnyView, AppContext as _, IntoElement, ParentElement, PathBuilder, Pixels, Render, SharedString,
     Styled, Window, canvas, div, point, px,
@@ -110,6 +110,9 @@ impl Render for FluentTooltip {
                 s.padding.top = Some(px(4.0).into());
                 s.padding.bottom = Some(px(6.0).into());
                 s.max_size.width = Some(px(240.0).into());
+                // Fluent 的 1px colorTransparentStroke 描边(高对比主题下可见)。
+                s.border_widths = fluent_base::border_refinement(1.0);
+                s.border_color = Some(Color::TRANSPARENT.hsla());
                 // shadow8:0 0 2 ambient + 0 4 8 key。
                 s.box_shadow = Some(vec![
                     gpui::BoxShadow {
@@ -155,8 +158,8 @@ impl Render for FluentTooltip {
                     },
                 )
                 .style_with(|s| {
-                    s.size.width = Some(px(10.0).into());
-                    s.size.height = Some(px(5.0).into());
+                    s.size.width = Some(px(9.0).into());
+                    s.size.height = Some(px(6.0).into());
                     s.margin.top = Some(px(-1.0).into());
                 }),
             )

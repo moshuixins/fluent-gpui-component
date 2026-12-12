@@ -368,6 +368,7 @@ pub struct Button {
     icon: Option<AnyElement>,
     icon_position: IconPosition,
     tooltip: Option<SharedString>,
+    aria_label: Option<SharedString>,
     on_click: Option<ClickHandler>,
     /// ToggleButton 的选中态(复用 Button 的绘制逻辑)。
     checked: bool,
@@ -394,6 +395,7 @@ impl Button {
             icon: None,
             icon_position: IconPosition::Before,
             tooltip: None,
+            aria_label: None,
             on_click: None,
             checked: false,
             accessible_checked: false,
@@ -446,6 +448,12 @@ impl Button {
     /// 图标。只有图标、没有文字时,按钮自动变成 icon-only 尺寸。
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
         self.icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// 无障碍名称;纯图标按钮应显式提供。对应 `aria-label`。
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
         self
     }
 
@@ -672,6 +680,9 @@ impl RenderOnce for Button {
         let button_id = self.id.clone();
         let tooltip = self.tooltip.clone();
         let mut button = BaseButton::new(button_id.clone())
+            .when_some(self.aria_label.clone(), |this, label| {
+                this.accessibility_label(label)
+            })
             // disabledFocusable:交给 gpui-base 时不算 disabled,这样仍可 Tab 聚焦;
             // 点击/hover/active 都不挂,视觉用禁用色。
             .disabled(base_disabled)
@@ -967,6 +978,11 @@ impl ToggleButton {
         }
     }
 
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.button = self.button.aria_label(label);
+        self
+    }
+
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.button = self.button.label(label);
         self
@@ -1057,6 +1073,11 @@ impl CompoundButton {
         }
     }
 
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.button = self.button.aria_label(label);
+        self
+    }
+
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.button = self.button.label(label);
         self
@@ -1135,6 +1156,11 @@ impl MenuButton {
         button.menu_icon = true;
         button.icon_position = IconPosition::Before;
         Self { button }
+    }
+
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.button = self.button.aria_label(label);
+        self
     }
 
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
@@ -1223,6 +1249,18 @@ impl SplitButton {
 
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.primary = self.primary.label(label);
+        self
+    }
+
+    /// 主按钮的无障碍名称。
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.primary = self.primary.aria_label(label);
+        self
+    }
+
+    /// 菜单按钮的无障碍名称。
+    pub fn menu_aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.menu = self.menu.aria_label(label);
         self
     }
 

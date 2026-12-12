@@ -12,7 +12,7 @@
 //! 容器里,用 `ObjectFit::Cover` 铺满。
 
 use fluent_base::{
-    ActiveTheme, ColorExt, StyleBuilderExt, corners_refinement,
+    ActiveTheme, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
 };
 use fluent_tokens::{
     Color, Radius,
@@ -131,6 +131,14 @@ pub enum AvatarColor {
     Berry,
 }
 
+/// 激活态外观。对应 `activeAppearance`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum AvatarActiveAppearance {
+    #[default]
+    Ring,
+    Shadow,
+}
+
 /// Fluent 头像。
 #[derive(IntoElement)]
 pub struct Avatar {
@@ -145,6 +153,8 @@ pub struct Avatar {
     presence: Option<PresenceStatus>,
     background: Option<Color>,
     foreground: Option<Color>,
+    active: Option<bool>,
+    active_appearance: AvatarActiveAppearance,
 }
 
 impl Avatar {
@@ -161,6 +171,8 @@ impl Avatar {
             presence: None,
             background: None,
             foreground: None,
+            active: None,
+            active_appearance: AvatarActiveAppearance::Ring,
         }
     }
 
@@ -215,6 +227,18 @@ impl Avatar {
 
     pub fn foreground(mut self, color: Color) -> Self {
         self.foreground = Some(color);
+        self
+    }
+
+    /// 激活/非激活态。`None` 为普通态,`Some(false)` 会降低透明度并隐藏环/阴影。
+    pub fn active(mut self, active: bool) -> Self {
+        self.active = Some(active);
+        self
+    }
+
+    /// 激活态外观:`Ring`(默认)或 `Shadow`。
+    pub fn active_appearance(mut self, appearance: AvatarActiveAppearance) -> Self {
+        self.active_appearance = appearance;
         self
     }
 }
@@ -280,6 +304,8 @@ impl RenderOnce for Avatar {
             presence,
             background,
             foreground,
+            active,
+            active_appearance,
         } = self;
         let dimension = size.px();
         let radius = match shape {
@@ -334,6 +360,37 @@ impl RenderOnce for Avatar {
             }
         };
 
+        let shadow = if active == Some(true)
+            && active_appearance == AvatarActiveAppearance::Shadow
+        {
+            let (offset, blur) = if dimension <= 28.0 {
+                (2.0, 4.0)
+            } else if dimension <= 48.0 {
+                (4.0, 8.0)
+            } else if dimension <= 64.0 {
+                (8.0, 16.0)
+            } else {
+                (14.0, 28.0)
+            };
+            Some(vec![
+                gpui::BoxShadow {
+                    color: theme.colors.shadow_key.hsla(),
+                    offset: gpui::point(px(0.0), px(offset)),
+                    blur_radius: px(blur),
+                    spread_radius: px(0.0),
+                    inset: false,
+                },
+                gpui::BoxShadow {
+                    color: theme.colors.shadow_ambient.hsla(),
+                    offset: gpui::point(px(0.0), px(0.0)),
+                    blur_radius: px(2.0),
+                    spread_radius: px(0.0),
+                    inset: false,
+                },
+            ])
+        } else {
+            None
+        };
         let mut face = div()
             .flex()
             .items_center()
@@ -344,11 +401,13 @@ impl RenderOnce for Avatar {
                 s.size.height = Some(px(dimension).into());
                 s.background = Some(bg.hsla().into());
                 s.corner_radii = corners_refinement(radius);
+                s.box_shadow = shadow;
             });
         if let Some(content) = content {
             face = face.child(content);
         }
 
+        let inactive = active == Some(false);
         let mut root = div()
             .id(ElementId::Name(format!("{id}-avatar").into()))
             .debug_selector(|| "avatar".into())
@@ -359,8 +418,45 @@ impl RenderOnce for Avatar {
             .style_with(move |s| {
                 s.size.width = Some(px(dimension).into());
                 s.size.height = Some(px(dimension).into());
-            })
-            .child(face);
+                if inactive {
+                    s.opacity = Some(0.8);
+                }
+            });
+        if active == Some(true)
+            && active_appearance == AvatarActiveAppearance::Ring
+        {
+            let ring_width = if dimension <= 48.0 {
+                2.0
+            } else if dimension <= 64.0 {
+                3.0
+            } else {
+                4.0
+            };
+            let ring_color = match color {
+                AvatarColor::Brand | AvatarColor::Neutral => {
+                    theme.colors.brand_stroke_1
+                }
+                AvatarColor::Colorful => computed_bg,
+                AvatarColor::Red => RED.primary,
+                AvatarColor::Orange => DARK_ORANGE.primary,
+                AvatarColor::Yellow => YELLOW.primary,
+                AvatarColor::Marigold => MARIGOLD.primary,
+                AvatarColor::Green => LIGHT_GREEN.primary,
+                AvatarColor::Berry => BERRY.primary,
+            };
+            root = root.child(
+                div().absolute().style_with(move |s| {
+                    s.inset.left = Some(px(-ring_width).into());
+                    s.inset.top = Some(px(-ring_width).into());
+                    s.inset.right = Some(px(-ring_width).into());
+                    s.inset.bottom = Some(px(-ring_width).into());
+                    s.border_widths = border_refinement(ring_width);
+                    s.border_color = Some(ring_color.hsla());
+                    s.corner_radii = corners_refinement(radius + ring_width);
+                }),
+            );
+        }
+        root = root.child(face);
 
         if let Some(status) = presence {
             root = root.child(

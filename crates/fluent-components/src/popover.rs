@@ -20,8 +20,10 @@ use fluent_base::{
 };
 use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole, Theme};
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ElementId, FocusHandle, IntoElement,
-    ParentElement, RenderOnce, Styled, Window, div, point, prelude::FluentBuilder as _, px,
+    Anchor, Animation, AnimationExt as _, AnyElement, App, BoxShadow, ElementId, FocusHandle,
+    IntoElement, InteractiveElement as _, ParentElement, PathBuilder, Pixels, RenderOnce,
+    Styled, Window, canvas, div,
+    point, prelude::FluentBuilder as _, px,
 };
 
 type TriggerBuilder = Box<dyn FnOnce(bool, &Window, &App) -> AnyElement>;
@@ -47,11 +49,118 @@ impl PopoverSize {
     }
 }
 
-fn panel_style(theme: &Theme, padding: f32) -> impl FnOnce(&mut gpui::StyleRefinement) + 'static {
+/// 面板配色。对应 `PopoverSurface` 的 `appearance`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PopoverAppearance {
+    #[default]
+    Normal,
+    Inverted,
+    Brand,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ArrowSide {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+fn arrow_side(anchor: Option<Anchor>) -> ArrowSide {
+    match anchor {
+        Some(Anchor::RightCenter) => ArrowSide::Left,
+        Some(Anchor::LeftCenter) => ArrowSide::Right,
+        Some(Anchor::TopLeft | Anchor::TopCenter | Anchor::TopRight) => ArrowSide::Bottom,
+        _ => ArrowSide::Top,
+    }
+}
+
+fn colors_for(
+    theme: &Theme,
+    appearance: PopoverAppearance,
+) -> (gpui::Hsla, gpui::Hsla) {
+    match appearance {
+        PopoverAppearance::Normal => (
+            theme.colors.neutral_background_1.hsla(),
+            theme.colors.neutral_foreground_1.hsla(),
+        ),
+        PopoverAppearance::Inverted => (
+            theme.colors.neutral_background_static.hsla(),
+            theme.colors.neutral_foreground_static_inverted.hsla(),
+        ),
+        PopoverAppearance::Brand => (
+            theme.colors.brand_background.hsla(),
+            theme.colors.neutral_foreground_on_brand.hsla(),
+        ),
+    }
+}
+
+fn arrow_path(bounds: gpui::Bounds<Pixels>, side: ArrowSide) -> Option<gpui::Path> {
+    let mut builder = PathBuilder::fill();
+    match side {
+        ArrowSide::Top => {
+            builder.move_to(point(
+                bounds.origin.x + bounds.size.width / 2.0,
+                bounds.origin.y,
+            ));
+            builder.line_to(point(
+                bounds.origin.x + bounds.size.width,
+                bounds.origin.y + bounds.size.height,
+            ));
+            builder.line_to(point(bounds.origin.x, bounds.origin.y + bounds.size.height));
+        }
+        ArrowSide::Bottom => {
+            builder.move_to(bounds.origin);
+            builder.line_to(point(
+                bounds.origin.x + bounds.size.width,
+                bounds.origin.y,
+            ));
+            builder.line_to(point(
+                bounds.origin.x + bounds.size.width / 2.0,
+                bounds.origin.y + bounds.size.height,
+            ));
+        }
+        ArrowSide::Left => {
+            builder.move_to(bounds.origin);
+            builder.line_to(point(
+                bounds.origin.x + bounds.size.width,
+                bounds.origin.y + bounds.size.height / 2.0,
+            ));
+            builder.line_to(point(
+                bounds.origin.x,
+                bounds.origin.y + bounds.size.height,
+            ));
+        }
+        ArrowSide::Right => {
+            builder.move_to(point(
+                bounds.origin.x + bounds.size.width,
+                bounds.origin.y,
+            ));
+            builder.line_to(point(
+                bounds.origin.x + bounds.size.width,
+                bounds.origin.y + bounds.size.height,
+            ));
+            builder.line_to(point(
+                bounds.origin.x,
+                bounds.origin.y + bounds.size.height / 2.0,
+            ));
+        }
+    }
+    builder.close();
+    builder.build().ok()
+}
+
+fn panel_style(
+    theme: &Theme,
+    padding: f32,
+    appearance: PopoverAppearance,
+) -> impl FnOnce(&mut gpui::StyleRefinement) + 'static {
     let theme = *theme;
     let metrics = TextRole::Body1.style();
+    let (bg, fg) = colors_for(&theme, appearance);
     move |s: &mut gpui::StyleRefinement| {
-        s.background = Some(theme.colors.neutral_background_1.hsla().into());
+        s.background = Some(bg.into());
+        s.text.color = Some(fg);
         s.corner_radii = corners_refinement(theme.radius(Radius::Medium));
         // Fluent 的面板带 1px 透明描边(占位,不画可见边)。
         s.border_widths = fluent_base::border_refinement(1.0);
@@ -87,7 +196,9 @@ pub struct Popover {
     trigger: TriggerBuilder,
     content: ContentBuilder,
     offset: f32,
-    anchor: Option<gpui::Anchor>,
+    anchor: Option<Anchor>,
+    appearance: PopoverAppearance,
+    with_arrow: bool,
     open: Option<bool>,
     default_open: bool,
     size: PopoverSize,
@@ -104,6 +215,8 @@ impl Popover {
             content: Box::new(|_, _| div().into_any_element()),
             offset: 4.0,
             anchor: None,
+            appearance: PopoverAppearance::Normal,
+            with_arrow: false,
             open: None,
             default_open: false,
             size: PopoverSize::Medium,
@@ -136,8 +249,20 @@ impl Popover {
     }
 
     /// 弹层相对触发器的锚点(子菜单用 `Anchor::RightCenter`)。
-    pub fn anchor(mut self, anchor: gpui::Anchor) -> Self {
+    pub fn anchor(mut self, anchor: Anchor) -> Self {
         self.anchor = Some(anchor);
+        self
+    }
+
+    /// 面板配色 normal / inverted / brand。
+    pub fn appearance(mut self, appearance: PopoverAppearance) -> Self {
+        self.appearance = appearance;
+        self
+    }
+
+    /// 面板朝向触发器的一侧显示箭头。
+    pub fn with_arrow(mut self, with_arrow: bool) -> Self {
+        self.with_arrow = with_arrow;
         self
     }
 
@@ -187,11 +312,19 @@ impl RenderOnce for Popover {
         let popover_id = self.id.clone();
         let on_open_change = self.on_open_change;
         let track_focus = self.track_focus;
+        let anchor = self.anchor;
+        let appearance = self.appearance;
+        let with_arrow = self.with_arrow;
+        let arrow_side = arrow_side(anchor);
+        let arrow_height = match self.size {
+            PopoverSize::Small => 6.0,
+            PopoverSize::Medium | PopoverSize::Large => 8.0,
+        };
 
         let mut popover = BasePopover::new(self.id)
             .trigger_with(self.trigger)
             .offset(px(self.offset))
-            .when_some(self.anchor, |this, anchor| this.anchor(anchor))
+            .when_some(anchor, |this, anchor| this.anchor(anchor))
             .default_open(self.default_open)
             .when_some(track_focus, |this, handle| this.track_focus(&handle))
             .when_some(on_open_change, |this, handler| {
@@ -200,11 +333,74 @@ impl RenderOnce for Popover {
             .content(move |_state, window, cx| {
                 // 面板主题在闭包里取:这里的 cx 是 PopoverState 的上下文。
                 let theme = *cx.theme();
-                // PopoverSurfaceMotion:400ms 淡入(React 还带 10px 方向滑动;
-                // gpui 没有 transform,这里只做淡入)。
-                div()
-                    .style_with(panel_style(&theme, padding))
+                let (bg, _) = colors_for(&theme, appearance);
+                let surface = div()
+                    .style_with(panel_style(&theme, padding, appearance))
                     .child(content(window, cx))
+                    .into_any_element();
+                let panel = if with_arrow {
+                    let (width, height) = match arrow_side {
+                        ArrowSide::Top | ArrowSide::Bottom => {
+                            (arrow_height * 1.5, arrow_height)
+                        }
+                        ArrowSide::Left | ArrowSide::Right => {
+                            (arrow_height, arrow_height * 1.5)
+                        }
+                    };
+                    let arrow = div()
+                        .debug_selector(|| "popover-arrow".into())
+                        .child(
+                            canvas(
+                                |_, _, _| (),
+                                move |bounds, _, window, _| {
+                                    if let Some(path) = arrow_path(bounds, arrow_side) {
+                                        window.paint_path(path, bg);
+                                    }
+                                },
+                            )
+                            .style_with(move |s| {
+                                s.size.width = Some(px(width).into());
+                                s.size.height = Some(px(height).into());
+                            }),
+                        )
+                        .into_any_element();
+                    match arrow_side {
+                        ArrowSide::Top => div()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .child(arrow)
+                            .child(surface)
+                            .into_any_element(),
+                        ArrowSide::Bottom => div()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .child(surface)
+                            .child(arrow)
+                            .into_any_element(),
+                        ArrowSide::Left => div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .child(arrow)
+                            .child(surface)
+                            .into_any_element(),
+                        ArrowSide::Right => div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .child(surface)
+                            .child(arrow)
+                            .into_any_element(),
+                    }
+                } else {
+                    surface
+                };
+                // PopoverSurfaceMotion:400ms 淡入(React 还带 10px 方向滑动;
+                // gpui 没有 transform,这里只做淡入。
+                div()
+                    .child(panel)
                     .with_animation(
                         ElementId::NamedChild(
                             std::sync::Arc::new(popover_id.clone()),
