@@ -25,7 +25,7 @@ use fluent_components::{
     Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarView, Carousel, CarouselGroupSize, DatePickerAlign,
     DatePickerPosition,
     DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
-    ListGroup, ListItem, Menu, MenuGrid, MenuGridGroup, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
+    ListGroup, ListItem, Menu, MenuGrid, MenuGridCell, MenuGridGroup, MenuGridItem, MenuGridRow, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
     TimePicker,
     ListSelectionMode,
     Overflow,
@@ -6230,4 +6230,137 @@ fn nav_auto_collapses_in_narrow_containers(cx: &mut TestAppContext) {
     ] {
         assert!(cx.debug_bounds(selector).is_some(), "{selector} is restored");
     }
+}
+
+// ---------------------------------------------------------------------------
+// MenuGrid 非对称网格:Row/Cell 组合与二维键盘
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn menu_grid_rows_compose_asymmetric_cells(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct AsymmetricHarness;
+        impl Render for AsymmetricHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().style_with(|s| s.size.width = Some(px(360.0).into())).child(
+                    MenuGrid::new("menu-grid-asymmetric")
+                        .row(
+                            MenuGridRow::new().cell(MenuGridCell::new(
+                                MenuGridItem::new("Wide"),
+                            )),
+                        )
+                        .row(
+                            MenuGridRow::new()
+                                .cell(MenuGridCell::new(
+                                    MenuGridItem::new("Left"),
+                                ))
+                                .cell(MenuGridCell::new(
+                                    MenuGridItem::new("Right"),
+                                )),
+                        ),
+                )
+            }
+        }
+        Root::new(cx.new(|_| AsymmetricHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let wide = cx
+        .debug_bounds("menu-grid-cell-0")
+        .expect("wide cell");
+    let left = cx
+        .debug_bounds("menu-grid-cell-1")
+        .expect("left cell");
+    let right = cx
+        .debug_bounds("menu-grid-cell-2")
+        .expect("right cell");
+    assert!(
+        wide.size.width.as_f32() > left.size.width.as_f32() * 1.8,
+        "a one-cell row spans the full width: {} vs {}",
+        wide.size.width.as_f32(),
+        left.size.width.as_f32()
+    );
+    assert!(
+        (left.size.width.as_f32() - right.size.width.as_f32()).abs() < 1.0,
+        "two equal-span cells split the row"
+    );
+    assert!(cx.debug_bounds("menu-grid-row-0").is_some());
+    assert!(cx.debug_bounds("menu-grid-row-1").is_some());
+}
+
+#[gpui::test]
+fn menu_grid_arrow_keys_move_between_rows_and_cells(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(Vec::<gpui::SharedString>::new()));
+    let clicks_for_view = clicks.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct GridNavHarness {
+            clicks: Rc<RefCell<Vec<gpui::SharedString>>>,
+        }
+        impl Render for GridNavHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let clicks = self.clicks.clone();
+                let item = |label: &'static str, value: &'static str| {
+                    let clicks = clicks.clone();
+                    MenuGridItem::new(label).on_click(move |_, _, _| {
+                        clicks.borrow_mut().push(value.into());
+                    })
+                };
+                div().size_full().child(
+                    MenuGrid::new("menu-grid-cells")
+                        .row(MenuGridRow::new().cell(MenuGridCell::new(item("Alpha", "a"))))
+                        .row(
+                            MenuGridRow::new()
+                                .cell(MenuGridCell::new(item("Bravo", "b")))
+                                .cell(MenuGridCell::new(item("Charlie", "c"))),
+                        ),
+                )
+            }
+        }
+        let harness = cx.new(|_| GridNavHarness {
+            clicks: clicks_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        clicks.borrow().as_slice(),
+        &[gpui::SharedString::from("a")]
+    );
+
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        clicks.borrow().as_slice(),
+        &[gpui::SharedString::from("a"), gpui::SharedString::from("b")],
+        "Down enters the next row at the same column"
+    );
+
+    cx.simulate_keystrokes("right");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        clicks.borrow().as_slice(),
+        &[
+            gpui::SharedString::from("a"),
+            gpui::SharedString::from("b"),
+            gpui::SharedString::from("c")
+        ],
+        "Right moves within the row"
+    );
+
+    cx.simulate_keystrokes("up");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        clicks.borrow().last().map(|value| value.as_ref()),
+        Some("a"),
+        "Up clamps the column when the previous row has one cell"
+    );
 }

@@ -115,7 +115,7 @@ pub use label::{Label, LabelSize, LabelWeight};
 pub use link::{Link, LinkAppearance};
 pub use list::{List, ListGroup, ListItem, ListSelectionMode};
 pub use menu::{Menu, MenuItem};
-pub use menu_grid::{MenuGrid, MenuGridGroup, MenuGridItem};
+pub use menu_grid::{MenuGrid, MenuGridCell, MenuGridGroup, MenuGridItem, MenuGridRow};
 pub use nav::{Nav, NavCategory, NavItem};
 pub use message_bar::{MessageBar, MessageBarIntent, MessageBarLayout, MessageBarShape};
 pub use number_input::NumberInput;

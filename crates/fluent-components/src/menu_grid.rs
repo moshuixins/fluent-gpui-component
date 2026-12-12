@@ -9,7 +9,8 @@
 //! |---|---|
 //! | `circular` | 上下方向键在首尾循环(默认 true) |
 //! | `MenuGridItem` | `icon` / `sub_text` / `first_sub_action` / `second_sub_action` / `submenu` / `disabled` / `on_click` / `aria_label` |
-//! | `MenuGridGroup` | `header` + 多个 item,渲染 `role=group` 与组头 |
+//! | `MenuGridRow` / `MenuGridCell` | 一行可放多个 cell,按 `span` 分配宽度(非对称网格) |
+//! | `MenuGridGroup` | `header` + 多个 item/row,渲染 `role=group` 与组头 |
 //!
 //! 键盘:上下键、Home/End 移动 roving focus,首字母跳转,Enter/Space 激活。
 //! 子菜单触发器是独立的可聚焦按钮,点击只展开菜单,不触发行的 `on_click`。
@@ -109,19 +110,19 @@ impl MenuGridItem {
 /// 菜单网格中的一组行。对应 `MenuGridGroup` + `MenuGridGroupHeader`。
 pub struct MenuGridGroup {
     header: Option<SharedString>,
-    items: Vec<MenuGridItem>,
+    entries: Vec<GroupEntry>,
 }
 
 impl MenuGridGroup {
     pub fn new(header: impl Into<SharedString>) -> Self {
         Self {
             header: Some(header.into()),
-            items: Vec::new(),
+            entries: Vec::new(),
         }
     }
 
     pub fn item(mut self, item: MenuGridItem) -> Self {
-        self.items.push(item);
+        self.entries.push(GroupEntry::Item(Box::new(item)));
         self
     }
 
@@ -129,14 +130,74 @@ impl MenuGridGroup {
     where
         I: IntoIterator<Item = MenuGridItem>,
     {
-        self.items.extend(items);
+        self.entries
+            .extend(items.into_iter().map(|item| GroupEntry::Item(Box::new(item))));
         self
     }
+
+    pub fn row(mut self, row: MenuGridRow) -> Self {
+        self.entries.push(GroupEntry::Row(row));
+        self
+    }
+}
+
+/// 网格中的一个单元格:一个 item + 横向 span 权重。
+pub struct MenuGridCell {
+    item: MenuGridItem,
+    span: u16,
+}
+
+impl MenuGridCell {
+    pub fn new(item: MenuGridItem) -> Self {
+        Self { item, span: 1 }
+    }
+
+    /// 横向占位权重(默认 1)。同一行内按 span 比例分配宽度。
+    pub fn span(mut self, span: u16) -> Self {
+        self.span = span.max(1);
+        self
+    }
+}
+
+/// 一行可以包含多个单元格,用于非对称网格布局。
+pub struct MenuGridRow {
+    cells: Vec<MenuGridCell>,
+}
+
+impl MenuGridRow {
+    pub fn new() -> Self {
+        Self { cells: Vec::new() }
+    }
+
+    pub fn cell(mut self, cell: MenuGridCell) -> Self {
+        self.cells.push(cell);
+        self
+    }
+
+    pub fn cells<I>(mut self, cells: I) -> Self
+    where
+        I: IntoIterator<Item = MenuGridCell>,
+    {
+        self.cells.extend(cells);
+        self
+    }
+}
+
+impl Default for MenuGridRow {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+enum GroupEntry {
+    Item(Box<MenuGridItem>),
+    Row(MenuGridRow),
 }
 
 enum Entry {
     Item(MenuGridItem),
     Group(MenuGridGroup),
+    Row(MenuGridRow),
 }
 
 struct MenuGridState {
@@ -176,6 +237,12 @@ impl MenuGrid {
 
     pub fn group(mut self, group: MenuGridGroup) -> Self {
         self.entries.push(Entry::Group(group));
+        self
+    }
+
+    /// 追加一行可包含多个单元格的非对称网格。
+    pub fn row(mut self, row: MenuGridRow) -> Self {
+        self.entries.push(Entry::Row(row));
         self
     }
 
@@ -438,6 +505,60 @@ fn submenu_trigger(
     .into_any_element()
 }
 
+#[allow(clippy::too_many_arguments)]
+fn render_row(
+    id: &SharedString,
+    row: MenuGridRow,
+    total: usize,
+    state: &Rc<RefCell<MenuGridState>>,
+    theme: &Theme,
+    window: &mut Window,
+    cx: &mut App,
+    item_index: &mut usize,
+    handles: &mut Vec<FocusHandle>,
+    labels: &mut Vec<SharedString>,
+    nav_row: &mut Vec<usize>,
+    debug_row: usize,
+) -> AnyElement {
+    let mut row_el = div()
+        .id(ElementId::Name(
+            format!("{id}-menu-grid-row-{debug_row}").into(),
+        ))
+        .debug_selector(move || format!("menu-grid-row-{debug_row}"))
+        .role(Role::Group)
+        .flex()
+        .style_with(|s| s.gap = gap_refinement(2.0, 0.0));
+    for cell in row.cells {
+        let span = cell.span.max(1) as f32;
+        let index = *item_index;
+        let (item_row, focus, label) = render_item_row(
+            id,
+            cell.item,
+            index,
+            total,
+            state,
+            theme,
+            window,
+            cx,
+        );
+        handles.push(focus);
+        labels.push(label);
+        nav_row.push(index);
+        *item_index += 1;
+        row_el = row_el.child(
+            div()
+                .debug_selector(move || format!("menu-grid-cell-{index}"))
+                .style_with(move |s| {
+                    s.flex_grow = Some(span);
+                    s.flex_basis = Some(px(0.0).into());
+                    s.min_size.width = Some(px(0.0).into());
+                })
+                .child(item_row),
+        );
+    }
+    row_el.into_any_element()
+}
+
 fn group_header_view(
     id: &SharedString,
     index: usize,
@@ -478,18 +599,30 @@ impl RenderOnce for MenuGrid {
             )
             .read(cx)
             .clone();
+        let group_item_count = |group: &MenuGridGroup| {
+            group
+                .entries
+                .iter()
+                .map(|entry| match entry {
+                    GroupEntry::Item(_) => 1,
+                    GroupEntry::Row(row) => row.cells.len(),
+                })
+                .sum::<usize>()
+        };
         let total = self
             .entries
             .iter()
             .map(|entry| match entry {
                 Entry::Item(_) => 1,
-                Entry::Group(group) => group.items.len(),
+                Entry::Group(group) => group_item_count(group),
+                Entry::Row(row) => row.cells.len(),
             })
             .sum::<usize>();
 
         let mut handles: Vec<FocusHandle> = Vec::with_capacity(total);
         let mut labels: Vec<SharedString> = Vec::with_capacity(total);
         let mut rows: Vec<AnyElement> = Vec::with_capacity(self.entries.len());
+        let mut nav_rows: Vec<Vec<usize>> = Vec::new();
         let mut item_index = 0usize;
         for entry in self.entries {
             match entry {
@@ -499,6 +632,7 @@ impl RenderOnce for MenuGrid {
                     handles.push(focus);
                     labels.push(label);
                     rows.push(row);
+                    nav_rows.push(vec![item_index]);
                     item_index += 1;
                 }
                 Entry::Group(group) => {
@@ -521,23 +655,72 @@ impl RenderOnce for MenuGrid {
                         group_el =
                             group_el.child(group_header_view(&self.id, header_id, header, &theme));
                     }
-                    for item in group.items {
-                        let (row, focus, label) = render_item_row(
-                            &self.id,
-                            item,
-                            item_index,
-                            total,
-                            &state,
-                            &theme,
-                            window,
-                            cx,
-                        );
-                        handles.push(focus);
-                        labels.push(label);
-                        group_el = group_el.child(row);
-                        item_index += 1;
+                    for group_entry in group.entries {
+                        match group_entry {
+                            GroupEntry::Item(item) => {
+                                let (row, focus, label) = render_item_row(
+                                    &self.id,
+                                    *item,
+                                    item_index,
+                                    total,
+                                    &state,
+                                    &theme,
+                                    window,
+                                    cx,
+                                );
+                                handles.push(focus);
+                                labels.push(label);
+                                group_el = group_el.child(row);
+                                nav_rows.push(vec![item_index]);
+                                item_index += 1;
+                            }
+                            GroupEntry::Row(row) => {
+                                let debug_row = nav_rows.len();
+                                let mut nav_row = Vec::new();
+                                let row_el = render_row(
+                                    &self.id,
+                                    row,
+                                    total,
+                                    &state,
+                                    &theme,
+                                    window,
+                                    cx,
+                                    &mut item_index,
+                                    &mut handles,
+                                    &mut labels,
+                                    &mut nav_row,
+                                    debug_row,
+                                );
+                                if !nav_row.is_empty() {
+                                    nav_rows.push(nav_row);
+                                    group_el = group_el.child(row_el);
+                                }
+                            }
+                        }
                     }
                     rows.push(group_el.into_any_element());
+                }
+                Entry::Row(row) => {
+                    let debug_row = nav_rows.len();
+                    let mut nav_row = Vec::new();
+                    let row_el = render_row(
+                        &self.id,
+                        row,
+                        total,
+                        &state,
+                        &theme,
+                        window,
+                        cx,
+                        &mut item_index,
+                        &mut handles,
+                        &mut labels,
+                        &mut nav_row,
+                        debug_row,
+                    );
+                    if !nav_row.is_empty() {
+                        nav_rows.push(nav_row);
+                        rows.push(row_el);
+                    }
                 }
             }
         }
@@ -545,6 +728,7 @@ impl RenderOnce for MenuGrid {
         let ctx_for_keys = state.clone();
         let handles_for_keys = handles.clone();
         let labels_for_keys = labels.clone();
+        let nav_rows_for_keys = nav_rows.clone();
         let circular = self.circular;
         let mut grid = div()
             .id(ElementId::Name(format!("{}-menu-grid", self.id).into()))
@@ -561,27 +745,60 @@ impl RenderOnce for MenuGrid {
             .on_key_down(move |event, window, cx| {
                 let key = event.keystroke.key.as_str();
                 let current = ctx_for_keys.borrow().focus_index;
+                let position = nav_rows_for_keys
+                    .iter()
+                    .enumerate()
+                    .find_map(|(row, cells)| {
+                        cells
+                            .iter()
+                            .position(|item| *item == current)
+                            .map(|column| (row, column))
+                    });
                 let next = match key {
+                    "left" => position.and_then(|(row, column)| {
+                        column
+                            .checked_sub(1)
+                            .and_then(|column| nav_rows_for_keys[row].get(column).copied())
+                    }),
+                    "right" => position.and_then(|(row, column)| {
+                        nav_rows_for_keys[row].get(column + 1).copied()
+                    }),
                     "down" => {
-                        if current + 1 < handles_for_keys.len() {
-                            Some(current + 1)
-                        } else if circular && !handles_for_keys.is_empty() {
-                            Some(0)
-                        } else {
-                            None
+                        let Some((row, column)) = position else {
+                            return;
+                        };
+                        let mut next_row = row + 1;
+                        if next_row >= nav_rows_for_keys.len() {
+                            if !circular || nav_rows_for_keys.is_empty() {
+                                return;
+                            }
+                            next_row = 0;
                         }
+                        let cells = &nav_rows_for_keys[next_row];
+                        cells.get(column.min(cells.len().saturating_sub(1))).copied()
                     }
                     "up" => {
-                        if current > 0 {
-                            Some(current - 1)
-                        } else if circular && !handles_for_keys.is_empty() {
-                            Some(handles_for_keys.len() - 1)
+                        let Some((row, column)) = position else {
+                            return;
+                        };
+                        let next_row = if row > 0 {
+                            row - 1
+                        } else if circular && !nav_rows_for_keys.is_empty() {
+                            nav_rows_for_keys.len() - 1
                         } else {
-                            None
-                        }
+                            return;
+                        };
+                        let cells = &nav_rows_for_keys[next_row];
+                        cells.get(column.min(cells.len().saturating_sub(1))).copied()
                     }
-                    "home" => Some(0),
-                    "end" => handles_for_keys.len().checked_sub(1),
+                    "home" => nav_rows_for_keys
+                        .first()
+                        .and_then(|cells| cells.first().copied())
+                        .or(Some(0)),
+                    "end" => nav_rows_for_keys
+                        .last()
+                        .and_then(|cells| cells.last().copied())
+                        .or_else(|| handles_for_keys.len().checked_sub(1)),
                     _ => {
                         let mut typed = key.chars().next();
                         if typed.is_some_and(|ch| ch.is_alphanumeric()) {
