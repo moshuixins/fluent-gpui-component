@@ -1074,8 +1074,13 @@ impl RenderOnce for Calendar {
             }
         };
         let layout = self.layout;
+        // Fluent preview: `(max-width: 440px)` 时 auto 强制 overlay。
+        let responsive_overlay =
+            layout == CalendarLayout::Auto && window.viewport_size().width.as_f32() < 440.0;
         let side_by_side =
-            matches!(layout, CalendarLayout::Auto | CalendarLayout::SideBySide);
+            layout == CalendarLayout::SideBySide
+                || (layout == CalendarLayout::Auto && !responsive_overlay);
+        let overlay_layout = layout == CalendarLayout::Overlay || responsive_overlay;
         let header_clickable = if side_by_side {
             false
         } else {
@@ -1139,15 +1144,15 @@ impl RenderOnce for Calendar {
                 }
             }
         });
-        let header_on_press: Option<ActionHandler> = match (layout, view) {
+        let header_on_press: Option<ActionHandler> = match (overlay_layout, view) {
             (_, CalendarView::Day) if !self.month_picker_visible => None,
-            (CalendarLayout::Overlay, CalendarView::Day) => {
+            (true, CalendarView::Day) => {
                 let ctx = ctx.clone();
                 Some(Rc::new(move |window, cx| {
                     ctx.set_view(CalendarView::Month, window, cx)
                 }))
             }
-            (CalendarLayout::Overlay, CalendarView::Month) => {
+            (true, CalendarView::Month) => {
                 let ctx = ctx.clone();
                 Some(Rc::new(move |window, cx| {
                     ctx.set_view(CalendarView::Day, window, cx)

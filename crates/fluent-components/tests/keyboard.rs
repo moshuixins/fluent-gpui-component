@@ -9,6 +9,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::ops::Deref as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
@@ -35,7 +36,7 @@ use gpui::{
     Keystroke, Modifiers,
     MouseButton,
     ParentElement, Render, Styled, TestApp, TestAppContext, TestAppWindow, VisualTestContext, Window,
-    div, px,
+    div, px, size,
 };
 
 /// 记录回调次数,并渲染单个控件。
@@ -3049,5 +3050,57 @@ fn overflow_handle_triggers_recompute(cx: &mut TestAppContext) {
     assert!(
         changes.borrow().last().is_some_and(|change| change.has_overflow),
         "recalculation reports the collapsed state"
+    );
+}
+
+fn auto_calendar_window(cx: &mut TestAppContext, width: f32) -> &mut VisualTestContext {
+    let window = cx
+        .open_window(size(px(width), px(600.0)), |window, cx| {
+            let harness = cx.new(|_| CalendarHarness {
+                selections: Rc::new(RefCell::new(Vec::new())),
+                views: Rc::new(RefCell::new(Vec::new())),
+                today: calendar_date(2026, 12, 12),
+                min: None,
+                max: None,
+                restricted: Vec::new(),
+                range_type: fluent_components::DateRangeType::Day,
+                show_week_numbers: false,
+                layout: CalendarLayout::Auto,
+            });
+            Root::new(harness, window, cx)
+        });
+    VisualTestContext::from_window(*window.deref(), cx).into_mut()
+}
+
+#[gpui::test]
+fn calendar_auto_layout_switches_below_440px(cx: &mut TestAppContext) {
+    cx.update(init);
+    {
+        let cx = auto_calendar_window(cx, 800.0);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert!(cx.debug_bounds("calendar-grid").is_some());
+        assert!(
+            cx.debug_bounds("calendar-month-grid").is_some(),
+            "auto layout is side-by-side above 440px"
+        );
+        assert!(cx.debug_bounds("calendar-divider").is_some());
+    }
+
+    let cx = auto_calendar_window(cx, 400.0);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-grid").is_some());
+    assert!(
+        cx.debug_bounds("calendar-month-grid").is_none(),
+        "auto layout becomes overlay below 440px"
+    );
+    assert!(cx.debug_bounds("calendar-divider").is_none());
+
+    let header = cx.debug_bounds("calendar-header").expect("header");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-grid").is_none());
+    assert!(
+        cx.debug_bounds("calendar-month-grid").is_some(),
+        "the overlay header toggles to the month picker"
     );
 }

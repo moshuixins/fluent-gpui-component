@@ -1322,7 +1322,7 @@ impl Gallery {
                     Calendar::new("calendar-demo")
                         .today(CalendarDate::new(2026, 12, 12).unwrap())
                         .default_value(CalendarDate::new(2026, 12, 12).unwrap())
-                        .layout(CalendarLayout::SideBySide)
+                        .layout(CalendarLayout::Auto)
                         .on_select_date(|_, _, _, _| {})
                         .into_any_element(),
                     DatePicker::new("date-picker-demo")
