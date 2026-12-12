@@ -137,8 +137,9 @@ pipeline),逐文件核对:
 
 ## 环境要求
 
-- **Rust 1.100.1+**。`gpui-fast 0.1.22` 使用了 `std::mem::DropGuard` 的闭包
-  重载(`drop_guard` feature),在 1.98 上编译失败(4 处 `E0658`)。
+- **Rust 1.100+**。最低版本由 `gpui-fast 0.1.22` 的传递依赖决定:
+  1.98 / 1.99 会因 `trim_prefix_suffix` 等未稳定 API 报 `E0658`,
+  1.100.0 已实际编译验证。Cargo 的 `rust-version = "1.100"` 会阻止更低版本。
 - 依赖必须**别名成 `gpui`**:`gpui = { package = "gpui-fast", version = "0.1.22" }`。
   gpui-fast 的 proc-macro 生成 `::gpui::` 路径,改名会找不到符号。
 - 平台层用 `gpui-fast-platform` 的 `application()` 启动。
