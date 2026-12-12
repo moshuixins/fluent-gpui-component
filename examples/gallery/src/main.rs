@@ -10,7 +10,7 @@ use fluent_base::{
     toggle_scheme,
 };
 use fluent_components::{
-    Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, Card, CardAppearance,
+    Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, ButtonColor, Card, CardAppearance,
     CardFooter, CardHeader, CardPreview, TooltipExt,
     Accordion, AccordionItem, AccordionSize, Avatar, AvatarActiveAppearance, AvatarColor, AvatarGroup,
     AvatarGroupLayout,
@@ -35,7 +35,7 @@ use fluent_components::{
     SwatchPicker, Table, TableColumn, TableRow, TableSelectionMode, TagGroup, TeachingPopover,
     TagPicker, TeachingPopoverAppearance, TeachingStep, ToastHost, ToastIntent,
     ToastOptions,
-    Toolbar, ToolbarGroup, Tree, TreeNode, TreeSize,
+    Toolbar, ToolbarButton, ToolbarGroup, ToolbarRadioButton, ToolbarSize, ToolbarToggleButton, Tree, TreeNode, TreeSize,
     TooltipOptions,
     CounterBadge, PresenceBadge, PresenceStatus, Progress, Radio, SearchBox, Select, SplitButton,
     RadioGroup, RangeSlider, RangeSliderValue, Skeleton, SkeletonShape, Slider, SliderSize, Spinner,
@@ -854,51 +854,39 @@ impl Gallery {
                         .text_alignment(fluent_components::PersonaTextAlignment::Center)
                         .into_any_element(),
                     Toolbar::new("toolbar-demo")
-                        .child(
-                            Button::new("tb-undo")
-                                .label("Undo")
-                                .subtle()
-                                .size(ControlSize::Small),
-                        )
-                        .child(
-                            Button::new("tb-redo")
-                                .label("Redo")
-                                .subtle()
-                                .size(ControlSize::Small),
-                        )
+                        .size(ToolbarSize::Small)
+                        .button(ToolbarButton::new("tb-undo").label("Undo"))
+                        .button(ToolbarButton::new("tb-redo").label("Redo"))
                         .divider()
                         .group(
                             ToolbarGroup::new()
-                                .child(
-                                    Button::new("tb-bold")
+                                .toggle_button(
+                                    ToolbarToggleButton::new("tb-bold")
                                         .label("B")
-                                        .subtle()
-                                        .size(ControlSize::Small),
+                                        .checked(true),
                                 )
-                                .child(
-                                    Button::new("tb-italic")
-                                        .label("I")
-                                        .subtle()
-                                        .size(ControlSize::Small),
+                                .toggle_button(
+                                    ToolbarToggleButton::new("tb-italic").label("I"),
+                                )
+                                .radio_button(
+                                    ToolbarRadioButton::new("tb-align-left")
+                                        .label("L")
+                                        .name("align")
+                                        .value("left")
+                                        .checked(true),
                                 ),
                         )
                         .divider()
-                        .child(
-                            Button::new("tb-delete")
+                        .button(
+                            ToolbarButton::new("tb-delete")
                                 .label("Delete")
-                                .subtle()
-                                .danger()
-                                .size(ControlSize::Small),
+                                .color(ButtonColor::Danger),
                         )
                         .into_any_element(),
                     Toolbar::new("toolbar-vertical")
                         .vertical(true)
-                        .child(
-                            Button::new("tb-up")
-                                .label("Up")
-                                .subtle()
-                                .size(ControlSize::Small),
-                        )
+                        .size(ToolbarSize::Small)
+                        .button(ToolbarButton::new("tb-up").label("Up"))
                         .child(
                             Button::new("tb-down")
                                 .label("Down")

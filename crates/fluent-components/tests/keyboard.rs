@@ -33,7 +33,7 @@ use fluent_components::{
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
-    Switch, TextInput, TextInputType, ToastHost, ToastOptions, Toolbar, ToolbarSize, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
+    Switch, TextInput, TextInputType, ToastHost, ToastOptions, Toolbar, ToolbarButton, ToolbarGroup, ToolbarRadioButton, ToolbarSize, ToolbarToggleButton, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, InteractiveElement as _, IntoElement, KeyUpEvent,
@@ -6069,6 +6069,110 @@ fn toolbar_sizes_change_horizontal_padding(cx: &mut TestAppContext) {
         (large - 21.0).abs() < 1.0,
         "large uses 20px horizontal padding: {large}"
     );
+}
+
+#[gpui::test]
+fn toolbar_specialized_buttons_inherit_size_and_handle_click(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(Vec::new()));
+    let clicks_for_view = clicks.clone();
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct ButtonsHarness {
+            clicks: Rc<RefCell<Vec<&'static str>>>,
+            size: ToolbarSize,
+            entity: Rc<RefCell<Option<gpui::Entity<ButtonsHarness>>>>,
+        }
+        impl Render for ButtonsHarness {
+            fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                *self.entity.borrow_mut() = Some(cx.entity());
+                let cut = self.clicks.clone();
+                let bold = self.clicks.clone();
+                let left = self.clicks.clone();
+                div().size_full().child(
+                    Toolbar::new("toolbar-buttons")
+                        .size(self.size)
+                        .button(
+                            ToolbarButton::new("tb-cut")
+                                .label("Cut")
+                                .on_click(move |_, _, _| cut.borrow_mut().push("cut")),
+                        )
+                        .toggle_button(
+                            ToolbarToggleButton::new("tb-bold")
+                                .label("Bold")
+                                .checked(true)
+                                .on_click(move |_, _, _| bold.borrow_mut().push("bold")),
+                        )
+                        .radio_button(
+                            ToolbarRadioButton::new("tb-left")
+                                .label("Left")
+                                .name("align")
+                                .value("left")
+                                .on_click(move |_, _, _| left.borrow_mut().push("left")),
+                        )
+                        .group(
+                            ToolbarGroup::new()
+                                .button(ToolbarButton::new("tb-group").label("Grouped")),
+                        ),
+                )
+            }
+        }
+        let view = cx.new(move |_| ButtonsHarness {
+            clicks: clicks_for_view,
+            size: ToolbarSize::Small,
+            entity: entity_for_view,
+        });
+        Root::new(view, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for selector in [
+        "toolbar-button-0",
+        "toolbar-toggle-1",
+        "toolbar-radio-2",
+        "toolbar-group-button-0",
+    ] {
+        let bounds = cx
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("{selector} should render"));
+        assert!(
+            (bounds.size.height.as_f32() - 24.0).abs() < 1.0,
+            "small toolbar buttons are 24px tall: {selector}"
+        );
+    }
+
+    let cut = cx.debug_bounds("toolbar-button-0").expect("cut button");
+    cx.simulate_click(cut.center(), Modifiers::default());
+    let bold = cx.debug_bounds("toolbar-toggle-1").expect("bold toggle");
+    cx.simulate_click(bold.center(), Modifiers::default());
+    let left = cx.debug_bounds("toolbar-radio-2").expect("left radio");
+    cx.simulate_click(left.center(), Modifiers::default());
+    assert_eq!(&*clicks.borrow(), &["cut", "bold", "left"]);
+
+    let harness = entity_cell
+        .borrow()
+        .clone()
+        .expect("toolbar buttons harness");
+    harness.update(cx, |this, cx| {
+        this.size = ToolbarSize::Large;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for selector in [
+        "toolbar-button-0",
+        "toolbar-toggle-1",
+        "toolbar-radio-2",
+        "toolbar-group-button-0",
+    ] {
+        let bounds = cx
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("{selector} should render"));
+        assert!(
+            (bounds.size.height.as_f32() - 40.0).abs() < 1.0,
+            "large toolbar buttons are 40px tall: {selector}"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------

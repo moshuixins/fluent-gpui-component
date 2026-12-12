@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 112 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 113 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -83,7 +83,7 @@
 | `Accordion` | ✅ | collapsible、multiple、openItems/default、onToggle、appearance、size、iconPosition | Fluent 面板、32/44/56 | 键盘切换;展开/收起先测量内容高度,再以 200ms 高度+透明度过渡并裁剪,收起结束才卸载 | 无 |
 | `Nav` | ✅ | selected/default、item icon/badge/disabled/href、category 展开、section/divider、maxItems、collapseWidth、narrowMaxItems、tabbable | 选中 3px 品牌条、semibold;More 行为导航项样式 | 点击/Enter/Space;tabbable=false(默认)单一 Tab 停靠点 + Up/Down/Home/End 移动、Left/Right 收起/展开分类并进入子项;tabbable=true 每项进入 Tab 序;超出 maxItems 或宽度低于 collapseWidth 时根级条目收进 More Popover 菜单(含分类/分组/分隔线),宽度恢复自动展开 | 无 |
 | `NavDrawer` | ✅ | open、position start/end/bottom、size 默认 260·small 320·medium 592·large 940·full、ariaLabel、tabbable、nav/children、onOpenChange | 复用 Drawer 面板:无标题栏/关闭按钮/分隔线,内容 padding 0;shadow64 | 焦点陷阱、Esc/遮罩关闭;400ms 滑入,关闭时滑出 + 遮罩淡出后卸载;Nav 内容与面板贴边;`tabbable` 透传给 Nav | 滑动用 inset 模拟 transform |
-| `Toolbar` | ✅ | vertical、disabled、size small/medium/large、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、4px 间距;padding small 0/4、medium 4/8、large 4/20(对应 Fluent Toolbar) | 方向键循环焦点 | 子项使用通用 Button |
+| `Toolbar` | ✅ | vertical、disabled、size small/medium/large、ToolbarButton / ToolbarToggleButton / ToolbarRadioButton、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、4px 间距;padding small 0/4、medium 4/8、large 4/20;专用按钮的控件高度随 size 同步(small 24 / medium 32 / large 40) | 方向键循环焦点;按钮点击、toggle checked、radio checked 由受控状态驱动 | 无 |
 | `Menu` | ✅ | 普通项、checkbox/radio/switch、link、groupHeader、separator、icon/secondary/subText、submenu、hoverDelay(默认 500ms)、openOnHover(子菜单默认 true) | 4px 面板、138–300、shadow16 | 键盘 roving、子菜单右侧 Popover;悬停 500ms 自动展开、离开 500ms 收回(父项与面板共同判定),点击可切换 | 无 |
 | `MenuGrid` | ✅ | circular、item icon/subText/subActions/submenu/onClick、group + header、row/cell/span | role=menu、组头 32px;非对称网格按 cell span 分配行宽 | 方向键跨行/跨格、Home/End/首字母/Enter;组头跳过 | 无 |
 | `Carousel` | ◐ | cards、active/default、onActiveIndexChange、appearance、groupSize(数字或 auto)、align、circular、draggable、motion slide/fade、navLayout 五种、navAppearance、autoplayButton/interval、gap | 220–400px 视口、nav pill、elevated shadow16 | 弹簧平移、300ms 交叉淡入、拖拽 15% 阈值 + 释放速度惯性投影、自动播放;auto 按 viewport 宽度与 auto-size 卡片自然宽度(含 gap)计算,窗口变化重算 | 无 inert/aria-live(平台) |
@@ -185,13 +185,15 @@
 | Gallery | `flex_wrap` 不收缩父容器 | gpui 平台限制 | 仅影响 gallery 示例布局,组件内部不依赖 |
 | Gallery | 系统标题栏 DWM 着色 | gpui 平台限制 | 无 `TitlebarOptions` 外观字段 |
 
-### 可实现(尚未实现,按优先级排列)
+### 可实现项
 
-| 组件 | 差异项 | 分类 | 建议 |
-|---|---|---|---|
-| `Toolbar` | 专用 ToolbarButton/ToolbarToggleButton/ToolbarRadioButton 变体 | 可实现 | 在 Toolbar 内提供按钮构造器,复用 Button 的 appearance |
-| `TimePicker` | `onTimeChange` 仅返回 `TimeOfDay` | 可实现(需扩展模型) | 若要携带锚定日期,给 TimeOfDay 增加可选 date 字段或返回结构体 |
+无。本轮已消除的差异:
 
-> 上表「可实现」项不涉及平台能力缺失,均属于增量 API,不影响现有对齐。
-> 本轮已消除 NavDrawer(新增组件与集成测试);`dateAnchor` 因仅有时间模型
-> 列为「API 模型不适用」。其余差异均已归入平台限制或模型不适用。
+- `NavDrawer` 新组件与尺寸映射;
+- `CalendarStrings` 六个读屏字段与 `getMarkedDays`;
+- `Nav`/`NavDrawer` 的 `tabbable`、roving tabindex 与方向键导航;
+- `Toolbar` 的 `ToolbarButton` / `ToolbarToggleButton` / `ToolbarRadioButton`,
+  且控件高度跟随 Toolbar `size`。
+
+其余差异均已归入「平台限制」或「API 模型不适用」,不存在标注为可实现的
+未完成项。`TimePicker` 的日期型回调属于时间模型不适用的同一类,已在组件行记录。
