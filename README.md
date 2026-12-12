@@ -100,7 +100,9 @@ update_theme(cx, |theme| theme.radius_scale = 0.0);
 ```
 
 `ThemeOverrides` 覆盖 scheme / brand / 任意语义色 / base·mono·numeric 字体 /
-圆角缩放 / 控件高度。主题是全局的,不支持局部 `ThemeProvider`;RTL 也未实现。
+圆角缩放 / 控件高度。`set_theme` 同时把主题投影到 gpui-base 的通用 token,
+因此滚动条、文本选区、可调整面板等基础部件也会跟随明暗、品牌与高对比。
+主题是全局的,不支持局部 `ThemeProvider`;RTL 也未实现。
 
 ## token 数据来源
 
@@ -493,7 +495,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | crate | 内容 |
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、`Theme::high_contrast(Black/White)` forced-colors 调色板、`Theme::create_light_theme/create_dark_theme`、`ThemeOverrides`/`ColorOverrides` 局部覆盖、numeric font、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
-| `fluent-base` | 主题 global 与 `cx.theme()`、`set_theme`/`set_brand`/`update_theme`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
+| `fluent-base` | 主题 global 与 `cx.theme()`、`set_theme`/`set_brand`/`update_theme`,并把 Fluent 主题同步为 gpui-base 的通用 token(scrollbar/selection 等基础部件跟随主题)、`ControlSize`、颜色与几何桥接、`StyleBuilderExt` |
 | `fluent-icons` | 完整 Fluent System Icons(`@fluentui/svg-icons@1.1.348`,3025 个名称/约 2.1 万 regular·filled·color SVG);全部名称可引用,构建时按图标生成独立 `include_bytes!` 函数,最终二进制由链接器 DCE 只保留实际使用的图标 |
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`NavDrawer`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Icon`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 

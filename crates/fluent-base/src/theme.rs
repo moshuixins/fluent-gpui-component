@@ -3,9 +3,19 @@
 //! 主题是 GPUI 的 global:一个 App 内唯一。切换明暗或品牌时整体替换,
 //! 组件每次渲染都从 global 读取,因此不需要把颜色透传进每一层。
 
-use fluent_tokens::{BrandRamp, ColorScheme, Theme};
+use fluent_tokens::typography::{
+    FONT_SIZE_BASE_200, FONT_SIZE_BASE_300, FONT_SIZE_BASE_400, FONT_SIZE_BASE_500,
+    FONT_SIZE_BASE_600, FontSize,
+};
+use fluent_tokens::{BrandRamp, ColorScheme, Radius, Spacing, Theme};
 
-use gpui::{App, Context, Global};
+use gpui::{App, Context, FontWeight, Global, px};
+use gpui_base::{
+    ColorTokens, RadiusTokens, ShadowTokens, SpacingTokens, TextStyleToken, ThemeAppearance,
+    TypographyTokens,
+};
+
+use crate::ColorExt as _;
 
 /// 读取当前主题。
 ///
@@ -54,11 +64,14 @@ pub fn init(cx: &mut App) {
         gpui::KeyBinding::new("enter", gpui::NoAction, Some("Popover > TagPickerInput")),
         gpui::KeyBinding::new("escape", gpui::NoAction, Some("Popover > TagPickerInput")),
     ]);
-    cx.set_global(ThemeGlobal(Theme::light()));
+    let theme = Theme::light();
+    sync_base_theme(cx, &theme);
+    cx.set_global(ThemeGlobal(theme));
 }
 
 /// 整体替换主题并触发重绘。
 pub fn set_theme(cx: &mut App, theme: Theme) {
+    sync_base_theme(cx, &theme);
     cx.set_global(ThemeGlobal(theme));
     cx.refresh_windows();
 }
@@ -104,9 +117,138 @@ pub fn init_with_system(cx: &mut App) {
     set_theme(cx, theme);
 }
 
+/// 把 Fluent 主题投影到 gpui-base 的通用 token。
+///
+/// gpui-base 自己维护一个 `Theme` global（scrollbar、text selection、resizable
+/// 等基础部件读取它）。这里把 Fluent 语义色映射到它的通用角色，避免暗色/
+/// 品牌/高对比主题下基础部件仍停留在默认浅色。
+fn sync_base_theme(cx: &mut App, theme: &Theme) {
+    cx.set_global(base_theme_for(theme));
+}
+
+fn base_theme_for(theme: &Theme) -> gpui_base::Theme {
+    let mut base = gpui_base::Theme::default();
+    base.appearance = if theme.is_dark() {
+        ThemeAppearance::Dark
+    } else {
+        ThemeAppearance::Light
+    };
+
+    let c = theme.colors;
+    let mut colors = if theme.is_dark() {
+        ColorTokens::dark()
+    } else {
+        ColorTokens::light()
+    };
+    colors.background = c.neutral_background_1.hsla();
+    colors.foreground = c.neutral_foreground_1.hsla();
+    colors.surface = c.neutral_background_1.hsla();
+    colors.surface_foreground = c.neutral_foreground_1.hsla();
+    colors.primary = c.brand_background.hsla();
+    colors.primary_foreground = c.neutral_foreground_on_brand.hsla();
+    colors.secondary = c.neutral_background_3.hsla();
+    colors.secondary_foreground = c.neutral_foreground_1.hsla();
+    colors.muted = c.neutral_background_2.hsla();
+    colors.muted_foreground = c.neutral_foreground_3.hsla();
+    colors.accent = c.brand_background_2.hsla();
+    colors.accent_foreground = c.neutral_foreground_1.hsla();
+    colors.destructive = c.danger_background.hsla();
+    colors.destructive_foreground = c.neutral_foreground_on_brand.hsla();
+    colors.border = c.neutral_stroke_1.hsla();
+    colors.input = c.neutral_stroke_1.hsla();
+    colors.ring = c.stroke_focus_2.hsla();
+    colors.selection = c.text_selection(theme.is_high_contrast()).hsla();
+    base.tokens.colors = colors;
+
+    let mut radius = RadiusTokens::default();
+    radius.none = px(0.0);
+    radius.sm = px(theme.radius(Radius::Small));
+    radius.md = px(theme.radius(Radius::Medium));
+    radius.lg = px(theme.radius(Radius::Large));
+    radius.xl = px(theme.radius(Radius::XLarge));
+    radius.full = px(theme.radius(Radius::Circular));
+    base.tokens.radius = radius;
+
+    let mut spacing = SpacingTokens::default();
+    spacing.xxs = px(Spacing::XXS.px());
+    spacing.xs = px(Spacing::XS.px());
+    spacing.sm = px(Spacing::S.px());
+    spacing.md = px(Spacing::M.px());
+    spacing.lg = px(Spacing::L.px());
+    spacing.xl = px(Spacing::XL.px());
+    spacing.xxl = px(Spacing::XXL.px());
+    base.tokens.spacing = spacing;
+
+    let mut typography = TypographyTokens::default();
+    typography.sans = theme.font_family.into();
+    typography.mono = theme.mono_family.into();
+    typography.xs = text_style(FONT_SIZE_BASE_200);
+    typography.sm = text_style(FONT_SIZE_BASE_300);
+    typography.md = text_style(FONT_SIZE_BASE_400);
+    typography.lg = text_style(FONT_SIZE_BASE_500);
+    typography.xl = text_style(FONT_SIZE_BASE_600);
+    typography.mono_md = text_style(FONT_SIZE_BASE_300);
+    base.tokens.typography = typography;
+
+    base.tokens.shadow = ShadowTokens::elevations(theme.colors.shadow_key.hsla());
+    base
+}
+
+fn text_style(font: FontSize) -> TextStyleToken {
+    let mut token = TextStyleToken::default();
+    token.size = px(font.size);
+    token.line_height = px(font.line_height);
+    token.weight = FontWeight::NORMAL;
+    token
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base_theme_follows_fluent_palette() {
+        let fluent = Theme::dark();
+        let base = base_theme_for(&fluent);
+        assert_eq!(base.appearance, ThemeAppearance::Dark);
+        assert_eq!(
+            base.tokens.colors.background,
+            fluent.colors.neutral_background_1.hsla()
+        );
+        assert_eq!(
+            base.tokens.colors.primary,
+            fluent.colors.brand_background.hsla()
+        );
+        assert_eq!(
+            base.tokens.colors.selection,
+            fluent.colors.text_selection(false).hsla()
+        );
+    }
+
+    #[test]
+    fn base_theme_honors_radius_and_fonts() {
+        let fluent = Theme::light()
+            .with_radius_scale(0.0)
+            .with_font_family("Test Sans")
+            .with_mono_family("Test Mono");
+        let base = base_theme_for(&fluent);
+        assert_eq!(base.tokens.radius.md.as_f32(), 0.0);
+        assert_eq!(base.tokens.typography.sans.as_ref(), "Test Sans");
+        assert_eq!(base.tokens.typography.mono.as_ref(), "Test Mono");
+        assert_eq!(base.tokens.typography.md.size.as_f32(), 16.0);
+    }
+
+    #[test]
+    fn base_theme_high_contrast_uses_opaque_selection() {
+        let fluent = Theme::high_contrast(fluent_tokens::HighContrast::Black);
+        let base = base_theme_for(&fluent);
+        assert_eq!(base.appearance, ThemeAppearance::Dark);
+        assert_eq!(
+            base.tokens.colors.selection,
+            fluent.colors.text_selection(true).hsla()
+        );
+        assert_eq!(base.tokens.colors.selection.a, 1.0);
+    }
 
     #[test]
     fn theme_tokens_stay_in_sync_after_brand_swap() {

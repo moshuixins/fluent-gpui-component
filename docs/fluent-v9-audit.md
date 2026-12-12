@@ -15,7 +15,7 @@
 验证基线:
 
 - 115 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
-- 54 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-icons 3 / fluent-tokens 34)
+- 57 个 lib 单测(fluent-base 12 / fluent-components 8 / fluent-icons 3 / fluent-tokens 34)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
 
@@ -29,6 +29,7 @@
 | 品牌 | ✅ | `BrandRamp::WEB/TEAMS`、`BrandRamp::from_key` 生成 16 档;`create_light_theme/create_dark_theme` 与 Web/Teams 预设 |
 | 局部覆盖 | ✅ | `ThemeOverrides` + `ColorOverrides`(全部 105 个语义色可选)、字体族、圆角缩放、控件高度;`update_theme` 热改并刷新 |
 | 字体 | ✅ | base / monospace / numeric 三个主题字体族,`Text` 的 numeric 也走主题 |
+| gpui-base 同步 | ✅ | Fluent 主题同步投影到 gpui-base 的通用 token(scrollbar/selection/resizable 等基础部件跟随明暗、品牌与高对比) |
 | 子树 ThemeProvider | 平台限制 | gpui 主题是 App global,不支持局部主题;见平台限制表 |
 | RTL | 平台限制 | 尚无 `dir=rtl` 镜像布局 |
 
