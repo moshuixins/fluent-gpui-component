@@ -21,3 +21,8 @@ Thumbs.db
 /website/node_modules
 /website/docs/.vitepress/dist
 /website/docs/.vitepress/cache
+
+# Generated WASM demo bundle (built by website/scripts/build-wasm-demo.sh)
+/website/docs/public/demo/gallery.js
+/website/docs/public/demo/gallery_bg.wasm
+/website/docs/public/demo/gallery.d.ts

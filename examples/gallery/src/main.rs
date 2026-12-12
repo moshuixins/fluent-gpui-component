@@ -44,11 +44,13 @@ use fluent_components::{
     Textarea,
     ValidationState,
 };
+#[cfg(not(target_family = "wasm"))]
+use gpui::{Bounds, WindowBounds, size};
 use fluent_tokens::{BrandRamp, Color, HighContrast, TextRole, Theme};
 use gpui::{
-    App, AppContext, Bounds, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
-    InteractiveElement, Styled, Window, WindowBounds, WindowOptions, div,
-    prelude::FluentBuilder as _, px, size,
+    App, AppContext, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
+    InteractiveElement, Styled, Window, WindowOptions, div,
+    prelude::FluentBuilder as _, px,
 };
 
 struct Gallery {
@@ -1659,13 +1661,49 @@ impl Render for Gallery {
     }
 }
 
+#[cfg(target_family = "wasm")]
+#[wasm_bindgen::prelude::wasm_bindgen(start)]
+pub fn wasm_main() {
+    main();
+}
+
+#[cfg(target_family = "wasm")]
+fn run_platform(launch: impl FnOnce(&mut App) + 'static) {
+    gpui_platform::web_init();
+    let app = gpui_platform::single_threaded_web();
+    // `run_embedded` returns immediately; keep the handle alive for the page.
+    std::mem::forget(app.run_embedded(launch));
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn run_platform(launch: impl FnOnce(&mut App) + 'static) {
+    gpui_platform::application().run(launch);
+}
+
 fn main() {
     // `--dark` 直接以暗色启动,便于截图与回归对照;默认跟随系统外观。
     let force_dark = std::env::args().any(|arg| arg == "--dark");
 
-    gpui_platform::application().run(move |cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(1040.0), px(980.0)), cx);
-        cx.open_window(
+    run_platform(move |cx: &mut App| {
+        #[cfg(target_family = "wasm")]
+        {
+            use std::borrow::Cow;
+            cx.text_system()
+                .add_fonts(vec![
+                    Cow::Borrowed(include_bytes!("../fonts/Inter-Regular.ttf").as_slice()),
+                    Cow::Borrowed(
+                        include_bytes!("../fonts/NotoSansSC-Regular-subset.ttf").as_slice(),
+                    ),
+                    Cow::Borrowed(
+                        include_bytes!("../fonts/JetBrainsMono-Regular.ttf").as_slice(),
+                    ),
+                ])
+                .expect("load wasm fonts");
+        }
+
+        #[cfg(not(target_family = "wasm"))]
+        let window_options = {
+            let bounds = Bounds::centered(None, size(px(1040.0), px(980.0)), cx);
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(gpui::TitlebarOptions {
@@ -1673,7 +1711,12 @@ fn main() {
                     ..Default::default()
                 }),
                 ..Default::default()
-            },
+            }
+        };
+        #[cfg(target_family = "wasm")]
+        let window_options = WindowOptions::default();
+        cx.open_window(
+            window_options,
             move |window, cx| {
                 // 在窗口存在之后再初始化:gpui-base 自己的输入测试也是这个顺序。
                 // 提前在 run 回调里 init 时,绑定注册发生在任何窗口存在之前,
@@ -1683,6 +1726,12 @@ fn main() {
                 } else {
                     init_with_system(cx);
                 }
+                #[cfg(target_family = "wasm")]
+                update_theme(cx, |theme| {
+                    theme.font_family = "Inter Variable";
+                    theme.mono_family = "JetBrains Mono";
+                    theme.numeric_family = "Inter Variable";
+                });
                 // gpui-base 的 InputState 需要窗口上下文;内容用 default_value 预填。
                 // 输入状态与输入组件分开建:组件是 Entity,要随焦点自行重绘。
                 let input_states = [

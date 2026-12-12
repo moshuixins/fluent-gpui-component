@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import componentsData from './components-data.mts'
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -47,14 +48,7 @@ export default defineConfig({
           text: '组件',
           items: [
             { text: '总览', link: '/components/' },
-            { text: '操作', link: '/components/actions' },
-            { text: '输入', link: '/components/inputs' },
-            { text: '选择', link: '/components/selection' },
-            { text: '日期与时间', link: '/components/date-time' },
-            { text: '导航', link: '/components/navigation' },
-            { text: '数据', link: '/components/data' },
-            { text: '展示', link: '/components/display' },
-            { text: '浮层', link: '/components/overlays' },
+            ...componentsData,
           ],
         },
       ],
