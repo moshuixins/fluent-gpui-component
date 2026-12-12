@@ -85,8 +85,8 @@ fn main() {
     let file = fs::File::open(&archive).expect("open vendored icon archive");
     let mut tar = GzDecoder::new(file);
 
-    // name -> [(size, filled, file_name)]
-    let mut selected: BTreeMap<String, Vec<(u16, bool, String)>> = BTreeMap::new();
+    // name -> [(size, style, file_name)]; style 0 regular / 1 filled / 2 color
+    let mut selected: BTreeMap<String, Vec<(u16, u8, String)>> = BTreeMap::new();
     let mut unknown: BTreeSet<String> = wanted.clone();
 
     read_tar(&mut tar, |path, data| {
@@ -96,7 +96,7 @@ fn main() {
         if file_name.contains('/') {
             return;
         }
-        let Some((name, size, filled)) = parse_icon_name(file_name) else {
+        let Some((name, size, style)) = parse_icon_name(file_name) else {
             return;
         };
         if !all && !wanted.contains(name) {
@@ -107,7 +107,7 @@ fn main() {
         selected
             .entry(name.to_string())
             .or_default()
-            .push((size, filled, output_name));
+            .push((size, style, output_name));
         unknown.remove(name);
     })
     .expect("read icon archive");
@@ -123,7 +123,7 @@ fn main() {
 ",
     );
     generated.push_str(
-        "pub(crate) type IconAssets = &'static [(u16, bool, &'static [u8])];
+        "pub(crate) type IconAssets = &'static [(u16, u8, &'static [u8])];
 ",
     );
     generated.push_str(
@@ -131,14 +131,14 @@ fn main() {
 ",
     );
     for (name, mut entries) in selected {
-        entries.sort_by_key(|(size, filled, _)| (*size, *filled));
+        entries.sort_by_key(|(size, style, _)| (*size, *style));
         generated.push_str(&format!(
             "    (\"{name}\", &[
 "
         ));
-        for (size, filled, file_name) in entries {
+        for (size, style, file_name) in entries {
             generated.push_str(&format!(
-                "        ({size}, {filled}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/icons/{file_name}\"))),
+                "        ({size}, {style}, include_bytes!(concat!(env!(\"OUT_DIR\"), \"/icons/{file_name}\"))),
 "
             ));
         }
@@ -177,17 +177,18 @@ fn normalize(raw: &str) -> String {
         .to_string()
 }
 
-fn parse_icon_name(file_name: &str) -> Option<(&str, u16, bool)> {
+fn parse_icon_name(file_name: &str) -> Option<(&str, u16, u8)> {
     let stem = file_name.strip_suffix(".svg")?;
     let (stem, style) = stem.rsplit_once('_')?;
-    let filled = match style {
-        "regular" => false,
-        "filled" => true,
+    let style = match style {
+        "regular" => 0,
+        "filled" => 1,
+        "color" => 2,
         _ => return None,
     };
     let (name, size) = stem.rsplit_once('_')?;
     let size = size.parse().ok()?;
-    Some((name, size, filled))
+    Some((name, size, style))
 }
 
 fn camel_case(name: &str) -> String {

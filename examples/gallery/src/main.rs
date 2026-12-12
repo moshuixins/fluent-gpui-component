@@ -22,7 +22,7 @@ use fluent_components::{
     Dialog, Divider,
     DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
     Dropdown, Field,
-    Icon, IconName, IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
+    Icon, IconName, IconPosition, IconStyle, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
     LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
     MessageBarIntent, MessageBarLayout,
@@ -173,6 +173,10 @@ impl Gallery {
             Icon::new(IconName::MoreHorizontal).size(20.0).into_any_element(),
             Icon::new(IconName::Clock).size(20.0).into_any_element(),
             Icon::new(IconName::Question).size(20.0).into_any_element(),
+            Icon::new(IconName::Calendar)
+                .style(IconStyle::Color)
+                .size(20.0)
+                .into_any_element(),
         ]);
 
         column(

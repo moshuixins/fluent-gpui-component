@@ -11,7 +11,7 @@ use gpui::{
     prelude::FluentBuilder as _, px, svg,
 };
 
-pub use fluent_icons::IconName;
+pub use fluent_icons::{IconName, IconStyle};
 
 /// Fluent System Icon。
 ///
@@ -21,7 +21,7 @@ pub use fluent_icons::IconName;
 pub struct Icon {
     name: IconName,
     size: f32,
-    filled: bool,
+    style: IconStyle,
     color: Option<Hsla>,
 }
 
@@ -30,7 +30,7 @@ impl Icon {
         Self {
             name,
             size: 20.0,
-            filled: false,
+            style: IconStyle::Regular,
             color: None,
         }
     }
@@ -41,9 +41,19 @@ impl Icon {
         self
     }
 
-    /// 使用 filled 变体。
+    /// 使用 filled 变体（`false` 回到 regular）。
     pub fn filled(mut self, filled: bool) -> Self {
-        self.filled = filled;
+        self.style = if filled {
+            IconStyle::Filled
+        } else {
+            IconStyle::Regular
+        };
+        self
+    }
+
+    /// 直接指定 regular / filled / color。
+    pub fn style(mut self, style: IconStyle) -> Self {
+        self.style = style;
         self
     }
 
@@ -67,7 +77,8 @@ impl RenderOnce for Icon {
             .color
             .unwrap_or_else(|| theme.colors.neutral_foreground_1.hsla());
         let size = self.size;
-        let data = self.name.asset(size, self.filled);
+        let data = self.name.asset_style(size, self.style);
+        let colorful = self.style == IconStyle::Color;
         div()
             .flex()
             .flex_none()
@@ -79,7 +90,12 @@ impl RenderOnce for Icon {
                 s.size.height = Some(px(size).into());
             })
             .when_some(data, |this, data| {
-                this.child(svg().data(data).size(px(size)).text_color(color))
+                let icon = svg().data(data).size(px(size));
+                if colorful {
+                    this.child(icon)
+                } else {
+                    this.child(icon.text_color(color))
+                }
             })
     }
 }

@@ -111,7 +111,7 @@ pub use image::{Image, ImageFit, ImageShape};
 pub use interaction_tag::{
     InteractionTag, InteractionTagAppearance, InteractionTagShape, InteractionTagSize, TagGroup,
 };
-pub use icon::{Icon, IconName};
+pub use icon::{Icon, IconName, IconStyle};
 pub use info_label::InfoLabel;
 pub use input_appearance::InputAppearance;
 pub use label::{Label, LabelSize, LabelWeight};

@@ -39,6 +39,28 @@ pub const CORE_ICONS: &[&str] = &[
     "calendar",
 ];
 
+/// 图标样式。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum IconStyle {
+    /// 线性图标，可用 `text_color` 着色。
+    #[default]
+    Regular,
+    /// 实心图标，可用 `text_color` 着色。
+    Filled,
+    /// 彩色插画图标，保留自身颜色，不参与着色。
+    Color,
+}
+
+impl IconStyle {
+    const fn code(self) -> u8 {
+        match self {
+            IconStyle::Regular => 0,
+            IconStyle::Filled => 1,
+            IconStyle::Color => 2,
+        }
+    }
+}
+
 /// Fluent 图标名称。
 ///
 /// 已嵌入的图标同时提供 CamelCase 关联常量（如 `IconName::Checkmark`）；
@@ -66,11 +88,23 @@ impl IconName {
 
     /// 取最接近请求尺寸/样式的 SVG 数据。
     ///
-    /// 优先精确尺寸与样式，其次同尺寸的另一种样式，再按尺寸距离回退。
-    pub fn asset(self, size: f32, filled: bool) -> Option<&'static [u8]> {
+    /// 优先精确尺寸与样式，其次同尺寸的其他样式，再按尺寸距离回退。
+    pub fn asset_style(self, size: f32, style: IconStyle) -> Option<&'static [u8]> {
         let entries = icon_entry(self.0)?;
         let requested = size.round().clamp(1.0, u16::MAX as f32) as u16;
-        pick_asset(entries, requested, filled)
+        pick_asset(entries, requested, style.code())
+    }
+
+    /// 便捷方法：regular / filled。
+    pub fn asset(self, size: f32, filled: bool) -> Option<&'static [u8]> {
+        self.asset_style(
+            size,
+            if filled {
+                IconStyle::Filled
+            } else {
+                IconStyle::Regular
+            },
+        )
     }
 }
 
@@ -83,27 +117,27 @@ fn icon_entry(name: &str) -> Option<IconAssets> {
         .map(|index| ICONS[index].1)
 }
 
-fn pick_asset(entries: IconAssets, requested: u16, filled: bool) -> Option<&'static [u8]> {
+fn pick_asset(entries: IconAssets, requested: u16, style: u8) -> Option<&'static [u8]> {
     if let Some((_, _, data)) = entries
         .iter()
-        .find(|(size, style, _)| *size == requested && *style == filled)
+        .find(|(size, entry_style, _)| *size == requested && *entry_style == style)
     {
         return Some(data);
     }
     if let Some((_, _, data)) = entries
         .iter()
-        .find(|(size, style, _)| *size == requested && *style != filled)
+        .find(|(size, entry_style, _)| *size == requested && *entry_style != style)
     {
         return Some(data);
     }
     let mut best_same_style: Option<(u16, &'static [u8])> = None;
     let mut best_any: Option<(u16, &'static [u8])> = None;
-    for (size, style, data) in entries {
+    for (size, entry_style, data) in entries {
         let distance = size.abs_diff(requested);
         if best_any.is_none_or(|(best, _)| distance <= best) {
             best_any = Some((distance, data));
         }
-        if *style == filled && best_same_style.is_none_or(|(best, _)| distance <= best) {
+        if *entry_style == style && best_same_style.is_none_or(|(best, _)| distance <= best) {
             best_same_style = Some((distance, data));
         }
     }
@@ -142,6 +176,11 @@ mod tests {
     fn full_set_includes_non_core_icons() {
         assert!(IconName::names().count() >= 3000);
         assert!(IconName::Add.asset(20.0, false).is_some());
+        assert!(
+            IconName::Checkmark
+                .asset_style(20.0, IconStyle::Color)
+                .is_some()
+        );
     }
 
     #[test]
