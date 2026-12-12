@@ -1492,6 +1492,7 @@ dependencies = [
  "fluent-icons",
  "fluent-tokens",
  "gpui-fast",
+ "web-time",
 ]
 
 [[package]]

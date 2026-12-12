@@ -200,7 +200,7 @@ struct CarouselState {
     drag_start_x: Option<f32>,
     drag_offset: f32,
     drag_last_x: f32,
-    drag_last_at: Option<std::time::Instant>,
+    drag_last_at: Option<crate::Instant>,
     drag_velocity: f32,
 }
 
@@ -328,7 +328,7 @@ impl CarouselState {
         cx.notify();
     }
 
-    fn begin_drag(&mut self, x: f32, now: std::time::Instant) {
+    fn begin_drag(&mut self, x: f32, now: crate::Instant) {
         self.drag_start_x = Some(x);
         self.drag_offset = 0.0;
         self.drag_last_x = x;
@@ -336,7 +336,7 @@ impl CarouselState {
         self.drag_velocity = 0.0;
     }
 
-    fn update_drag(&mut self, x: f32, width: f32, now: std::time::Instant) -> bool {
+    fn update_drag(&mut self, x: f32, width: f32, now: crate::Instant) -> bool {
         let Some(start) = self.drag_start_x else {
             return false;
         };

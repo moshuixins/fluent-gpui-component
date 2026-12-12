@@ -116,6 +116,7 @@ impl RenderOnce for Link {
         let disabled = self.disabled;
 
         let mut link = BaseLink::new(self.id)
+            .accessibility_label(self.text.clone())
             .disabled(disabled)
             .style_with(move |s| {
                 s.text.color = Some(color.hsla());

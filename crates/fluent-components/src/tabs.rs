@@ -335,6 +335,7 @@ impl RenderOnce for Tabs {
                     )
                 };
 
+                let tab_label = label.clone();
                 let label_el = div()
                     .font_family(family)
                     .text_size(px(metrics.size()))
@@ -348,6 +349,7 @@ impl RenderOnce for Tabs {
                     .child(label);
 
                 let mut tab = BaseTab::new(element_id)
+                    .accessibility_label(tab_label)
                     .selected(is_selected)
                     .set_position(index + 1, 0)
                     .when_some(handler, |this, handler| {

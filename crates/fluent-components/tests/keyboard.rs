@@ -27,13 +27,13 @@ use fluent_components::{
     DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
     ListGroup, ListItem, Menu, MenuGrid, MenuGridCell, MenuGridGroup, MenuGridItem, MenuGridRow, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
     TimePicker,
-    ListSelectionMode,
+    Link, ListSelectionMode,
     Overflow,
     OverflowAxis, OverflowChange, OverflowDirection, OverflowHandle, OverflowItem, Rating, RatingDisplay, Select, Table, TableColumn, TableRow, TableSort,
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
-    Switch, TextInput, TextInputType, ToastHost, ToastOptions, Toolbar, ToolbarButton, ToolbarGroup, ToolbarRadioButton, ToolbarSize, ToolbarToggleButton, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
+    Switch, Tabs, TextInput, TextInputType, ToastHost, ToastOptions, Toolbar, ToolbarButton, ToolbarGroup, ToolbarRadioButton, ToolbarSize, ToolbarToggleButton, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, InteractiveElement as _, IntoElement, KeyUpEvent,
@@ -6047,6 +6047,49 @@ fn text_input_text_type_clears_masking(cx: &mut TestAppContext) {
         state.read_with(cx, |state, _| state.value()),
         gpui::SharedString::from("secret")
     );
+}
+
+// ---------------------------------------------------------------------------
+// 无障碍:核心控件的名称与角色进入 a11y tree
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn core_controls_expose_accessible_names(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct A11yHarness;
+        impl Render for A11yHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(Button::new("a11y-button").label("Save"))
+                    .child(
+                        Checkbox::new("a11y-checkbox")
+                            .checked(Checked::Checked)
+                            .label("Agree"),
+                    )
+                    .child(Switch::new("a11y-switch").checked(true).label("Wi-Fi"))
+                    .child(Link::new("a11y-link", "Docs"))
+                    .child(Slider::new("a11y-slider").value(50.0).aria_label("Volume"))
+                    .child(Tabs::new("a11y-tabs").tab("Home").tab("Settings"))
+                    .child(Menu::new("a11y-menu").action("New file", |_, _, _| {}))
+            }
+        }
+        Root::new(cx.new(|_| A11yHarness), window, cx)
+    });
+
+    cx.simulate_accessibility_activation();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree is captured");
+    for name in ["Save", "Agree", "Wi-Fi", "Docs", "Volume", "Home", "Settings", "New file"] {
+        assert!(json.contains(name), "accessible name {name} missing: {json}");
+    }
+    for role in ["Button", "CheckBox", "Switch", "Link", "Slider", "Tab", "MenuItem"] {
+        assert!(json.contains(role), "role {role} missing: {json}");
+    }
 }
 
 // ---------------------------------------------------------------------------

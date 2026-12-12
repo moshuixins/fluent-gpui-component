@@ -16,6 +16,9 @@ fluent-base = { workspace = true }
 fluent-icons = { workspace = true }
 gpui = { workspace = true }
 
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-time = "1"
+
 [dev-dependencies]
 # 键盘与焦点行为需要 GPUI 的测试运行时才能模拟真实按键。
 gpui = { workspace = true, features = ["test-support"] }

@@ -141,7 +141,7 @@ struct ToastEntry {
     /// 自动消失的剩余时间;`None` 表示常驻。
     remaining: Option<Duration>,
     /// 当前计时器的截止时刻(仅计时运行时存在)。
-    deadline: Option<std::time::Instant>,
+    deadline: Option<crate::Instant>,
     /// 鼠标是否悬停在 toast 上(暂停自动消失)。
     paused: bool,
     /// 每次暂停/恢复/关闭都递增,用于作废旧计时器。

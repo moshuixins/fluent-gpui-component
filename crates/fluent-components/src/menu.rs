@@ -447,6 +447,7 @@ impl Menu {
 
         let mut button = BaseButton::new(id)
             .group(group.clone())
+            .accessibility_label(item.label.clone())
             .role(role)
             .aria_selected(checked)
             .disabled(disabled)

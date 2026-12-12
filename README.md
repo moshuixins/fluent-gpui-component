@@ -498,6 +498,29 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 # 图标默认全部可用;最终二进制只保留代码实际引用到的图标。
 ```
 
+## 平台与测试
+
+**WebAssembly:** `fluent-tokens` / `fluent-base` / `fluent-components` /
+`fluent-icons` 均可编译到 `wasm32-unknown-unknown`:
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo check -p fluent-components --target wasm32-unknown-unknown
+```
+
+动画/拖拽计时使用与 `BackgroundExecutor::now()` 相同的 `Instant`(wasm 下为
+`web_time::Instant`)。gallery 的 web 构建还受上游 `wasm_thread` 影响,需要
+nightly 或 `RUSTC_BOOTSTRAP=1`。
+
+**无障碍:** 组件输出 Fluent 对应的 role / aria-label / aria-selected /
+aria-expanded / aria-disabled / aria-checked 语义;Tab 序、焦点环、焦点陷阱、
+Esc/遮罩关闭与高对比主题由组件或 gpui-base 提供。`tests/keyboard.rs` 通过
+`debug_a11y_tree_json()` 检查名称与角色,覆盖日历、表单和核心控件。
+
+**集成测试:** 116 个 `#[gpui::test]` 使用 `VisualTestContext` 模拟真实按键、
+点击、焦点与 a11y 激活,覆盖键盘导航、浮层、动画时序和状态写回。截图/像素
+回归依赖 gpui 的 `VisualTestAppContext`(macOS 真实渲染),Windows 上不运行。
+
 ## 状态
 
 已实现并通过编译与视觉验证:
@@ -510,7 +533,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`NavDrawer`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Icon`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 115 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 116 个集成测试覆盖。
 
 ### 已知限制
 

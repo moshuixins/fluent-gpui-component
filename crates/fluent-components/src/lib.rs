@@ -3,6 +3,14 @@
 //! Fluent 2 的视觉层。每个组件由 `fluent-base` 提供行为,这里只叠加 Fluent
 //! 的外观规则(变体、尺寸、状态色、焦点环)。
 
+// gpui-fast uses `web_time::Instant` on wasm and `std::time::Instant` on
+// native. Components that measure animation/drag time must use the same type
+// as `BackgroundExecutor::now()`.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use std::time::Instant;
+#[cfg(target_family = "wasm")]
+pub(crate) use web_time::Instant;
+
 pub mod accordion;
 pub mod avatar;
 pub mod avatar_group;

@@ -279,6 +279,7 @@ pub(crate) fn option_row(
             format!("option-{index}").into(),
         ))
         .role(Role::ListBoxOption)
+        .aria_label(option.label.clone())
         .aria_selected(selected)
         .when(active, |this| this.aria_active_descendant())
         .flex()

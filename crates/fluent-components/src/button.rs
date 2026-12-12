@@ -101,7 +101,7 @@ struct ButtonInteraction {
     /// 本次过渡起点。
     from: f32,
     target: f32,
-    started: std::time::Instant,
+    started: crate::Instant,
 }
 
 impl Default for ButtonInteraction {
@@ -112,7 +112,7 @@ impl Default for ButtonInteraction {
             value: 0.0,
             from: 0.0,
             target: 0.0,
-            started: std::time::Instant::now(),
+            started: crate::Instant::now(),
         }
     }
 }
@@ -128,7 +128,7 @@ fn interaction_target(hovered: bool, pressed: bool) -> f32 {
 }
 
 /// 按 Fluent 的 100ms `curveEasyEase` 计算当前值。
-fn color_transition(state: &ButtonInteraction, now: std::time::Instant) -> f32 {
+fn color_transition(state: &ButtonInteraction, now: crate::Instant) -> f32 {
     let total = Duration::Faster.ms() as f32 / 1000.0;
     let elapsed = now.saturating_duration_since(state.started).as_secs_f32();
     if total <= 0.0 || elapsed >= total {
@@ -680,10 +680,14 @@ impl RenderOnce for Button {
 
         let button_id = self.id.clone();
         let tooltip = self.tooltip.clone();
+        // Fluent derives the accessible name from visible label content.
+        // gpui-base needs it explicitly; aria_label still wins for icon-only
+        // buttons and overrides.
+        let a11y_label = self.aria_label.clone().or_else(|| {
+            (!self.label.is_empty()).then(|| self.label.clone())
+        });
         let mut button = BaseButton::new(button_id.clone())
-            .when_some(self.aria_label.clone(), |this, label| {
-                this.accessibility_label(label)
-            })
+            .when_some(a11y_label, |this, label| this.accessibility_label(label))
             // disabledFocusable:交给 gpui-base 时不算 disabled,这样仍可 Tab 聚焦;
             // 点击/hover/active 都不挂,视觉用禁用色。
             .disabled(base_disabled)
