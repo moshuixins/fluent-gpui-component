@@ -21,14 +21,12 @@
     <script type="module">
       import init from './gallery.js';
       const wasmUrl = new URL('./gallery_bg.wasm', import.meta.url);
+      let moduleOrPath = wasmUrl;
       try {
-        const head = await fetch(wasmUrl, { method: 'HEAD', cache: 'no-cache' });
-        const tag = head.headers.get('etag') || head.headers.get('last-modified');
-        if (tag) {
-          wasmUrl.searchParams.set('v', tag.replace(/[^a-zA-Z0-9]/g, '').slice(-16));
-        }
+        const response = await fetch(wasmUrl, { cache: 'no-cache' });
+        if (response.ok) moduleOrPath = response;
       } catch {}
-      await init({ module_or_path: wasmUrl });
+      await init({ module_or_path: moduleOrPath });
       document.getElementById('boot')?.remove();
     </script>
   </body>
