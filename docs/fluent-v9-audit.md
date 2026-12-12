@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 78 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 80 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -107,7 +107,7 @@
 | `CounterBadge` | ✅ | count、overflowCount、showZero、dot、appearance/color/shape/size | 同上 | 无 | 无 |
 | `PresenceBadge` | ✅ | 7 状态、6 尺寸 | 状态色 + 背景描边环 | 无 | 图标为字形 |
 | `Card` | ✅ | appearance 四档、size、floating、selected、horizontal、onClick | 圆角 2/4/6、shadow4/8、outline | hover/pressed | 无 |
-| `CardHeader` / `CardPreview` / `CardFooter` | ✅ | image/imageSize/header/description/action;preview children;footer children/action | 12px gap、32px 默认图像、贴边预览 | 无 | CardHeader 用 flex 两行文字近似网格 |
+| `CardHeader` / `CardPreview` / `CardFooter` | ✅ | image/imageSize/header/description/action;preview children;footer children/action | 三列语义:图片固定列(右 margin 12)+ 文字列 1fr(标题/说明两行、行距 0)+ action 固定列(左 margin 12),垂直居中;32px 默认图像;贴边预览 | 无 | 无 |
 | `Progress` | ✅ | value/max、thickness、shape、color、indeterminate | 轨道/填充、palette 状态色 | indeterminate 3s 滑动 | 渐变模拟 CSS,无 transform |
 | `Spinner` | ✅ | 8 尺寸、stroke 2/3/4、label、labelPosition | 整环 + 弧段 | 1.5s 旋转、弧长往返 | canvas 绘制,非 SVG |
 | `Skeleton` | ✅ | animation wave/pulse、appearance opaque/translucent、shape、size | stencil 色、圆角 | 3s/1s 循环 | 扫光用渐变近似,CSS 能力限制 |
@@ -136,6 +136,7 @@
 | 无 `inert` | Carousel 不可见页、关闭中的 Popover | 只能视觉隐藏;无可访问性移除 | 否 |
 | 无 `aria-live` | Calendar、Carousel announcement | 通过 `aria-label` 与回调替代,不做读屏播报 | 否 |
 | 无 tooltip 受控/定位 API | Tooltip | hover 驱动、自动上下方定位、showDelay 可配;不暴露 visible/onVisibleChange/hideDelay/positioning | 否 |
+| gpui `GridTemplate` 仅支持等宽 `repeat` | CardHeader | 无法表达 `min-content 1fr min-content`;用列语义等价的三列 flex(图片固定列 + 文字列 1fr + action 固定列,12px margin,行距 0) | 否(视觉等价) |
 | 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
 | 无图标组件 | Tooltip/菜单/Field/InfoLabel/Avatar 等 | 使用 ✓、●、▾、⋯、⌕、ⓘ 等字形 | 否 |
 | gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |
@@ -155,5 +156,4 @@
 | `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |
 | `RatingDisplay` | 半星为字形近似 | 图标集缺失 |
 | `AvatarGroup` | pie 布局按 stack 近似 | 需真实扇形叠放算法 |
-| `CardHeader` | 用 flex 两行近似 Fluent 三列 grid | 可用 gpui grid |
 | `Popover` | 非受控退场已支持淡出,但无位移;关闭期间无 inert | 平台限制 |

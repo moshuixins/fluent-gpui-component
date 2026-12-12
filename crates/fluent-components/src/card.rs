@@ -283,8 +283,11 @@ impl RenderOnce for Card {
 
 /// 卡片头部(`CardHeader`):可选图片、标题、说明和右侧动作。
 ///
-/// 有说明时 Fluent 用三列网格(图片跨两行、标题/说明在中间、动作跨两行);
-/// gpui 下用等效的两行文字列实现,间距 12。
+/// 有说明时 Fluent 用三列网格(`min-content 1fr min-content`):图片跨两行、
+/// 标题/说明在中间列、动作跨两行。gpui 的 `GridTemplate` 只支持等宽
+/// `repeat`,无法表达混合轨道,因此这里用列语义等价的三列 flex 实现:
+/// 图片固定列 + 文字列(`flex: 1`)+ action 固定列;间距使用 Fluent 的
+/// 12px margin(图片右、action 左),行距为 0,整体垂直居中。
 #[derive(IntoElement)]
 pub struct CardHeader {
     image: Option<AnyElement>,
@@ -343,30 +346,42 @@ impl RenderOnce for CardHeader {
         let header_style = TextRole::Body1Strong.style();
         let description_style = TextRole::Caption1.style();
         let radius = theme.radius(Radius::Medium);
-        let mut root = div().flex().items_center().style_with(|s| {
-            s.gap = gap_refinement(12.0, 0.0);
-            s.size.width = Some(gpui::relative(1.0).into());
-        });
+        let mut root = div()
+            .debug_selector(|| "card-header".into())
+            .flex()
+            .items_center()
+            .style_with(|s| s.size.width = Some(gpui::relative(1.0).into()));
+        // 第 1 列:图片。Fluent 用 marginRight: 12 拉开与文字列的距离。
         if let Some(image) = self.image {
             let size = self.image_size;
             root = root.child(
                 div()
+                    .debug_selector(|| "card-header-image".into())
                     .flex_none()
                     .overflow_hidden()
                     .style_with(move |s| {
                         s.size.width = Some(px(size).into());
                         s.size.height = Some(px(size).into());
                         s.corner_radii = corners_refinement(radius);
+                        s.margin.right = Some(px(12.0).into());
                     })
                     .child(image),
             );
         }
-        let mut text = div().flex().flex_col().flex_1().style_with(|s| {
-            s.gap = gap_refinement(0.0, 2.0);
-        });
+        // 第 2 列:文字列。对应 grid 的 1fr 轨道,标题/说明各占一行,
+        // Fluent 网格没有额外行间距。
+        let mut text = div()
+            .debug_selector(|| "card-header-text".into())
+            .flex()
+            .flex_col()
+            .flex_1()
+            .style_with(|s| {
+                s.min_size.width = Some(px(0.0).into());
+            });
         if let Some(header) = self.header {
             text = text.child(
                 div()
+                    .debug_selector(|| "card-header-title".into())
                     .font_family(theme.font_family)
                     .text_size(px(header_style.size()))
                     .line_height(px(header_style.line_height()))
@@ -380,6 +395,7 @@ impl RenderOnce for CardHeader {
         if let Some(description) = self.description {
             text = text.child(
                 div()
+                    .debug_selector(|| "card-header-description".into())
                     .font_family(theme.font_family)
                     .text_size(px(description_style.size()))
                     .line_height(px(description_style.line_height()))
@@ -388,8 +404,17 @@ impl RenderOnce for CardHeader {
             );
         }
         root = root.child(text);
+        // 第 3 列:action。Fluent 用 marginLeft: 12 与文字列分隔。
         if let Some(action) = self.action {
-            root = root.child(div().flex_none().child(action));
+            root = root.child(
+                div()
+                    .debug_selector(|| "card-header-action".into())
+                    .flex_none()
+                    .style_with(|s| {
+                        s.margin.left = Some(px(12.0).into());
+                    })
+                    .child(action),
+            );
         }
         root
     }

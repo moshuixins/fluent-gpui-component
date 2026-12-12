@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
     Accordion, AccordionItem, AlertDialog, Avatar, AvatarGroup, AvatarSize, Breadcrumb,
-    BreadcrumbItem, Button,
+    BreadcrumbItem, Button, CardHeader,
     Checkbox,
     ColorPicker, ColorSwatchSize, SwatchPicker,
     Checked, Combobox, Dialog, Drawer, DrawerPosition, FluentTooltip, TooltipAppearance,
@@ -4481,5 +4481,143 @@ fn toast_stack_height_animates(cx: &mut TestAppContext) {
     assert!(
         (back - one).abs() < 2.0,
         "the stack returns to one toast height: {back} vs {one}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// CardHeader:Fluent 三列布局(图片 / 文字列 / action)
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn card_header_lays_out_image_text_and_action_columns(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct HeaderHarness;
+        impl Render for HeaderHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    div()
+                        .style_with(|s| s.size.width = Some(px(400.0).into()))
+                        .child(
+                            CardHeader::new()
+                                .image(div().child("IMG"))
+                                .image_size(40.0)
+                                .header("Photos")
+                                .description("Sep 12, 2026")
+                                .action(Button::new("card-header-open").label("Open")),
+                        ),
+                )
+            }
+        }
+        Root::new(cx.new(|_| HeaderHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let image = cx
+        .debug_bounds("card-header-image")
+        .expect("image column");
+    let text = cx
+        .debug_bounds("card-header-text")
+        .expect("text column");
+    let title = cx
+        .debug_bounds("card-header-title")
+        .expect("title row");
+    let description = cx
+        .debug_bounds("card-header-description")
+        .expect("description row");
+    let action = cx
+        .debug_bounds("card-header-action")
+        .expect("action column");
+
+    let right = |bounds: gpui::Bounds<gpui::Pixels>| {
+        bounds.origin.x.as_f32() + bounds.size.width.as_f32()
+    };
+    let bottom = |bounds: gpui::Bounds<gpui::Pixels>| {
+        bounds.origin.y.as_f32() + bounds.size.height.as_f32()
+    };
+    assert!(
+        (image.size.width.as_f32() - 40.0).abs() < 0.5
+            && (image.size.height.as_f32() - 40.0).abs() < 0.5,
+        "image keeps the configured 40px square"
+    );
+    assert!(
+        (text.origin.x.as_f32() - right(image) - 12.0).abs() < 0.5,
+        "image column has Fluent's 12px right margin"
+    );
+    assert!(
+        (action.origin.x.as_f32() - right(text) - 12.0).abs() < 0.5,
+        "action column has Fluent's 12px left margin"
+    );
+    assert!(
+        (title.origin.y.as_f32() - text.origin.y.as_f32()).abs() < 0.5
+            && (text.origin.y.as_f32() + text.size.height.as_f32()
+                - bottom(description))
+                .abs()
+                < 0.5,
+        "title and description fill the two text rows"
+    );
+    assert!(
+        (description.origin.y.as_f32() - bottom(title)).abs() < 0.5,
+        "Fluent grid has no extra row gap between title and description"
+    );
+    let center_y = |bounds: gpui::Bounds<gpui::Pixels>| {
+        bounds.origin.y.as_f32() + bounds.size.height.as_f32() / 2.0
+    };
+    assert!(
+        (center_y(image) - center_y(action)).abs() < 0.5
+            && (center_y(text) - center_y(action)).abs() < 0.5,
+        "image, text and action are vertically centered"
+    );
+}
+
+#[gpui::test]
+fn card_header_without_description_keeps_text_flexible(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct HeaderHarness;
+        impl Render for HeaderHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    div()
+                        .style_with(|s| s.size.width = Some(px(400.0).into()))
+                        .child(
+                            CardHeader::new()
+                                .header("Photos")
+                                .action(Button::new("card-header-open").label("Open")),
+                        ),
+                )
+            }
+        }
+        Root::new(cx.new(|_| HeaderHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("card-header-description").is_none(),
+        "no description row without a description"
+    );
+    let text = cx
+        .debug_bounds("card-header-text")
+        .expect("text column");
+    let action = cx
+        .debug_bounds("card-header-action")
+        .expect("action column");
+    let title = cx
+        .debug_bounds("card-header-title")
+        .expect("title row");
+    assert!(
+        (action.origin.x.as_f32()
+            - (text.origin.x.as_f32() + text.size.width.as_f32())
+            - 12.0)
+            .abs()
+            < 0.5,
+        "action keeps its 12px left margin"
+    );
+    let center_y = |bounds: gpui::Bounds<gpui::Pixels>| {
+        bounds.origin.y.as_f32() + bounds.size.height.as_f32() / 2.0
+    };
+    assert!(
+        (center_y(title) - center_y(action)).abs() < 0.5,
+        "single-line header and action are centered together"
     );
 }
