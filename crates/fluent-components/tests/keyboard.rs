@@ -22,7 +22,7 @@ use fluent_components::{
     TooltipExt, TooltipOptions,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    Calendar, CalendarDate, CalendarLayout, CalendarView, Carousel, DatePickerAlign,
+    Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarView, Carousel, DatePickerAlign,
     DatePickerPosition,
     DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
     ListItem, Menu, MenuGrid, MenuGridGroup, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
@@ -2782,7 +2782,10 @@ fn calendar_side_by_side_renders_both_pickers_and_divider(cx: &mut TestAppContex
         "side-by-side shows the month picker without a view change"
     );
     assert!(cx.debug_bounds("calendar-divider").is_some());
-    assert!(cx.debug_bounds("calendar-today").is_some());
+    assert!(
+        cx.debug_bounds("calendar-today").is_some()
+            || cx.debug_bounds("calendar-today-disabled").is_some()
+    );
 
     // header 在 side-by-side 下不再切换到 month-only/year 视图。
     let header = cx.debug_bounds("calendar-header").expect("header");
@@ -4013,5 +4016,172 @@ fn menu_submenu_hover_can_be_disabled(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("menu-submenu").is_some(),
         "clicking still opens the submenu"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Calendar:formatters 覆盖与 goToToday 禁用态
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn calendar_formatters_override_header_and_day_labels(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct FormatterHarness;
+        impl Render for FormatterHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    Calendar::new("calendar-formatter-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_displayed_date(calendar_date(2026, 12, 12))
+                        .default_value(calendar_date(2026, 12, 12))
+                        .formatters(
+                            CalendarFormatters::new()
+                                .format_month_year(|date, _| {
+                                    format!("MY-{}-{}", date.year(), date.month()).into()
+                                })
+                                .format_month_day_year(|date, _| {
+                                    format!(
+                                        "MDY-{}-{}-{}",
+                                        date.year(),
+                                        date.month(),
+                                        date.day()
+                                    )
+                                    .into()
+                                }),
+                        ),
+                )
+            }
+        }
+        Root::new(cx.new(|_| FormatterHarness), window, cx)
+    });
+
+    cx.simulate_accessibility_activation();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree is captured");
+    assert!(
+        json.contains("MY-2026-12"),
+        "formatMonthYear drives the day grid label: {json}"
+    );
+    assert!(
+        json.contains("MDY-2026-12-12"),
+        "formatMonthDayYear drives day cell labels: {json}"
+    );
+}
+
+#[gpui::test]
+fn calendar_go_to_today_is_disabled_when_today_is_displayed(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct TodayDisabledHarness {
+            selections: Rc<RefCell<Vec<CalendarDate>>>,
+        }
+        impl Render for TodayDisabledHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let selections = self.selections.clone();
+                div().size_full().child(
+                    Calendar::new("calendar-today-disabled-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_displayed_date(calendar_date(2026, 12, 10))
+                        .default_value(calendar_date(2026, 11, 15))
+                        .on_select_date(move |date, _, _, _| {
+                            selections.borrow_mut().push(date);
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| TodayDisabledHarness {
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.update(|window, cx| window.focused(cx)).is_none(),
+        "nothing is focused before clicking"
+    );
+
+    assert!(
+        cx.debug_bounds("calendar-today").is_none(),
+        "the enabled selector is absent while disabled"
+    );
+    let today = cx
+        .debug_bounds("calendar-today-disabled")
+        .expect("the disabled button is still laid out");
+    cx.simulate_click(today.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.update(|window, cx| window.focused(cx)).is_none(),
+        "a disabled Go to today is not focusable"
+    );
+    assert!(
+        selections.borrow().is_empty(),
+        "clicking a disabled Go to today does not select or navigate"
+    );
+}
+
+#[gpui::test]
+fn calendar_go_to_today_navigates_without_selecting(cx: &mut TestAppContext) {
+    cx.update(init);
+    let navigations = Rc::new(RefCell::new(Vec::new()));
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let navigations_for_view = navigations.clone();
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct TodayNavigateHarness {
+            navigations: Rc<RefCell<Vec<CalendarDate>>>,
+            selections: Rc<RefCell<Vec<CalendarDate>>>,
+        }
+        impl Render for TodayNavigateHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let navigations = self.navigations.clone();
+                let selections = self.selections.clone();
+                div().size_full().child(
+                    Calendar::new("calendar-today-navigate-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_displayed_date(calendar_date(2026, 11, 1))
+                        .default_value(calendar_date(2026, 11, 15))
+                        .on_navigate_date(move |date, _, _| {
+                            navigations.borrow_mut().push(date);
+                        })
+                        .on_select_date(move |date, _, _, _| {
+                            selections.borrow_mut().push(date);
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| TodayNavigateHarness {
+            navigations: navigations_for_view,
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let today = cx.debug_bounds("calendar-today").expect("today button");
+    cx.simulate_click(today.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    assert_eq!(
+        &*navigations.borrow(),
+        &[calendar_date(2026, 12, 1)],
+        "Go to today navigates to today's month"
+    );
+    assert!(
+        selections.borrow().is_empty(),
+        "Go to today does not change the selected value"
+    );
+    assert!(
+        cx.update(|window, cx| window.focused(cx)).is_some(),
+        "an enabled Go to today takes focus"
+    );
+    assert!(
+        cx.debug_bounds("calendar-day-2026-12-12").is_some(),
+        "today's cell is rendered after navigation"
     );
 }

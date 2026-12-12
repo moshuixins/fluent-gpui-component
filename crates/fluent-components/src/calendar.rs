@@ -15,6 +15,7 @@
 //! | `highlight_current_month` / `highlight_selected_month` | 月份选择器强调 |
 //! | `today` / `show_go_to_today` / `show_close_button` | 今天与底部/关闭按钮 |
 //! | `all_focusable` | 禁用日期/月份/年份格子也进入 Tab 序 |
+//! | `strings` / `formatters` | 本地化文案;`formatDay` / `formatMonth` / `formatYear` / `formatMonthDayYear` / `formatMonthYear` 覆盖 |
 //! | `on_select_date` / `on_navigate_date` / `on_view_change` / `on_dismiss` | 回调 |
 //!
 //! 布局按 Fluent 的紧凑尺寸走:面板 padding 12、日格子 28×28(内部按钮
@@ -33,7 +34,7 @@ use fluent_tokens::{Color, Radius};
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
-    Window, div, px,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -220,6 +221,114 @@ impl CalendarStrings {
 impl std::fmt::Display for CalendarDate {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
+    }
+}
+
+/// 日期格式化回调。对应 Fluent Calendar 的 `dateTimeFormatter`(`DateFormatting`)。
+///
+/// 默认实现使用 [`CalendarStrings`];只需覆盖需要的项:
+/// ```ignore
+/// Calendar::new("cal").formatters(
+///     CalendarFormatters::new()
+///         .format_month_day_year(|date, _| format!("{}/{}/{}", date.year(), date.month(), date.day()).into()),
+/// )
+/// ```
+type DateFormatter = Rc<dyn Fn(CalendarDate) -> SharedString>;
+type DateStringsFormatter = Rc<dyn Fn(CalendarDate, &CalendarStrings) -> SharedString>;
+
+#[derive(Clone)]
+pub struct CalendarFormatters {
+    format_day: DateFormatter,
+    format_month: DateStringsFormatter,
+    format_year: DateFormatter,
+    format_month_day_year: DateStringsFormatter,
+    format_month_year: DateStringsFormatter,
+}
+
+impl Default for CalendarFormatters {
+    fn default() -> Self {
+        Self {
+            format_day: Rc::new(|date| date.day().to_string().into()),
+            format_month: Rc::new(|date, strings| strings.month(date.month()).clone()),
+            format_year: Rc::new(|date| date.year().to_string().into()),
+            format_month_day_year: Rc::new(|date, strings| {
+                strings.format_long(date).into()
+            }),
+            format_month_year: Rc::new(|date, strings| {
+                format!("{} {}", strings.month(date.month()), date.year()).into()
+            }),
+        }
+    }
+}
+
+impl CalendarFormatters {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 日格显示的数字/文本(`formatDay`)。
+    pub fn format_day(
+        mut self,
+        formatter: impl Fn(CalendarDate) -> SharedString + 'static,
+    ) -> Self {
+        self.format_day = Rc::new(formatter);
+        self
+    }
+
+    /// 月份格的读屏名称(`formatMonth`)。
+    pub fn format_month(
+        mut self,
+        formatter: impl Fn(CalendarDate, &CalendarStrings) -> SharedString + 'static,
+    ) -> Self {
+        self.format_month = Rc::new(formatter);
+        self
+    }
+
+    /// 年份格与月份视图标题(`formatYear`)。
+    pub fn format_year(
+        mut self,
+        formatter: impl Fn(CalendarDate) -> SharedString + 'static,
+    ) -> Self {
+        self.format_year = Rc::new(formatter);
+        self
+    }
+
+    /// 日格的读屏名称(`formatMonthDayYear`)。
+    pub fn format_month_day_year(
+        mut self,
+        formatter: impl Fn(CalendarDate, &CalendarStrings) -> SharedString + 'static,
+    ) -> Self {
+        self.format_month_day_year = Rc::new(formatter);
+        self
+    }
+
+    /// 日视图标题与日/月网格的读屏名称(`formatMonthYear`)。
+    pub fn format_month_year(
+        mut self,
+        formatter: impl Fn(CalendarDate, &CalendarStrings) -> SharedString + 'static,
+    ) -> Self {
+        self.format_month_year = Rc::new(formatter);
+        self
+    }
+
+    fn day(&self, date: CalendarDate) -> SharedString {
+        (self.format_day)(date)
+    }
+
+    fn month(&self, date: CalendarDate, strings: &CalendarStrings) -> SharedString {
+        (self.format_month)(date, strings)
+    }
+
+    fn year(&self, date: CalendarDate) -> SharedString {
+        (self.format_year)(date)
+    }
+
+    fn month_day_year(&self, date: CalendarDate, strings: &CalendarStrings) -> SharedString {
+        (self.format_month_day_year)(date, strings)
+    }
+
+    fn month_year(&self, date: CalendarDate, strings: &CalendarStrings) -> SharedString {
+        (self.format_month_year)(date, strings)
     }
 }
 
@@ -413,6 +522,7 @@ struct CalendarCtx {
     work_week_days: Rc<Vec<DayOfWeek>>,
     all_focusable: bool,
     strings: CalendarStrings,
+    formatters: CalendarFormatters,
     on_select: Option<SelectHandler>,
     on_navigate: Option<NavigateHandler>,
     on_view_change: Option<ViewChangeHandler>,
@@ -854,6 +964,7 @@ pub struct Calendar {
     month_picker_visible: bool,
     all_focusable: bool,
     strings: CalendarStrings,
+    formatters: CalendarFormatters,
     highlight_current_month: bool,
     highlight_selected_month: bool,
     aria_label: Option<SharedString>,
@@ -895,6 +1006,7 @@ impl Calendar {
             month_picker_visible: true,
             all_focusable: false,
             strings: CalendarStrings::default(),
+            formatters: CalendarFormatters::default(),
             highlight_current_month: false,
             highlight_selected_month: false,
             aria_label: None,
@@ -1016,6 +1128,12 @@ impl Calendar {
     /// 本地化文案(`strings`)。
     pub fn strings(mut self, strings: CalendarStrings) -> Self {
         self.strings = strings;
+        self
+    }
+
+    /// 日期格式化覆盖(`dateTimeFormatter` / `formatters`)。
+    pub fn formatters(mut self, formatters: CalendarFormatters) -> Self {
+        self.formatters = formatters;
         self
     }
 
@@ -1155,6 +1273,7 @@ impl RenderOnce for Calendar {
             work_week_days: Rc::new(self.work_week_days.clone()),
             all_focusable: self.all_focusable,
             strings: self.strings.clone(),
+            formatters: self.formatters.clone(),
             on_select: self.on_select_date.clone(),
             on_navigate: self.on_navigate_date.clone(),
             on_view_change: self.on_view_change.clone(),
@@ -1182,12 +1301,19 @@ impl RenderOnce for Calendar {
         let close_focus = focus_handle("close", window, cx);
         let today_focus = focus_handle("today", window, cx);
 
-        let heading = match view {
-            CalendarView::Day => format!("{} {}", ctx.strings.month(displayed.month), displayed.year),
-            CalendarView::Month => format!("{}", displayed.year),
+        let heading: SharedString = match view {
+            CalendarView::Day => ctx.formatters.month_year(displayed, &ctx.strings),
+            CalendarView::Month => ctx.formatters.year(displayed),
             CalendarView::Year => {
                 let base = year_base(displayed.year);
-                format!("{base} - {}", base + 11)
+                let start = CalendarDate::new(base, 1, 1).unwrap_or(displayed);
+                let end = CalendarDate::new(base + 11, 1, 1).unwrap_or(displayed);
+                format!(
+                    "{} - {}",
+                    ctx.formatters.year(start),
+                    ctx.formatters.year(end)
+                )
+                .into()
             }
         };
         let layout = self.layout;
@@ -1304,7 +1430,7 @@ impl RenderOnce for Calendar {
             .items_center()
             .child(header_label(
                 &format!("{}-calendar-header", self.id),
-                heading.into(),
+                heading,
                 header_focus,
                 &theme,
                 header_clickable,
@@ -1443,37 +1569,48 @@ impl RenderOnce for Calendar {
 
         let mut footer = div().flex().items_center();
         if self.show_go_to_today {
+            // Fluent:当前显示的月份已包含今天时,Go to today 禁用(点击不会
+            // 改变任何状态)。
+            let today_disabled =
+                displayed.year == today.year && displayed.month == today.month;
             let ctx_for_today = ctx.clone();
             let today_for_press = today;
             let press: ActionHandler = Rc::new(move |window, cx| {
+                // 只导航,不改变选中值(与 Fluent onGotoToday 一致)。
                 ctx_for_today.set_displayed(today_for_press, window, cx);
-                ctx_for_today.select(today_for_press, window, cx);
             });
             let press_for_key = press.clone();
             let focus_for_mouse = today_focus.clone();
-            footer = footer.child(
-                div()
-                    .id(ElementId::Name(
-                        format!("{}-calendar-today", self.id).into(),
-                    ))
-                    .debug_selector(|| "calendar-today".into())
-                    .track_focus(&today_focus)
-                    .tab_stop(true)
-                    .role(Role::Button)
-                    .aria_label(ctx.strings.go_to_today.clone())
-                    .flex()
-                    .items_center()
-                    .style_with(move |s| {
-                        s.size.height = Some(px(28.0).into());
-                        s.padding.left = Some(px(10.0).into());
-                        s.padding.right = Some(px(8.0).into());
-                        s.corner_radii =
-                            corners_refinement(theme.radius(Radius::Medium));
-                        s.border_widths = border_refinement(2.0);
-                        s.border_color = Some(Color::TRANSPARENT.hsla());
-                    })
-                    .hover(move |mut s| {
-                        s.background = Some(colors.brand_background_2.hsla().into());
+            let button = div()
+                .id(ElementId::Name(
+                    format!("{}-calendar-today", self.id).into(),
+                ))
+                .debug_selector(move || {
+                    if today_disabled {
+                        "calendar-today-disabled".to_string()
+                    } else {
+                        "calendar-today".to_string()
+                    }
+                })
+                .when(!today_disabled, |this| this.track_focus(&today_focus))
+                .tab_stop(!today_disabled)
+                .role(Role::Button)
+                .aria_label(ctx.strings.go_to_today.clone())
+                .flex()
+                .items_center()
+                .style_with(move |s| {
+                    s.size.height = Some(px(28.0).into());
+                    s.padding.left = Some(px(10.0).into());
+                    s.padding.right = Some(px(8.0).into());
+                    s.corner_radii =
+                        corners_refinement(theme.radius(Radius::Medium));
+                    s.border_widths = border_refinement(2.0);
+                    s.border_color = Some(Color::TRANSPARENT.hsla());
+                })
+                .when(!today_disabled, |this| {
+                    this.hover(move |mut s| {
+                        s.background =
+                            Some(colors.brand_background_2.hsla().into());
                         s
                     })
                     .focus_visible(move |mut s| {
@@ -1490,16 +1627,28 @@ impl RenderOnce for Calendar {
                             press_for_key(window, cx);
                         }
                     })
-                    .child(
-                        div()
-                            .font_family(family)
-                            .text_size(px(14.0))
-                            .line_height(px(20.0))
-                            .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(colors.neutral_foreground_1.hsla())
-                            .child(ctx.strings.go_to_today.clone()),
-                    ),
-            );
+                })
+                .child(
+                    div()
+                        .font_family(family)
+                        .text_size(px(14.0))
+                        .line_height(px(20.0))
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(
+                            if today_disabled {
+                                colors.neutral_foreground_disabled
+                            } else {
+                                colors.neutral_foreground_1
+                            }
+                            .hsla(),
+                        )
+                        .child(ctx.strings.go_to_today.clone()),
+                );
+            footer = footer.child(if today_disabled {
+                button.a11y_disabled(true).into_any_element()
+            } else {
+                button.into_any_element()
+            });
         }
 
         // size 是 content-box:面板总宽 = 内容(196/224)+ 左右 padding 24。
@@ -1656,7 +1805,7 @@ fn build_day_grid(
         .id(ElementId::Name(format!("{id}-calendar-day-grid").into()))
         .debug_selector(|| "calendar-grid".into())
         .role(Role::Grid)
-        .aria_label(format!("{} {}", ctx.strings.month(displayed.month), displayed.year))
+        .aria_label(ctx.formatters.month_year(displayed, &ctx.strings))
         .flex()
         .flex_col()
         .style_with(|s| s.margin.top = Some(px(4.0).into()))
@@ -1750,7 +1899,7 @@ fn build_day_grid(
                             .line_height(px(16.0))
                             .font_weight(weight)
                             .text_color(text_color.hsla())
-                            .child(format!("{}", date.day)),
+                            .child(ctx.formatters.day(date)),
                     );
                 if is_today && !in_range {
                     content = content.child(
@@ -1778,7 +1927,7 @@ fn build_day_grid(
                 .track_focus(&focus)
                 .tab_stop(is_focus || ctx.all_focusable)
                 .role(Role::GridCell)
-                .aria_label(ctx.strings.format_long(date))
+                .aria_label(ctx.formatters.month_day_year(date, &ctx.strings))
                 .aria_selected(in_range)
                 .relative()
                 .flex()
@@ -1964,7 +2113,7 @@ fn build_month_grid(
         .id(ElementId::Name(format!("{id}-calendar-month-grid").into()))
         .debug_selector(|| "calendar-month-grid".into())
         .role(Role::Grid)
-        .aria_label(format!("{}", displayed.year))
+        .aria_label(ctx.formatters.year(displayed))
         .flex()
         .flex_col()
         .style_with(|s| s.margin.top = Some(px(4.0).into()));
@@ -2013,7 +2162,10 @@ fn build_month_grid(
                 .track_focus(&focus)
                 .tab_stop((is_focus || ctx.all_focusable) && can_focus)
                 .role(Role::GridCell)
-                .aria_label(format!("{} {}", ctx.strings.month(month), displayed.year))
+                .aria_label(ctx.formatters.month(
+                    CalendarDate::new(displayed.year, month, 1).unwrap_or(displayed),
+                    &ctx.strings,
+                ))
                 .aria_selected(is_selected)
                 .flex()
                 .items_center()
@@ -2091,7 +2243,7 @@ fn build_month_grid(
                             }
                             .hsla(),
                         )
-                        .child(ctx.strings.month(month).clone()),
+                        .child(ctx.strings.short_month(month).clone()),
                 );
             let cell: AnyElement = if enabled {
                 cell.into_any_element()
@@ -2187,7 +2339,13 @@ fn build_year_grid(
         .id(ElementId::Name(format!("{id}-calendar-year-grid").into()))
         .debug_selector(|| "calendar-year-grid".into())
         .role(Role::Grid)
-        .aria_label(format!("{base} - {}", base + 11))
+        .aria_label(format!(
+            "{} - {}",
+            ctx.formatters
+                .year(CalendarDate::new(base, 1, 1).unwrap_or(displayed)),
+            ctx.formatters
+                .year(CalendarDate::new(base + 11, 1, 1).unwrap_or(displayed)),
+        ))
         .flex()
         .flex_col()
         .style_with(|s| s.margin.top = Some(px(4.0).into()));
@@ -2229,7 +2387,10 @@ fn build_year_grid(
                 .track_focus(&focus)
                 .tab_stop((is_focus || ctx.all_focusable) && can_focus)
                 .role(Role::GridCell)
-                .aria_label(format!("{year}"))
+                .aria_label(
+                    ctx.formatters
+                        .year(CalendarDate::new(year, 1, 1).unwrap_or(displayed)),
+                )
                 .aria_selected(is_selected)
                 .flex()
                 .items_center()
@@ -2313,7 +2474,10 @@ fn build_year_grid(
                             }
                             .hsla(),
                         )
-                        .child(format!("{year}")),
+                        .child(
+                            ctx.formatters
+                                .year(CalendarDate::new(year, 1, 1).unwrap_or(displayed)),
+                        ),
                 );
             let cell: AnyElement = if enabled {
                 cell.into_any_element()
@@ -2380,7 +2544,7 @@ fn handle_year_key(
 
 #[cfg(test)]
 mod tests {
-    use super::{CalendarDate, CalendarStrings};
+    use super::{CalendarDate, CalendarFormatters, CalendarStrings};
 
     #[test]
     fn calendar_strings_customize_month_and_date_labels() {
@@ -2393,5 +2557,34 @@ mod tests {
         assert_eq!(strings.go_to_today, "Heute");
         let date = CalendarDate::new(2026, 3, 5).expect("valid");
         assert_eq!(strings.format_long(date), "März 5, 2026");
+    }
+
+    #[test]
+    fn calendar_formatters_default_to_strings_and_can_be_overridden() {
+        let date = CalendarDate::new(2026, 3, 5).expect("valid");
+        let strings = CalendarStrings::default();
+
+        let defaults = CalendarFormatters::default();
+        assert_eq!(defaults.day(date), "5");
+        assert_eq!(defaults.month(date, &strings), "March");
+        assert_eq!(defaults.year(date), "2026");
+        assert_eq!(defaults.month_day_year(date, &strings), "March 5, 2026");
+        assert_eq!(defaults.month_year(date, &strings), "March 2026");
+
+        let custom = CalendarFormatters::new()
+            .format_day(|_| "日".into())
+            .format_month(|date, _| format!("M{}", date.month()).into())
+            .format_year(|date| format!("Y{}", date.year()).into())
+            .format_month_day_year(|date, _| {
+                format!("{}/{}/{}", date.year(), date.month(), date.day()).into()
+            })
+            .format_month_year(|date, _| {
+                format!("{}-{}", date.year(), date.month()).into()
+            });
+        assert_eq!(custom.day(date), "日");
+        assert_eq!(custom.month(date, &strings), "M3");
+        assert_eq!(custom.year(date), "Y2026");
+        assert_eq!(custom.month_day_year(date, &strings), "2026/3/5");
+        assert_eq!(custom.month_year(date, &strings), "2026-3");
     }
 }

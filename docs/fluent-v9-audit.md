@@ -14,8 +14,8 @@
 
 验证基线:
 
-- 72 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
-- 45 个 lib 单测(fluent-base 9 / fluent-components 7 / fluent-tokens 29)
+- 75 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
 
@@ -58,7 +58,7 @@
 
 | 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
 |---|---|---|---|---|---|
-| `Calendar` | ✅ | value/default、displayed/defaultDisplayed、view day/month/year、layout legacy/auto/sideBySide/overlay、dateRangeType、min/max、restricted、workWeekDays、firstDayOfWeek/FirstWeekOfYear、weekNumbers、sixWeeks、today、goToToday、closeButton、highlight*、allFocusable、strings | 220px 面板、28px 日格、40px 月/年格;月份/年份按 min/max 禁用并 aria-disabled;HC 主题适配 | 日/月/年 roving focus、Home/End/PageUp/Down、跨月翻页、side-by-side 分隔线、overlay header 切换、Auto 440px 响应式 | `formatters` 覆盖未暴露;`goToToday` 不做“已在今天则禁用” |
+| `Calendar` | ✅ | value/default、displayed/defaultDisplayed、view day/month/year、layout legacy/auto/sideBySide/overlay、dateRangeType、min/max、restricted、workWeekDays、firstDayOfWeek/FirstWeekOfYear、weekNumbers、sixWeeks、today、goToToday、closeButton、highlight*、allFocusable、strings、formatters(formatDay/formatMonth/formatYear/formatMonthDayYear/formatMonthYear) | 220px 面板、28px 日格、40px 月/年格;月份/年份按 min/max 禁用并 aria-disabled;HC 主题适配 | 日/月/年 roving focus、Home/End/PageUp/Down、跨月翻页、side-by-side 分隔线、overlay header 切换、Auto 440px 响应式;goToToday 在已显示今天月份时禁用,点击只导航不改选中 | 无 |
 | `DatePicker` | ✅ | value/default、open/default、placeholder、disabled、invalid、size、appearance、underlined/borderless、width、min/max/restricted、today、initialPickerDate、firstDay/FirstWeek、weekNumbers、goToToday、closeButton、isMonthPickerVisible、allFocusable、strings、allowTextInput、format/parse、required、inlinePopup、openOnClick、disableAutoFocus、positioning、calendarProps、textField | Fluent Input 外观 + 焦点底边;popup surface 0 padding、shadow16 | 输入提交/失焦校验、Popover 退场淡出、inline 面板 | `mountNode` 无 DOM portal 概念,不暴露 |
 | `TimePicker` | ✅ | value/default、open/default、start/endHour、increment、hourCycle、showSeconds、freeform、clearable、format/parse、onTimeChange/onValidation | 复用 Combobox 输入与下拉;时间文本按 12/24h | Down/Up/Enter、自由输入、越界校验 | `dateAnchor` 无意义(仅时间类型);回调只给 `Option<TimeOfDay>` |
 
@@ -158,5 +158,4 @@
 | `RatingDisplay` | 半星为字形近似 | 图标集缺失 |
 | `AvatarGroup` | pie 布局按 stack 近似 | 需真实扇形叠放算法 |
 | `CardHeader` | 用 flex 两行近似 Fluent 三列 grid | 可用 gpui grid |
-| `Calendar` | `formatters` 覆盖未暴露;`goToToday` 不禁用 | 可继续补 |
 | `Popover` | 非受控退场已支持淡出,但无位移;关闭期间无 inert | 平台限制 |

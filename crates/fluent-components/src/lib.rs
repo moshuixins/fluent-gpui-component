@@ -76,8 +76,8 @@ pub use button::{
     SplitButton, ToggleButton,
 };
 pub use calendar::{
-    Calendar, CalendarDate, CalendarLayout, CalendarStrings, CalendarView, DateRangeType, DayOfWeek,
-    FirstWeekOfYear,
+    Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarStrings, CalendarView,
+    DateRangeType, DayOfWeek, FirstWeekOfYear,
 };
 pub use card::{
     Card, CardAppearance, CardFooter, CardHeader, CardOrientation, CardPreview, CardSize,
