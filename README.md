@@ -40,7 +40,7 @@ fluent-tokens       纯数据:global 色板、alias 语义、间距/圆角/字�
       gpui-fast
 ```
 
-依赖只能向下。`fluent-tokens` **零依赖**,可以脱离 GPUI 单测(当前 29 个测试)。
+依赖只能向下。`fluent-tokens` **零依赖**,可以脱离 GPUI 单测(当前 34 个测试)。
 
 ### 为什么 tokens 要零依赖
 
@@ -482,7 +482,7 @@ Checkbox::new("y").label("同意").label_position(LabelPosition::Before)
 [@fluentui/tokens](https://github.com/microsoft/fluentui)。没有这两个项目,这个
 组件库不可能在合理时间内达到可用状态。
 
-本项目自身采用 MIT OR Apache-2.0。
+本项目自身采用 [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)。
 
 图标来自 [microsoft/fluentui-system-icons](https://github.com/microsoft/fluentui-system-icons)(MIT),
 经 npm 包 `@fluentui/svg-icons@1.1.348` 固定版本;完整资源与许可见

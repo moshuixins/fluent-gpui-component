@@ -1,1 +1,18 @@
 /target
+
+# Local cargo mirror/proxy configuration (machine-specific).
+/.cargo/config.toml
+/vendor
+
+# Local environment and editor state.
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.zed/
+
+# Test/build artifacts.
+*.log
+/screenshots
