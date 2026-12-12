@@ -21,7 +21,7 @@ use gpui::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::dialog::{DialogVisualState, dialog_visibility};
+use crate::dialog::{OverlayVisualState, overlay_visibility};
 
 type CloseHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -113,7 +113,7 @@ impl RenderOnce for AlertDialog {
                 ElementId::Name("fluent-alert-dialog-visual".into()),
                 cx,
                 |_, _| {
-                    Rc::new(RefCell::new(DialogVisualState {
+                    Rc::new(RefCell::new(OverlayVisualState {
                         visible: self.open,
                         closing: false,
                         generation: 0,
@@ -122,8 +122,13 @@ impl RenderOnce for AlertDialog {
             )
             .read(cx)
             .clone();
-        let (visible, closing, generation) =
-            dialog_visibility(&visual, self.open, window, cx);
+        let (visible, closing, generation) = overlay_visibility(
+            &visual,
+            self.open,
+            std::time::Duration::from_millis(MotionDuration::Gentle.ms()),
+            window,
+            cx,
+        );
         let radius = theme.radius(Radius::XLarge);
         let fg = theme.colors.neutral_foreground_1;
 

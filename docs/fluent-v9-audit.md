@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 66 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 68 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 29 个 token/lib 单测
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -120,7 +120,7 @@
 | `Tooltip` | ◐ | appearance normal/inverted、text、withArrow | 240px、4/11/6、1px 透明描边、shadow8、9×6 箭头 | 250ms showDelay | 仅文本,不支持富内容;箭头为 canvas 三角 |
 | `Dialog` | ◐ | open、title、description/body/actions、onClose | 8px 圆角、shadow64、24px padding、maxWidth 600 | 焦点陷阱、Esc/遮罩关闭;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
 | `AlertDialog` | ◐ | open、title/body/actions、onClose | 同 Dialog | 焦点陷阱、模态;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
-| `Drawer` | ◐ | open、position start/end/bottom、size、title、separator、closable | 面板、shadow64 | 焦点陷阱、Esc/遮罩;400ms 滑入 | 关闭即时,无退场 |
+| `Drawer` | ◐ | open、position start/end/bottom、size、title、separator、closable | 面板、shadow64 | 焦点陷阱、Esc/遮罩;400ms 滑入,关闭时 400ms 滑出 + 遮罩淡出后卸载 | 滑动用 inset 模拟 transform |
 | `TeachingPopover` | ✅ | target、steps、open/default、step/default、appearance neutral/brand、dontShow、回调 | Fluent 教学卡、头部/底部 | Back/Next/Finish、Esc/外部关闭 | 无步骤切换动画 |
 | `Toast` / `ToastHost` | ✅ | show/dismiss/dismissAll、intent、title/body/action、timeout、position | 320px、shadow8、1px 透明描边 | 200ms 淡入/淡出、最多 5 条 | 悬停暂停未做;无高度/位移入场 |
 
@@ -130,7 +130,7 @@
 
 | 限制 | 影响组件 | 处理方式 | 是否可消除 |
 |---|---|---|---|
-| 无 CSS `transform` | Dialog 缩放、Popover 退场位移、Toast 入场位移、Carousel 平移 | 用 margin/inset 百分比、opacity、spring 模拟;位移类退场改为纯淡出 | 否 |
+| 无 CSS `transform` | Dialog 缩放、Popover 退场位移、Drawer 滑动、Toast 入场位移、Carousel 平移 | 用 margin/inset 百分比、opacity、spring 模拟;位移类退场改为纯淡出 | 否 |
 | 无 CSS `transition` | 所有 hover/pressed/颜色 | Button 自绘 cubic 插值;Switch/Tabs/输入底边用 spring;文字色瞬时 | 否 |
 | 无 DOM portal / `mountNode` | DatePicker、Popover、Menu | Popover 本身是独立 popup 窗口;不暴露 `mountNode` | 否 |
 | 无 `inert` | Carousel 不可见页、关闭中的 Popover | 只能视觉隐藏;无可访问性移除 | 否 |
@@ -146,7 +146,6 @@
 
 | 组件 | 差异 | 后续 |
 |---|---|---|
-| `Drawer` | 关闭即时,无滑出 | gpui 可做 inset 滑出,但 BaseSheet 卸载时机需改造 |
 | `Tooltip` | 仅文本,不支持 ReactNode 富内容 | 可扩展为 `AnyElement` |
 | `Menu` | 子菜单点击展开,不 hover 自动展开 | 需要 hover 延时状态 |
 | `Carousel` | `groupSize=auto` 等价 1;无拖拽惯性;无 announcement | auto 需卡片自然宽度测量 |

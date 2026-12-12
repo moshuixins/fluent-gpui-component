@@ -31,16 +31,18 @@ use std::rc::Rc;
 
 type CloseHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
-pub(crate) struct DialogVisualState {
+pub(crate) struct OverlayVisualState {
     pub(crate) visible: bool,
     pub(crate) closing: bool,
     pub(crate) generation: u64,
 }
 
-/// 计算 Dialog/AlertDialog 的可见/退场状态,并在关闭时安排 250ms 计时。
-pub(crate) fn dialog_visibility(
-    visual: &Rc<RefCell<DialogVisualState>>,
+/// 计算浮层(Dialog/AlertDialog/Drawer)的可见/退场状态,并在关闭时按
+/// `exit` 时长安排卸载。`generation` 在每次开合时递增,用于重启动画。
+pub(crate) fn overlay_visibility(
+    visual: &Rc<RefCell<OverlayVisualState>>,
     open: bool,
+    exit: std::time::Duration,
     window: &mut Window,
     cx: &mut App,
 ) -> (bool, bool, u64) {
@@ -64,11 +66,7 @@ pub(crate) fn dialog_visibility(
         let handle = window.window_handle();
         let timer_state = visual.clone();
         cx.spawn(async move |cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(
-                    MotionDuration::Gentle.ms(),
-                ))
-                .await;
+            cx.background_executor().timer(exit).await;
             let finished = {
                 let mut state = timer_state.borrow_mut();
                 if state.generation == generation && state.closing {
@@ -181,7 +179,7 @@ impl RenderOnce for Dialog {
                 ElementId::Name("fluent-dialog-visual".into()),
                 cx,
                 |_, _| {
-                    Rc::new(RefCell::new(DialogVisualState {
+                    Rc::new(RefCell::new(OverlayVisualState {
                         visible: self.open,
                         closing: false,
                         generation: 0,
@@ -190,8 +188,13 @@ impl RenderOnce for Dialog {
             )
             .read(cx)
             .clone();
-        let (visible, closing, generation) =
-            dialog_visibility(&visual, self.open, window, cx);
+        let (visible, closing, generation) = overlay_visibility(
+            &visual,
+            self.open,
+            std::time::Duration::from_millis(MotionDuration::Gentle.ms()),
+            window,
+            cx,
+        );
         let radius = theme.radius(Radius::XLarge);
         let fg = theme.colors.neutral_foreground_1;
 

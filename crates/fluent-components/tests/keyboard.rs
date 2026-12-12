@@ -18,7 +18,7 @@ use fluent_components::{
     BreadcrumbItem, Button,
     Checkbox,
     ColorPicker, ColorSwatchSize, SwatchPicker,
-    Checked, Combobox, Dialog, Drawer,
+    Checked, Combobox, Dialog, Drawer, DrawerPosition,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, CalendarLayout, CalendarView, Carousel, DatePickerAlign,
@@ -1000,6 +1000,71 @@ fn drawer_scrim_click_requests_close(cx: &mut TestAppContext) {
     );
     cx.simulate_click(gpui::point(px(10.0), px(10.0)), Modifiers::default());
     assert_eq!(&*closes.borrow(), &[false], "scrim click asks to close");
+}
+
+#[gpui::test]
+fn drawer_slides_out_before_unmounting(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct DrawerExitHarness {
+        open: bool,
+        entity: Rc<RefCell<Option<gpui::Entity<DrawerExitHarness>>>>,
+    }
+    impl Render for DrawerExitHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            div().size_full().child(
+                Drawer::new("drawer-exit-test")
+                    .open(self.open)
+                    .position(DrawerPosition::End)
+                    .title("Settings")
+                    .child(div().child("Drawer body")),
+            )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| DrawerExitHarness {
+            open: true,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("drawer-panel").is_some());
+
+    let harness = entity_cell
+        .borrow()
+        .clone()
+        .expect("drawer harness entity");
+    harness.update(cx, |this, cx| {
+        this.open = false;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("drawer-panel").is_some(),
+        "drawer stays mounted during slide-out"
+    );
+
+    // 滑出时长是 400ms(不是 Dialog 的 250ms 淡出)。
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("drawer-panel").is_some(),
+        "drawer is still sliding out at 300ms"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(150));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("drawer-panel").is_none(),
+        "drawer unmounts after slide-out"
+    );
 }
 
 // ---------------------------------------------------------------------------

@@ -13,7 +13,8 @@
 //! | `on_open_change` | 遮罩/Esc/关闭按钮请求关闭时回调 false |
 //!
 //! 面板从停靠侧滑入(400ms `durationSlower` + `curveDecelerateMid`,用 inset 动画代替 transform)。
-//! 已知差异:关闭是即时的(组件在 open=false 时不再绘制面板),没有退场动画。
+//! 关闭时先滑出、遮罩同步淡出,400ms 后再卸载面板(BaseSheet 在退场期间保持挂载,
+//! 焦点立即归还触发器)。
 
 use fluent_base::{
     ActiveTheme, BaseSheet, ColorExt, ControlSize, StyleBuilderExt, corners_refinement,
@@ -29,6 +30,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::button::Button;
+use crate::dialog::{OverlayVisualState, overlay_visibility};
 
 /// 停靠方向。对应 Fluent 的 `position`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -181,6 +183,28 @@ impl RenderOnce for Drawer {
             )
             .read(cx)
             .clone();
+        // visible/closing 让面板在关闭后继续挂载 400ms 播放退场动画。
+        let visual = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-drawer-visual", self.id).into()),
+                cx,
+                |_, _| {
+                    Rc::new(RefCell::new(OverlayVisualState {
+                        visible: self.open,
+                        closing: false,
+                        generation: 0,
+                    }))
+                },
+            )
+            .read(cx)
+            .clone();
+        let (visible, closing, generation) = overlay_visibility(
+            &visual,
+            self.open,
+            std::time::Duration::from_millis(MotionDuration::Slower.ms()),
+            window,
+            cx,
+        );
 
         // 开合时移动/归还焦点(Sheet 的 focus trap 依赖这个句柄)。
         if self.open && !state.borrow().was_open {
@@ -199,13 +223,17 @@ impl RenderOnce for Drawer {
             }
         }
 
-        if !self.open {
+        if !visible {
             return div().into_any_element();
         }
 
         let request_close: CloseHandler = {
             let on_open_change = self.on_open_change.clone();
             Rc::new(move |window, cx| {
+                // 退场期间不再重复上报关闭。
+                if closing {
+                    return;
+                }
                 if let Some(handler) = on_open_change.as_ref() {
                     handler(false, window, cx);
                 }
@@ -214,6 +242,14 @@ impl RenderOnce for Drawer {
 
         let width = self.size.px();
         let position = self.position;
+        // Full 尺寸没有固定宽/高,用视口尺寸作为滑入/滑出距离。
+        let viewport = window.viewport_size();
+        let travel = match position {
+            DrawerPosition::Bottom => width.unwrap_or_else(|| viewport.height.as_f32()),
+            DrawerPosition::Start | DrawerPosition::End => {
+                width.unwrap_or_else(|| viewport.width.as_f32())
+            }
+        };
         let panel_bg = c.neutral_background_1;
         let border = c.neutral_stroke_2;
         let scrim = c.background_overlay;
@@ -372,8 +408,10 @@ impl RenderOnce for Drawer {
             panel = panel.child(footer);
         }
 
-        // 滑入动画:用 inset 的负偏移模拟 transform(结束帧为 0)。
-        let motion_id = ElementId::Name(format!("{id}-drawer-motion").into());
+        // 滑入/滑出动画:用 inset 的负偏移模拟 transform。
+        // 打开时从 -travel 回到 0;关闭时从 0 走到 -travel(向停靠侧移出)。
+        let motion_id =
+            ElementId::Name(format!("{id}-drawer-motion-{generation}").into());
         let panel = panel.with_animation(
             motion_id,
             Animation::new(std::time::Duration::from_millis(
@@ -381,24 +419,40 @@ impl RenderOnce for Drawer {
             ))
             .with_easing(fluent_base::easing(Curve::DecelerateMid)),
             move |el, delta| {
-                let offset = 1.0 - delta;
+                let offset = if closing { delta } else { 1.0 - delta };
                 el.style_with(move |s| match position {
                     DrawerPosition::Start => {
-                        s.inset.left = Some(px(-(width.unwrap_or(0.0)) * offset).into());
+                        s.inset.left = Some(px(-travel * offset).into());
                     }
                     DrawerPosition::End => {
-                        s.inset.right = Some(px(-(width.unwrap_or(0.0)) * offset).into());
+                        s.inset.right = Some(px(-travel * offset).into());
                     }
                     DrawerPosition::Bottom => {
-                        s.inset.bottom = Some(px(-(width.unwrap_or(0.0)) * offset).into());
+                        s.inset.bottom = Some(px(-travel * offset).into());
                     }
                 })
             },
         );
 
-        let overlay = div().absolute().inset_0().style_with(move |s| {
-            s.background = Some(scrim.hsla().into());
-        });
+        // 遮罩:退场时随面板同步淡出,避免卸载瞬间整块消失。
+        let overlay = div()
+            .absolute()
+            .inset_0()
+            .style_with(move |s| {
+                s.background = Some(scrim.hsla().into());
+            })
+            .with_animation(
+                ElementId::Name(
+                    format!("{id}-drawer-scrim-{generation}").into(),
+                ),
+                Animation::new(std::time::Duration::from_millis(
+                    MotionDuration::Slower.ms(),
+                ))
+                .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                move |el, delta| {
+                    el.opacity(if closing { 1.0 - delta } else { 1.0 })
+                },
+            );
 
         let sheet = BaseSheet::new(cx)
             .focus_handle(focus)
