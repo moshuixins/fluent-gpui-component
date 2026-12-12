@@ -30,6 +30,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::icon::{Icon, IconName};
 use crate::menu::{Menu, MenuItem};
 use crate::popover::Popover;
 
@@ -696,7 +697,11 @@ impl RenderOnce for Nav {
                     }
                 })
                 .child(div().flex_1().child("More"))
-                .child(div().child("…"));
+                .child(
+                    Icon::new(IconName::MoreHorizontal)
+                        .size(16.0)
+                        .color(muted),
+                );
             root = root.child(
                 Popover::new(ElementId::Name(
                     format!("{}-nav-overflow-popover", self.id).into(),
@@ -1163,7 +1168,15 @@ fn render_header(
             .flex_none()
             .text_size(px(12.0))
             .text_color(fg.hsla())
-            .child(if expanded { "▾" } else { "▸" }),
+            .child(
+                Icon::new(if expanded {
+                    IconName::ChevronDown
+                } else {
+                    IconName::ChevronRight
+                })
+                .size(12.0)
+                .color(fg),
+            ),
     );
     row.into_any_element()
 }

@@ -36,6 +36,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::icon::{Icon, IconName};
 use crate::popover::Popover;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
@@ -536,7 +537,12 @@ impl Menu {
                         .text_size(px(caption1.size()))
                         .line_height(px(caption1.line_height()))
                         .text_color(fg.hsla())
-                        .child("✓")
+                        .child(
+                            Icon::new(IconName::Checkmark)
+                                .filled(true)
+                                .size(16.0)
+                                .color(fg),
+                        )
                         .into_any_element(),
                 }
             } else {
@@ -643,7 +649,11 @@ impl Menu {
                     .text_size(px(style.size()))
                     .line_height(px(style.line_height()))
                     .text_color(muted.hsla())
-                    .child("›"),
+                    .child(
+                        Icon::new(IconName::ChevronRight)
+                            .size(12.0)
+                            .color(muted),
+                    ),
             );
         }
 

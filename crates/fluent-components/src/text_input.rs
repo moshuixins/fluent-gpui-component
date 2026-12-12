@@ -30,6 +30,7 @@ use fluent_base::{
     ActiveTheme, BaseInput, ColorExt, ControlSize, InputBase, InputEditorStyle, InputState,
     StyleBuilderExt, border_refinement, corners_refinement, padding_refinement,
 };
+use crate::icon::{Icon, IconName};
 use crate::input_appearance::{self, InputAppearance};
 use gpui::{
     AnimationExt as _, AnyElement, App, Entity, Focusable as _, InteractiveElement, IntoElement,
@@ -237,9 +238,9 @@ pub(crate) fn render_text_input(
         };
         let before_content = if search {
             Some(
-                div()
-                    .text_size(px(icon_size))
-                    .child("⌕")
+                Icon::new(IconName::Search)
+                    .size(icon_size)
+                    .color(content_color)
                     .into_any_element(),
             )
         } else {
@@ -264,7 +265,11 @@ pub(crate) fn render_text_input(
                         state.update(cx, |state, cx| state.set_value("", window, cx));
                         window.prevent_default();
                     })
-                    .child("×")
+                    .child(
+                        Icon::new(IconName::Dismiss)
+                            .size(icon_size)
+                            .color(content_color),
+                    )
                     .into_any_element()
             })
         } else {

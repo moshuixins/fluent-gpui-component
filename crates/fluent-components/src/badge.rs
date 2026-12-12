@@ -18,10 +18,12 @@ use fluent_base::{
 use fluent_tokens::palette::{BERRY, DARK_ORANGE, GREEN, LIGHT_GREEN, MARIGOLD, RED, YELLOW};
 use fluent_tokens::{Color, Radius, TextRole, Theme};
 use gpui::{
-    AnyElement, App, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, px,
+    AnyElement, App, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::button::IconPosition;
+use crate::icon::{Icon, IconName};
 
 /// 填充方式。对应 Fluent 的 `appearance`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -518,13 +520,15 @@ impl RenderOnce for PresenceBadge {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let c = &theme.colors;
-        let (color, glyph) = match self.status {
-            PresenceStatus::Available => (LIGHT_GREEN.primary, "✓"),
-            PresenceStatus::Away => (MARIGOLD.primary, "◔"),
-            PresenceStatus::Busy | PresenceStatus::DoNotDisturb => (RED.primary, "−"),
-            PresenceStatus::Offline => (c.neutral_foreground_3, ""),
-            PresenceStatus::OutOfOffice => (BERRY.primary, "→"),
-            PresenceStatus::Unknown => (c.neutral_foreground_3, "?"),
+        let (color, icon) = match self.status {
+            PresenceStatus::Available => (LIGHT_GREEN.primary, Some(IconName::Checkmark)),
+            PresenceStatus::Away => (MARIGOLD.primary, Some(IconName::Clock)),
+            PresenceStatus::Busy | PresenceStatus::DoNotDisturb => {
+                (RED.primary, Some(IconName::Subtract))
+            }
+            PresenceStatus::Offline => (c.neutral_foreground_3, None),
+            PresenceStatus::OutOfOffice => (BERRY.primary, Some(IconName::ArrowRight)),
+            PresenceStatus::Unknown => (c.neutral_foreground_3, Some(IconName::Question)),
         };
         let diameter = self.size.px();
         let ring = if self.size == PresenceSize::Tiny { 0.0 } else { 1.0 };
@@ -554,8 +558,14 @@ impl RenderOnce for PresenceBadge {
                         s.background = Some(color.hsla().into());
                         s.text.color = Some(glyph_color.hsla());
                     })
-                    .text_size(px((inner * 0.6).max(4.0)))
-                    .child(glyph),
+                    .when_some(icon, |this, icon| {
+                        this.child(
+                            Icon::new(icon)
+                                .filled(true)
+                                .size((inner * 0.6).max(4.0))
+                                .color(glyph_color),
+                        )
+                    }),
             )
     }
 }

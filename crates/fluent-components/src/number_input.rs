@@ -20,14 +20,14 @@ use fluent_base::{
     ActiveTheme, BaseInput, BaseNumberInput, ColorExt, ControlSize, InputEditorStyle, InputState,
     StyleBuilderExt, border_refinement, corners_refinement, padding_refinement,
 };
-use fluent_tokens::TextRole;
 use gpui::{
-    AnimationExt as _, Entity, Focusable as _, FontWeight, Hsla, InteractiveElement, IntoElement,
+    AnimationExt as _, Entity, Focusable as _, Hsla, InteractiveElement, IntoElement,
     ParentElement, Render, SharedString, StatefulInteractiveElement as _, Styled, Subscription,
     Window, div, px,
 };
 use fluent_tokens::Duration;
 
+use crate::icon::{Icon, IconName};
 use crate::input_appearance::{self, InputAppearance};
 
 /// Fluent 数字输入。
@@ -108,20 +108,13 @@ fn stepper_style(height: f32, radius: f32, increment: bool) -> impl FnOnce(&mut 
     }
 }
 
-/// 增减按钮里的字形。颜色随它自己的 group hover 变化。
-fn stepper_glyph(glyph: &'static str, color: Hsla, hover: Hsla, group: SharedString) -> impl IntoElement {
+/// 增减按钮里的图标。
+fn stepper_glyph(icon: IconName, color: Hsla) -> impl IntoElement {
     div()
         .flex()
         .items_center()
         .justify_center()
-        .text_color(color)
-        .font_weight(FontWeight::from(600.0))
-        .text_size(px(TextRole::Caption1.style().size()))
-        .group_hover(group, move |mut s| {
-            s.text.color = Some(hover);
-            s
-        })
-        .child(glyph)
+        .child(Icon::new(icon).size(12.0).hsla(color))
 }
 
 impl Render for NumberInput {
@@ -173,7 +166,6 @@ impl Render for NumberInput {
         } else {
             theme.colors.neutral_foreground_3.hsla()
         };
-        let hover_fg = theme.colors.neutral_foreground_3_hover.hsla();
         let hover_bg = theme.colors.subtle_background_hover.hsla();
         let pressed_bg = theme.colors.subtle_background_pressed.hsla();
         let btn_radius = frame.radius;
@@ -233,7 +225,7 @@ impl Render for NumberInput {
                             s.background = Some(pressed_bg.into());
                             s
                         })
-                        .child(stepper_glyph("−", muted, hover_fg, dec_group.clone()))
+                        .child(stepper_glyph(IconName::ChevronDown, muted))
                 })
                 .increment_button(move |button| {
                     button
@@ -247,7 +239,7 @@ impl Render for NumberInput {
                             s.background = Some(pressed_bg.into());
                             s
                         })
-                        .child(stepper_glyph("+", muted, hover_fg, inc_group.clone()))
+                        .child(stepper_glyph(IconName::ChevronUp, muted))
                 }),
         );
 

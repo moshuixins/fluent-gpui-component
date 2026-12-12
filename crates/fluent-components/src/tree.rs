@@ -30,6 +30,8 @@ use fluent_base::{
     corners_refinement, gap_refinement, padding_refinement,
 };
 use fluent_tokens::{Color, TextRole};
+
+use crate::icon::{Icon, IconName};
 use gpui::{
     App, AppContext as _, ElementId, Focusable as _, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
@@ -583,11 +585,11 @@ impl RenderOnce for Tree {
                         })
                     });
 
-                let chevron = if is_folder {
-                    if expanded { "▾" } else { "▸" }
+                let chevron = is_folder.then_some(if expanded {
+                    IconName::ChevronDown
                 } else {
-                    ""
-                };
+                    IconName::ChevronRight
+                });
                 row = row.child(
                     div()
                         .flex_none()
@@ -601,7 +603,9 @@ impl RenderOnce for Tree {
                             s.size.width = Some(px(16.0).into());
                             s.size.height = Some(px(16.0).into());
                         })
-                        .child(chevron),
+                        .when_some(chevron, |this, name| {
+                            this.child(Icon::new(name).size(12.0).color(muted))
+                        }),
                 );
                 if multi {
                     let checkbox_id = ElementId::NamedChild(
@@ -697,7 +701,12 @@ impl RenderOnce for Tree {
                                     .debug_selector(move || {
                                         format!("tree-checkbox-{mark_debug}-checked")
                                     })
-                                    .child("✓"),
+                                    .child(
+                                        Icon::new(IconName::Checkmark)
+                                            .filled(true)
+                                            .size(12.0)
+                                            .color(checkbox_mark),
+                                    ),
                             )
                         });
                     row = row.child(checkbox);

@@ -28,6 +28,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use crate::dropdown::DropdownOptionSelect;
+use crate::icon::{Icon, IconName};
 use crate::input_appearance::{self, InputAppearance};
 use crate::popover::Popover;
 use crate::select::{SelectOption, option_row};
@@ -849,7 +850,7 @@ impl RenderOnce for Combobox {
                         cx.stop_propagation();
                         clear_for_button(window, cx);
                     })
-                    .child("✕")
+                    .child(Icon::new(IconName::Dismiss).size(12.0).color(icon_color))
                     .style_with(move |s| {
                         s.size.width = Some(px(chevron_size).into());
                         s.size.height = Some(px(chevron_size).into());
@@ -894,7 +895,11 @@ impl RenderOnce for Combobox {
                         }
                     }
                 })
-                .child("▾")
+                .child(
+                    Icon::new(IconName::ChevronDown)
+                        .size(chevron_size)
+                        .color(icon_color),
+                )
                 .style_with(move |s| {
                     s.size.width = Some(px(chevron_size).into());
                     s.size.height = Some(px(chevron_size).into());

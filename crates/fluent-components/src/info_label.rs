@@ -18,6 +18,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use crate::label::{Label, LabelSize};
+use crate::icon::{Icon, IconName};
 use crate::popover::{Popover, PopoverSize};
 
 /// Fluent 带信息按钮的标签。
@@ -158,7 +159,11 @@ impl RenderOnce for InfoLabel {
                         window.refresh();
                     }
                 })
-                .child("ⓘ")
+                .child(
+                    Icon::new(IconName::Info)
+                        .size(16.0)
+                        .color(icon_color),
+                )
                 .into_any_element();
 
             let cell_sync = open_cell.clone();

@@ -22,7 +22,7 @@ use fluent_components::{
     Dialog, Divider,
     DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
     Dropdown, Field,
-    IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
+    Icon, IconName, IconPosition, Image, ImageFit, ImageShape, InfoLabel, InputAppearance, InteractionTag,
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
     LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
     MessageBarIntent, MessageBarLayout,
@@ -161,11 +161,26 @@ impl Gallery {
             Button::new("sq").label("Square").shape(fluent_components::ButtonShape::Square).into_any_element(),
         ]);
 
+        let icons = row(vec![
+            Icon::new(IconName::Checkmark).size(16.0).into_any_element(),
+            Icon::new(IconName::Checkmark).filled(true).size(20.0).into_any_element(),
+            Icon::new(IconName::Dismiss).size(20.0).into_any_element(),
+            Icon::new(IconName::ChevronDown).size(16.0).into_any_element(),
+            Icon::new(IconName::Search).size(20.0).into_any_element(),
+            Icon::new(IconName::Info).size(20.0).into_any_element(),
+            Icon::new(IconName::Warning).filled(true).size(20.0).into_any_element(),
+            Icon::new(IconName::ErrorCircle).filled(true).size(20.0).into_any_element(),
+            Icon::new(IconName::MoreHorizontal).size(20.0).into_any_element(),
+            Icon::new(IconName::Clock).size(20.0).into_any_element(),
+            Icon::new(IconName::Question).size(20.0).into_any_element(),
+        ]);
+
         column(
             vec![
                 section_title("Button · appearance × color × shape", theme).into_any_element(),
                 first.into_any_element(),
                 second.into_any_element(),
+                icons.into_any_element(),
                 row(vec![
                     div()
                         .id("tooltip-rich-demo")

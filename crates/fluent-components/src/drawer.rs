@@ -31,6 +31,7 @@ use std::rc::Rc;
 
 use crate::button::Button;
 use crate::dialog::{OverlayVisualState, overlay_visibility};
+use crate::icon::{Icon, IconName};
 
 /// 停靠方向。对应 Fluent 的 `position`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -400,7 +401,11 @@ impl RenderOnce for Drawer {
             let close = close.clone();
             header = header.child(
                 Button::new(ElementId::Name(format!("{id}-drawer-close").into()))
-                    .icon(div().child("✕"))
+                    .icon(
+                        Icon::new(IconName::Dismiss)
+                            .size(16.0)
+                            .color(theme.colors.neutral_foreground_2),
+                    )
                     .subtle()
                     .size(ControlSize::Small)
                     .on_click(move |_, window, cx| close(window, cx)),

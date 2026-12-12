@@ -28,6 +28,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::icon::{Icon, IconName};
 use crate::menu::{Menu, MenuItem};
 use crate::popover::Popover;
 
@@ -458,7 +459,11 @@ impl RenderOnce for Breadcrumb {
                             s.text.underline = Some(UnderlineStyle::default());
                             s
                         })
-                        .child("…");
+                        .child(
+                            Icon::new(IconName::MoreHorizontal)
+                                .size(16.0)
+                                .color(link_color),
+                        );
                     let open = overflow_open.get();
                     let open_for_change = overflow_open.clone();
                     let popover = Popover::new(ElementId::Name(

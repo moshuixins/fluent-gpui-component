@@ -26,6 +26,7 @@ use gpui::{
     div, prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
+use crate::icon::{Icon, IconName};
 
 /// 外观。对应 Fluent 的 `appearance`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -425,7 +426,11 @@ impl RenderOnce for InteractionTag {
                     })
                     .text_size(px(icon_size))
                     .line_height(gpui::relative(1.0))
-                    .child("✕"),
+                    .child(
+                        Icon::new(IconName::Dismiss)
+                            .size(icon_size)
+                            .color(fg),
+                    ),
             );
         }
 

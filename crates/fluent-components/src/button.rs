@@ -28,6 +28,7 @@ use gpui::{
     InteractiveElement, IntoElement, MouseButton, ParentElement, RenderOnce, SharedString,
     StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
+use crate::icon::{Icon, IconName};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -936,7 +937,11 @@ impl RenderOnce for Button {
                         s.size.height = Some(px(chev).into());
                         s.margin.left = Some(px(margin_left).into());
                     })
-                    .child("▾"),
+                    .child(
+                        Icon::new(IconName::ChevronDown)
+                            .size(chev)
+                            .color(text_color),
+                    ),
             );
         }
         if let Some(icon) = after_icon {

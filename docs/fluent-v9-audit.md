@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 114 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 115 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -28,9 +28,9 @@
 | `Button` | ✅ | appearance × color × shape × size、icon、iconPosition、disabled、disabledFocusable、ariaLabel | 24/32/40、圆角 2/4/6、1px 边框、焦点 1px+1px inset;无阴影 | hover/pressed 100ms `durationFaster` cubic 插值 | 无 |
 | `ToggleButton` | ✅ | checked、checked 语义、按钮全部参数 | 同 Button,选中用 compound 填充 | 点击切换,回调上报 | 无 |
 | `CompoundButton` | ✅ | primary/secondaryContent、icon、size | 双行文本,40px 图标区 | 同 Button | 无 |
-| `MenuButton` | ✅ | menuIcon、expanded、按钮全部参数 | 后置 ▾ 字形 | 点击由外部 Menu/Popover 控制 | 无 |
+| `MenuButton` | ✅ | menuIcon、expanded、按钮全部参数 | 后置 ChevronDown 图标 | 点击由外部 Menu/Popover 控制 | 无 |
 | `SplitButton` | ✅ | primary + menu 两段、ariaLabel/menuAriaLabel | 中缝分隔、共享圆角 | 两段独立点击/键盘 | 无 |
-| `Checkbox` | ✅ | checked/default/indeterminate、shape、size、labelPosition、onChange | 16/20px 方框、选中 compound、对勾字形 | Space 切换;disabled 不可聚焦 | 图标为字形而非 Fluent 图标集 |
+| `Checkbox` | ✅ | checked/default/indeterminate、shape、size、labelPosition、onChange | 16/20px 方框、选中 compound、Checkmark 图标 | Space 切换;disabled 不可聚焦 | 无 |
 | `Radio` | ✅ | checked、labelPosition、disabled、value | 圆形描边/内点 | 方向键/空格由 RadioGroup | 无 |
 | `RadioGroup` | ✅ | 单一 Tab 停靠点、方向键循环、onChange | 行/列布局 | 组键盘导航 | 无 |
 | `Switch` | ✅ | checked、labelPosition、size | 32×16 轨道、12px 拇指 | thumb 200ms spring 近似 CSS transition | 无 |
@@ -39,17 +39,17 @@
 
 | 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
 |---|---|---|---|---|---|
-| `TextInput` | ✅ | appearance 四档、size、disabled、invalid、contentBefore/After、InputState、type text/email/password/number/search/tel/url | 1px 描边 + 更深底边、聚焦 2px 品牌底边;password 字符遮蔽 | 底边 200ms 从中心展开;IME/选区/撤销复用 gpui-base;type=password/text 切换即时生效 | glyph 图标 |
-| `SearchBox` | ✅ | 复用 TextInput + search 图标/清除 | Fluent SearchBox padding/图标 | 输入过滤由调用方 | 图标为字形 |
+| `TextInput` | ✅ | appearance 四档、size、disabled、invalid、contentBefore/After、InputState、type text/email/password/number/search/tel/url | 1px 描边 + 更深底边、聚焦 2px 品牌底边;password 字符遮蔽 | 底边 200ms 从中心展开;IME/选区/撤销复用 gpui-base;type=password/text 切换即时生效 | 无 |
+| `SearchBox` | ✅ | 复用 TextInput + search 图标/清除 | Fluent SearchBox padding/图标 | 输入过滤由调用方 | 无 |
 | `Textarea` | ✅ | size、appearance、min/maxHeight、invalid | 40/52/64 与 200/260/320 | 同 Input | Fluent 本身无 underline 外观 |
 | `NumberInput` / `SpinButton` | ✅ | min/max/step/value/default/onChange、size、appearance、disabled | 右侧 24px 步进列、半高按钮 | 键盘 Up/Down/Page、长按步进 | `SpinButton` 为 `NumberInput` 别名 |
 | `Slider` | ✅ | min/max/step、value/default、vertical、length、size、disabled、onChange/onRelease | 2/4px 轨道、16/20px 拇指、compound 填充 | 拖动/键盘,gpui-base 行为 | 无 |
 | `RangeSlider` | ✅ | value/default {start,end}、min/max/step、size、vertical、disabled、onChange | 双拇指、区间填充 | 拖动按最近拇指,方向键/Home/End/Page | 重叠拇指层级由渲染顺序近似 |
 | `OtpInput` | ◐ | 格数、value、onChange、disabled | 40×48、当前格 2px 品牌描边 | 输入/退格/方向键 | Fluent v9 无 OTP,按输入框规则自定 |
 | `Label` | ✅ | size、weight、required、requiredText | 12/16、14/20、16/22 | 无 | 无 |
-| `Field` | ✅ | label、required、hint、validationState/message、orientation、size | 横向 33%/1fr、纵向 2px 间距 | 无 | 校验图标为字形 |
+| `Field` | ✅ | label、required、hint、validationState/message、orientation、size | 横向 33%/1fr、纵向 2px 间距 | 无 | 无 |
 | `Link` | ✅ | appearance、inline、disabled、href、onActivate | 品牌/中性、下划线 hover | 键盘 Enter/激活 | 无 |
-| `InfoLabel` | ✅ | info popover、ariaLabel | 图标 + 文本、Popover 面板 | 点击/Enter 打开,Esc 关闭 | 图标为字形 |
+| `InfoLabel` | ✅ | info popover、ariaLabel | 图标 + 文本、Popover 面板 | 点击/Enter 打开,Esc 关闭 | 无 |
 | `ColorPicker` | ✅ | value/default、size、shape、onColorChange | 色块、弹出面板、H/S/L/A 滑杆 | 点击打开、Esc、拖拽 | 弹层动画复用 Popover |
 | `ColorSwatch` | ✅ | color、size、shape、selected、disabled、onSelect | 16/20/24/32、选中环 | 点击/键盘 | 无 |
 | `SwatchPicker` | ✅ | 色块列表、selected、onSelect、radiogroup 语义 | 网格/行布局 | 方向键 roving、Enter/Space | 无 |
@@ -98,15 +98,15 @@
 | `Image` | ◐ | fit、shape、bordered、shadow、block | 圆角裁剪、shadow4 | 无 | 未暴露 `alt`(gpui Img 限制) |
 | `Avatar` | ✅ | 13 尺寸、shape、color、image/icon/initials/name、presence/badge、active/activeAppearance、background/foreground | 品牌/调色板、ring 2/3/4px、shadow4/8/16/28 | 无 | 无 |
 | `AvatarGroup` | ◐ | stack/spread/pie、size、max、onOverflowClick、自定义 overflow | 2px 分隔环;pie 根圆裁剪、2/3 槽位、2/3/4px 分隔缝 | 溢出 +N 可聚焦;pie 支持 1/2/3 槽位,超过 3 人自动并入 +N | 3 槽位右侧子项无法缩放(gpui 无 transform),以完整子元素扇区裁剪替代 |
-| `Persona` | ✅ | avatar/name/primary/secondary/tertiary/quaternary、presence/presenceOnly、textAlignment | Body1/Caption1 层级 | 无 | 图标为字形 |
-| `Tag` | ✅ | appearance、size、shape、icon、dismissible、onDismiss | filled/outline/brand、20/24/32 | 关闭按钮可聚焦 | 图标为字形 |
+| `Persona` | ✅ | avatar/name/primary/secondary/tertiary/quaternary、presence/presenceOnly、textAlignment | Body1/Caption1 层级 | 无 | 无 |
+| `Tag` | ✅ | appearance、size、shape、icon、dismissible、onDismiss | filled/outline/brand、20/24/32 | 关闭按钮可聚焦 | 无 |
 | `InteractionTag` / `TagGroup` | ✅ | primary/secondary 区域、appearance × size × shape、selected/disabled、onClick/onDismiss | 两段 hover/pressed 独立 | Tab/Enter/Space | 无 |
-| `MessageBar` | ✅ | intent、layout、shape、title/message/content/action(s)/dismissible/onDismiss | 意图底色/边框、图标 | 关闭按钮 | 图标为字形 |
+| `MessageBar` | ✅ | intent、layout、shape、title/message/content/action(s)/dismissible/onDismiss | 意图底色/边框、图标 | 关闭按钮 | 无 |
 | `Rating` | ✅ | value/default(f32)、max、step 0.5/1、size、color、readOnly、disabled、onChange | canvas 五角星(空心 EvenOdd 轮廓);悬停/点击按指针横向位置填充半星 | 点击半星/整星、hover 预览、方向键按 step 步进、Home/End | 无 |
 | `RatingDisplay` | ✅ | value(f32)、max、count、compact、size、color | canvas 五角星:空心为 EvenOdd 内外轮廓,填充按每颗星的 value 小数比例裁剪;数值/评价数 | 无 | 无 |
-| `Badge` | ✅ | appearance、color、shape、size、icon/iconPosition | 6/10/16/20/24/32 | 无 | 图标为字形 |
+| `Badge` | ✅ | appearance、color、shape、size、icon/iconPosition | 6/10/16/20/24/32 | 无 | 无 |
 | `CounterBadge` | ✅ | count、overflowCount、showZero、dot、appearance/color/shape/size | 同上 | 无 | 无 |
-| `PresenceBadge` | ✅ | 7 状态、6 尺寸 | 状态色 + 背景描边环 | 无 | 图标为字形 |
+| `PresenceBadge` | ✅ | 7 状态、6 尺寸 | 状态色 + 背景描边环 | 无 | 无 |
 | `Card` | ✅ | appearance 四档、size、floating、selected、horizontal、onClick | 圆角 2/4/6、shadow4/8、outline | hover/pressed | 无 |
 | `CardHeader` / `CardPreview` / `CardFooter` | ✅ | image/imageSize/header/description/action;preview children;footer children/action | 三列语义:图片固定列(右 margin 12)+ 文字列 1fr(标题/说明两行、行距 0)+ action 固定列(左 margin 12),垂直居中;32px 默认图像;贴边预览 | 无 | 无 |
 | `Progress` | ✅ | value/max、thickness、shape、color、indeterminate | 轨道/填充、palette 状态色 | indeterminate 3s 滑动 | 渐变模拟 CSS,无 transform |
@@ -141,7 +141,7 @@
 | 无 `aria-multiselectable` | Tree 多选 | 根 `role=Tree` 无法标注 multiselectable;每行复选框以 `role=CheckBox` + toggled 暴露 | 否 |
 | 无 HTML `<input type>` 语义 | TextInput email/number/search/tel/url | 仅暴露语义类型与 `TextInputType`;password 使用 gpui-base masked,无浏览器原生键盘/校验 UI | 否 |
 | 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
-| 无图标组件 | Tooltip/菜单/Field/InfoLabel/Avatar 等 | 使用 ✓、●、▾、⋯、⌕、ⓘ 等字形 | 否 |
+| 完整图标集 | 全部组件 | 内置 16 个常用 16px regular/filled Fluent System Icons;其余图标通过各组件 icon 槽注入 | 否(按需扩展) |
 | gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |
 | 无 text-justify | Text | `align=justify` 降级为 start | 否 |
 | `flex_wrap` 不收缩父容器 | Gallery 中长行 | gallery 手动分行 | 否 |
@@ -173,7 +173,7 @@
 | `Tree` | 根节点 `aria-multiselectable` | gpui 平台限制 | 无该 aria 属性;每行 CheckBox + toggled 暴露 |
 | `TextInput` / `SearchBox` | 浏览器原生 input type 语义/校验 UI | gpui 平台限制 | 仅暴露 `TextInputType`;password 走 gpui-base masked |
 | `Progress` / `Skeleton` / `Spinner` | 渐变/扫光/SVG 弧 | gpui 平台限制 | canvas + 渐变近似,视觉等价 |
-| 多个组件 | Fluent 图标集(✓、⌄、ⓘ、状态图标等) | gpui 平台限制 | 项目无图标集;统一用文字字形近似 |
+| 多个组件 | 完整 Fluent 图标集 | 已缩小为资源范围 | 内置常用子集;完整图标由调用方注入,不再使用文字字形 |
 | `DatePicker` | `mountNode` | gpui 平台限制 | 无 DOM portal;Popover 本身是独立 popup 窗口 |
 | `TimePicker` | `dateAnchor` | API 模型不适用 | 本库 TimePicker 仅有时间模型,无日期可锚定 |
 | `OtpInput` | 与 Fluent 参数一一对应 | API 模型不适用 | Fluent v9 无 OtpInput,按输入框规则自定 |

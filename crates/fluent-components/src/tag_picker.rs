@@ -31,6 +31,7 @@ use gpui::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::icon::{Icon, IconName};
 use crate::input_appearance::{self, InputAppearance};
 use crate::popover::Popover;
 use crate::select::{SelectOption, option_row};
@@ -615,7 +616,15 @@ impl RenderOnce for TagPicker {
             })
             .text_size(px(12.0))
             .text_color(colors.neutral_foreground_3.hsla())
-            .child(if open { "⌃" } else { "⌄" });
+            .child(
+                Icon::new(if open {
+                    IconName::ChevronUp
+                } else {
+                    IconName::ChevronDown
+                })
+                .size(12.0)
+                .color(colors.neutral_foreground_3),
+            );
         if !disabled {
             let state_for_chevron = state.clone();
             chevron = chevron.cursor_pointer().on_mouse_down(

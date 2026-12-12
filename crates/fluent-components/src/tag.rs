@@ -21,6 +21,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 use std::rc::Rc;
+use crate::icon::{Icon, IconName};
 
 type DismissHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -284,7 +285,11 @@ impl RenderOnce for Tag {
                         handler(window, cx);
                     }
                 })
-                .child("✕");
+                .child(
+                    Icon::new(IconName::Dismiss)
+                        .size(icon_size)
+                        .color(dismiss_color),
+                );
             dismiss = dismiss.style_with(move |s| {
                 s.size.width = Some(px(icon_size).into());
                 s.size.height = Some(px(icon_size).into());

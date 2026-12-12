@@ -27,6 +27,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::icon::{Icon, IconName};
 use crate::popover::Popover;
 
 type ClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -784,7 +785,11 @@ impl RenderOnce for Overflow {
                 .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
                     focus_for_press.focus(window, cx);
                 })
-                .child("⋯");
+                .child(
+                    Icon::new(IconName::MoreHorizontal)
+                        .size(20.0)
+                        .color(fg),
+                );
 
             let hidden: Vec<(usize, OverflowItem)> = if start_direction {
                 items

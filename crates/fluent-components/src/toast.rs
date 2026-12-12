@@ -39,6 +39,7 @@ use std::time::Duration;
 type ActionHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 use crate::button::Button;
+use crate::icon::{Icon, IconName};
 
 /// 语义。对应 Fluent 的 Toast intent。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -51,12 +52,12 @@ pub enum ToastIntent {
 }
 
 impl ToastIntent {
-    fn glyph(self) -> &'static str {
+    fn icon(self) -> IconName {
         match self {
-            ToastIntent::Info => "ⓘ",
-            ToastIntent::Success => "✓",
-            ToastIntent::Warning => "⚠",
-            ToastIntent::Error => "✕",
+            ToastIntent::Info => IconName::Info,
+            ToastIntent::Success => IconName::CheckmarkCircle,
+            ToastIntent::Warning => IconName::Warning,
+            ToastIntent::Error => IconName::ErrorCircle,
         }
     }
 }
@@ -425,7 +426,12 @@ impl Render for ToastHost {
                     .line_height(gpui::relative(1.0))
                     .text_size(px(20.0))
                     .text_color(icon_color.hsla())
-                    .child(intent.glyph()),
+                    .child(
+                        Icon::new(intent.icon())
+                            .filled(true)
+                            .size(20.0)
+                            .color(icon_color),
+                    ),
             );
 
             let mut content = div().flex_1().flex().flex_col().style_with(|s| {
@@ -469,7 +475,11 @@ impl Render for ToastHost {
             let host_for_close = host.clone();
             card = card.child(
                 Button::new(ElementId::Name(close_id.into()))
-                    .icon(div().child("✕"))
+                    .icon(
+                        Icon::new(IconName::Dismiss)
+                            .size(16.0)
+                            .color(theme.colors.neutral_foreground_2),
+                    )
                     .subtle()
                     .size(fluent_base::ControlSize::Small)
                     .on_click(move |_, _, cx| {

@@ -26,6 +26,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::icon::{Icon, IconName};
 use crate::input_appearance::{self, InputAppearance};
 use crate::popover::Popover;
 use crate::select::{SelectOption, option_row};
@@ -663,7 +664,7 @@ impl RenderOnce for Dropdown {
                             cx.stop_propagation();
                             clear_for_button(window, cx);
                         })
-                        .child("✕");
+                        .child(Icon::new(IconName::Dismiss).size(12.0).color(chevron_color));
                     clear_button = clear_button.style_with(move |s| {
                         s.size.width = Some(px(chevron_size).into());
                         s.size.height = Some(px(chevron_size).into());
@@ -678,7 +679,11 @@ impl RenderOnce for Dropdown {
                         .line_height(gpui::relative(1.0))
                         .text_size(px(chevron_size))
                         .text_color(chevron_color.hsla())
-                        .child("▾")
+                        .child(
+                            Icon::new(IconName::ChevronDown)
+                                .size(chevron_size)
+                                .color(chevron_color),
+                        )
                         .into_any_element()
                 }),
         );

@@ -12,6 +12,7 @@ use fluent_base::{
     padding_refinement,
 };
 use fluent_tokens::{Color, Duration, Radius, TextRole, Theme};
+use crate::icon::{Icon, IconName};
 use std::cell::Cell;
 use std::rc::Rc;
 use gpui::{
@@ -461,16 +462,14 @@ impl RenderOnce for Checkbox {
         let handler = self.on_change;
         let label = self.label.clone();
         let layout = LabelLayout::from(self.label_position);
-        let mark_style = TextRole::Caption1Strong.style();
-        let family = theme.font_family;
         let state = checked.to_state();
         let group: SharedString = format!("{:?}-checkbox", self.id).into();
 
         // 勾与减号都是品牌前景色;mixed 用减号 —— 这是 Fluent 的半选表达。
         let symbol = match checked {
-            Checked::Checked => "✓",
-            Checked::Mixed => "−",
-            Checked::Unchecked => "",
+            Checked::Checked => Some(IconName::Checkmark),
+            Checked::Mixed => Some(IconName::Subtract),
+            Checked::Unchecked => None,
         };
 
         // 外框自己画(这样 hover/pressed 能改边框和底色),
@@ -515,10 +514,14 @@ impl RenderOnce for Checkbox {
                             .items_center()
                             .justify_center()
                             .size_full()
-                            .font_family(family)
-                            .text_size(px(mark_style.size()))
-                            .line_height(px(mark_style.line_height()))
-                            .child(symbol),
+                            .when_some(symbol, |this, icon| {
+                                this.child(
+                                    Icon::new(icon)
+                                        .filled(true)
+                                        .size(size * 0.75)
+                                        .color(state_mark),
+                                )
+                            }),
                     ),
             );
 

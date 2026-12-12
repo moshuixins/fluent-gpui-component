@@ -26,6 +26,7 @@ use gpui::{
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use crate::icon::{Icon, IconName};
 use crate::popover::Popover;
 
 type ChangeHandler = Rc<dyn Fn(Option<Hsla>, &mut Window, &mut App)>;
@@ -157,7 +158,12 @@ fn swatch_box(
         .line_height(gpui::relative(1.0))
         .text_color(contrast_glyph(color));
     if selected {
-        swatch = swatch.child("✓");
+        swatch = swatch.child(
+            Icon::new(IconName::Checkmark)
+                .filled(true)
+                .size((size * 0.55).max(10.0))
+                .hsla(contrast_glyph(color)),
+        );
     }
     swatch
 }

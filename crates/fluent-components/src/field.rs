@@ -22,8 +22,7 @@
 //!   success=green.shade10),不是 status 的 danger/success/warning。
 
 use fluent_base::{
-    ActiveTheme, ColorExt, StyleBuilderExt, border_refinement, corners_refinement,
-    gap_refinement, padding_refinement,
+    ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement, padding_refinement,
 };
 use fluent_tokens::palette::{DARK_ORANGE, GREEN, RED};
 use fluent_tokens::{TextRole, Theme};
@@ -33,6 +32,7 @@ use gpui::{
 };
 
 use crate::label::{Label, LabelSize};
+use crate::icon::{Icon, IconName};
 
 /// 尺寸。对应 Fluent 的 `size`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -207,12 +207,12 @@ impl RenderOnce for Field {
         });
 
         if let (Some(color), Some(text)) = (state_color, state_message) {
-            // Fluent 的校验消息前面有 12px 状态图标 + 4px gutter;
-            // 没有图标集,用带圈的文字字形代替。
-            let glyph = if self.validation_state == ValidationState::Success {
-                "✓"
-            } else {
-                "!"
+            // Fluent 的校验消息前面有 12px 状态图标 + 4px gutter。
+            let icon_name = match self.validation_state {
+                ValidationState::Error => IconName::ErrorCircle,
+                ValidationState::Warning => IconName::Warning,
+                ValidationState::Success => IconName::CheckmarkCircle,
+                ValidationState::None => IconName::Info,
             };
             let icon_color = color.hsla();
             messages = messages.child(
@@ -222,21 +222,12 @@ impl RenderOnce for Field {
                     .items_start()
                     .style_with(|s| s.gap = gap_refinement(4.0, 0.0))
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .style_with(move |s| {
-                                s.size.width = Some(px(12.0).into());
-                                s.size.height = Some(px(12.0).into());
-                                s.margin.top = Some(px(2.0).into());
-                                s.border_widths = border_refinement(1.0);
-                                s.border_color = Some(icon_color);
-                                s.corner_radii = corners_refinement(6.0);
-                            })
-                            .text_size(px(8.0))
-                            .text_color(icon_color)
-                            .child(glyph),
+                        div().style_with(|s| s.margin.top = Some(px(2.0).into())).child(
+                            Icon::new(icon_name)
+                                .filled(true)
+                                .size(12.0)
+                                .hsla(icon_color),
+                        ),
                     )
                     .child(div().flex_1().child(message(text, icon_color, &theme))),
             );

@@ -18,7 +18,7 @@ use fluent_components::{
     BreadcrumbItem, Button, CardHeader,
     Checkbox,
     ColorPicker, ColorSwatchSize, SwatchPicker,
-    Checked, Combobox, Dialog, Drawer, DrawerPosition, FluentTooltip, TooltipAppearance,
+    Checked, Combobox, Dialog, Drawer, DrawerPosition, FluentTooltip, Icon, IconName, TooltipAppearance,
     TooltipExt, TooltipOptions,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavDrawer, NavDrawerSize, NavItem, Radio, RadioGroup,
@@ -6046,6 +6046,80 @@ fn text_input_text_type_clears_masking(cx: &mut TestAppContext) {
     assert_eq!(
         state.read_with(cx, |state, _| state.value()),
         gpui::SharedString::from("secret")
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Icon:内置 Fluent System Icons 子集
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn icons_render_fluent_svg_subset(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct IconHarness;
+        impl Render for IconHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let names = [
+                    IconName::Checkmark,
+                    IconName::Dismiss,
+                    IconName::ChevronDown,
+                    IconName::ChevronUp,
+                    IconName::ChevronLeft,
+                    IconName::ChevronRight,
+                    IconName::MoreHorizontal,
+                    IconName::Search,
+                    IconName::Info,
+                    IconName::Warning,
+                    IconName::ErrorCircle,
+                    IconName::CheckmarkCircle,
+                    IconName::Clock,
+                    IconName::Subtract,
+                    IconName::ArrowRight,
+                    IconName::Question,
+                ];
+                div()
+                    .flex()
+                    .items_start()
+                    .children(names.into_iter().enumerate().map(|(index, name)| {
+                        div()
+                            .debug_selector(move || format!("icon-{index}"))
+                            .child(Icon::new(name).size(16.0))
+                    }))
+                    .child(
+                        div()
+                            .debug_selector(|| "icon-filled".into())
+                            .child(
+                                Icon::new(IconName::Checkmark)
+                                    .filled(true)
+                                    .size(20.0),
+                            ),
+                    )
+            }
+        }
+        Root::new(cx.new(|_| IconHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    const SELECTORS: [&str; 16] = [
+        "icon-0", "icon-1", "icon-2", "icon-3", "icon-4", "icon-5", "icon-6", "icon-7",
+        "icon-8", "icon-9", "icon-10", "icon-11", "icon-12", "icon-13", "icon-14",
+        "icon-15",
+    ];
+    for selector in SELECTORS {
+        let bounds = cx
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("{selector} should render"));
+        assert!(
+            (bounds.size.width.as_f32() - 16.0).abs() < 0.75
+                && (bounds.size.height.as_f32() - 16.0).abs() < 0.75,
+            "{selector} should be 16x16"
+        );
+    }
+    let filled = cx.debug_bounds("icon-filled").expect("filled icon");
+    assert!(
+        (filled.size.width.as_f32() - 20.0).abs() < 0.75,
+        "filled icon keeps its requested size"
     );
 }
 

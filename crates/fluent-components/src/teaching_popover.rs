@@ -31,6 +31,7 @@ use std::rc::Rc;
 
 use crate::button::Button;
 use crate::popover::Popover;
+use crate::icon::{Icon, IconName};
 
 /// 外观。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -380,7 +381,11 @@ impl RenderOnce for TeachingPopover {
                 Button::new(ElementId::Name(
                     format!("{}-teaching-close", self.id).into(),
                 ))
-                .icon(div().child("✕"))
+                .icon(
+                    Icon::new(IconName::Dismiss)
+                        .size(16.0)
+                        .color(theme.colors.neutral_foreground_2),
+                )
                 .subtle()
                 .size(fluent_base::ControlSize::Small)
                 .on_click(move |_, window, cx| close(window, cx))

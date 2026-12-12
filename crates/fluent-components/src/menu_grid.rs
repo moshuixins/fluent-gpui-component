@@ -29,6 +29,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::icon::{Icon, IconName};
 use crate::menu::Menu;
 use crate::popover::Popover;
 
@@ -487,7 +488,11 @@ fn submenu_trigger(
         .on_mouse_down(MouseButton::Left, move |_, window, cx| {
             focus_for_mouse.focus(window, cx);
         })
-        .child("⋯")
+        .child(
+            Icon::new(IconName::MoreHorizontal)
+                .size(20.0)
+                .color(colors.neutral_foreground_2),
+        )
         .into_any_element();
     Popover::new(ElementId::Name(
         format!("{id}-menu-grid-submenu-{index}").into(),

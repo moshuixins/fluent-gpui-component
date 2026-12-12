@@ -49,6 +49,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::icon::{Icon, IconName};
+
 
 type ActiveIndexHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type AutoplayHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
@@ -56,7 +58,7 @@ type NavSelectHandler = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 struct ArrowSpec {
     label: SharedString,
-    glyph: &'static str,
+    icon: IconName,
     debug: &'static str,
 }
 
@@ -605,7 +607,7 @@ fn focusable_nav(
     };
     let focus_color = c.stroke_focus_2;
     let radius = theme.radius(Radius::Medium);
-    let ArrowSpec { label, glyph, debug } = spec;
+    let ArrowSpec { label, icon, debug } = spec;
     let button = div()
         .id(id)
         .debug_selector(move || debug.into())
@@ -629,7 +631,7 @@ fn focusable_nav(
         .text_size(px(18.0))
         .line_height(px(18.0))
         .text_color(fg.hsla())
-        .child(glyph);
+        .child(Icon::new(icon).size(20.0).color(fg));
     if disabled {
         return button
             .child(content)
@@ -1106,7 +1108,7 @@ impl RenderOnce for Carousel {
                 ElementId::Name(format!("{}-carousel-prev", self.id).into()),
                 ArrowSpec {
                     label: SharedString::from("Go to previous"),
-                    glyph: "‹",
+                    icon: IconName::ChevronLeft,
                     debug: "carousel-prev",
                 },
                 prev_focus,
@@ -1118,7 +1120,7 @@ impl RenderOnce for Carousel {
                 ElementId::Name(format!("{}-carousel-next", self.id).into()),
                 ArrowSpec {
                     label: SharedString::from("Go to next"),
-                    glyph: "›",
+                    icon: IconName::ChevronRight,
                     debug: "carousel-next",
                 },
                 next_focus,

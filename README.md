@@ -298,19 +298,19 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | 组件 | 对照后修正 |
 |---|---|
 | `Button` | appearance × color × shape 三轴(见下节);minWidth 64/96;`icon` / `iconPosition` / `ariaLabel` / `disabledFocusable`;Toggle/Compound/MenuButton 同样透传 `ariaLabel`,SplitButton 另有 `menuAriaLabel`;icon-only 24/32/40;焦点是 1px 描边 + 1px inset,不改底色;hover/pressed 用 100ms `durationFaster` + `curveEasyEase` 过渡(spring 实现) |
-| `ToggleButton` / `CompoundButton` / `MenuButton` / `SplitButton` | 复用 Button 的行为与 100ms 过渡:ToggleButton 的 checked 用 selected 配色(isAccessible 转品牌实心);CompoundButton 双行(主 14/16 semibold、副 12/14 regular,40px 图标,8/14/18 padding);MenuButton 尾随 12/16px 箭头,展开用 selected 配色;SplitButton 主段去右圆角、菜单段去左圆角并画 1px 分隔线,菜单段最小宽 24/32/40 |
+| `ToggleButton` / `CompoundButton` / `MenuButton` / `SplitButton` | 复用 Button 的行为与 100ms 过渡:ToggleButton 的 checked 用 selected 配色(isAccessible 转品牌实心);CompoundButton 双行(主 14/16 semibold、副 12/14 regular,40px 图标,8/14/18 padding);MenuButton 尾随 12/16px ChevronDown,展开用 selected 配色;SplitButton 主段去右圆角、菜单段去左圆角并画 1px 分隔线,菜单段最小宽 24/32/40 |
 | `Badge` | 尺寸表 6 / 10 / 16 / 20 / 24 / 32,minWidth=height;padding 4 / 6 / 6 / 8;字号只有两档(≤small 用 caption2Strong,≥medium 用 caption1Strong);取色改为 palette(red / darkOrange / green / yellow)+ important/informative 用中性色;新增 `icon` / `iconPosition` |
 | `Checkbox` / `Switch` / `Radio` | 选中态改用 `colorCompoundBrand*`;新增 Checkbox 的 `size`(16/20)与 `shape`(square/circular)、Switch 的 `size`(40×20 / 32×16)与 `labelPosition`(above/after/before)、Radio 的 `labelPosition`(after/below);indicator/track 四周 8px 外边距、label 8px 内边距,行高 32(switch 36);hover/pressed 全部走对应 token;switch 未选中轨道改为 1px 描边透明胶囊,thumb 200ms `durationNormal` + `curveEasyEase` 滑动 |
-| `SearchBox` | Input + 搜索图标 `⌕` + 清除按钮 `×`(值非空时);最大宽 468,左右内边距 6/8/10,点击清除会清空 `InputState` |
+| `SearchBox` | Input + Fluent `Search` 图标 + 清除按钮 `Dismiss`(值非空时);最大宽 468,左右内边距 6/8/10,点击清除会清空 `InputState` |
 | `Link` | `appearance` default / subtle、`inline`、`disabled`;默认品牌链接色,hover/pressed 换色并出下划线;焦点用下划线近似 Fluent 的双下划线 |
-| `InfoLabel` | Label + `ⓘ` 按钮(Popover Small/12px 内边距);图标 16px、Foreground3,hover 转 Foreground1;可 Tab 聚焦,Enter/Space 开合,Esc 关闭并归还焦点 |
+| `InfoLabel` | Label + Fluent `Info` 图标按钮(Popover Small/12px 内边距);图标 16px、Foreground3,hover 转 Foreground1;可 Tab 聚焦,Enter/Space 开合,Esc 关闭并归还焦点 |
 | `Image` | `fit` default / center / contain / cover / none、`shape` square / rounded / circular、`bordered`、`shadow`(shadow4)、`block`;圆角裁剪由外层容器负责 |
 | `Avatar` | 13 档尺寸(16…120)、circular / square、`active` + `activeAppearance` ring/shadow(inactive 0.8 透明度);image → icon → initials → name 推导;color(brand/neutral/colorful/red/orange/yellow/marigold/green/berry);右下角可叠 PresenceBadge(尺寸随手像缩放) |
 | `AvatarGroup` | layout stack(叠放)/ spread(平铺)/ pie;size、max + `+N` 溢出头像、onOverflowClick、自定义 overflow;头像间 2px 背景分隔环;pie 按 Fluent 扇形几何:根节点圆形裁剪,2 槽位左右对半、3 槽位左半圆 + 右上/右下四分之一,分隔缝 2/3/4px;gpui 无 transform,3 槽位右侧以完整子元素扇区裁剪代替缩放 |
 | `TagPicker` | options / selectedOptions·defaultSelectedOptions / selectionMode single·multiselect / appearance·size / open·defaultOpen / placeholder·disabled·invalid / onSelectionChange·onOpenChange;选中项以 Tag 排在输入框内、可逐个关闭;输入过滤、Down/Up/Enter/Backspace/Esc;`group_header` / `group` 渲染 `TagPickerOptionGroup` 标题;role=ComboBox + ListBox |
 | `Tag` | appearance filled / outline / brand、size extra-small / small / medium、shape rounded / circular;`icon`、`secondary_text`、`dismissible` + `on_dismiss`;filled 用 NeutralBackground3,outline 用 1px NeutralStroke1 |
 | `InteractionTag` / `TagGroup` | 主区域与关闭段各自可聚焦、独立 hover/pressed;appearance × size × shape、selected / disabled、onClick / onDismiss;TagGroup 是 role=list 的换行容器,gap 8 |
-| `MessageBar` | intent info / success / warning / error、layout singleline / multiline、shape rounded / square;标题、正文、操作槽、关闭按钮;底色用 status subtle 背景,图标用字形近似 |
+| `MessageBar` | intent info / success / warning / error、layout singleline / multiline、shape rounded / square;标题、正文、操作槽、关闭按钮;底色用 status subtle 背景,意图图标用 Fluent filled 图标 |
 | `Toast` / `ToastHost` | 命令式队列:show(options) / dismiss / dismissAll;intent info/success/warning/error、title/body/action、timeout(默认 5s,None 常驻);320px、shadow8、1px 透明描边;测量内容高度后以 200ms 高度+透明度进场、100ms 退场,栈内其余项随高度平滑移动;悬停暂停自动消失并保留剩余时间;最多保留 5 条,超限时最旧项动画退出 |
 | `Drawer` | open / position start·end·bottom / size 320·592·940·full / title / separator / closable;焦点陷阱、Esc、遮罩关闭与焦点归还复用 gpui-base Sheet;面板 400ms 从停靠侧滑入,关闭时滑出并让遮罩同步淡出,400ms 后卸载(退场期间 BaseSheet 保持挂载) |
 | `TeachingPopover` | target / steps / open·defaultOpen / step·defaultStep / appearance neutral·brand / dontShow;标题+关闭、正文、Don't show again、1 of N、Back/Next(末步 Finish);onOpenChange / onStepChange / onFinish / onDontShow;定位与 Esc/外部关闭复用 Popover;步骤切换/首次打开时内容区 200ms 淡入,generation 保证回退到旧步骤也重播 |
@@ -323,14 +323,14 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `ColorSwatch` / `SwatchPicker` | 色块 20/24/32、rounded/circular/square;选中品牌描边 + 对比色 ✓;SwatchPicker 为 role=radiogroup,每个色块可聚焦、单选 |
 | `Persona` | avatar / name / primaryText / secondaryText / tertiaryText / quaternaryText / presence / presenceOnly / textAlignment(start/center);primary body1 semibold,其余 caption1 逐级变浅 |
 | `Toolbar` | 行为复用 gpui-base Toolbar(role=toolbar、方向键循环焦点、纵向 Up/Down);1px NeutralStroke2、4px 圆角、NeutralBackground1 底;`size` small(0/4)/ medium(4/8,默认)/ large(4/20) padding,并同步 `ToolbarButton` / `ToolbarToggleButton` / `ToolbarRadioButton` 的控件高度(24/32/40);`divider()` 与 `ToolbarGroup`(分组内同样继承 size) |
-| `Overflow` | 自动测量可用空间,放不下的项收进尾部「⋯」Popover 菜单;`overflowAxis` horizontal/vertical、`overflowDirection` start/end、`padding`(默认 10)、`minimumVisible`、`measureGap`(内部 gap 默认计入)、`hasHiddenItems`、`menuContent` 自定义菜单、`grouped_menu_content` 接收按 group_id 聚合的 OverflowGroup 列表、`group_label` 为分组提供标题、`OverflowHandle::update_overflow()` 命令式重算、`OverflowItem::group_id` 分组、每项 icon/disabled/onClick、`onOverflowChange` 上报 `hasOverflow`、逐项与逐组可见性;默认菜单按 group_id 分区;每项与菜单项都可聚焦、Enter/Space 激活;容器与菜单使用 role=group/menu |
+| `Overflow` | 自动测量可用空间,放不下的项收进尾部 MoreHorizontal 图标 Popover 菜单;`overflowAxis` horizontal/vertical、`overflowDirection` start/end、`padding`(默认 10)、`minimumVisible`、`measureGap`(内部 gap 默认计入)、`hasHiddenItems`、`menuContent` 自定义菜单、`grouped_menu_content` 接收按 group_id 聚合的 OverflowGroup 列表、`group_label` 为分组提供标题、`OverflowHandle::update_overflow()` 命令式重算、`OverflowItem::group_id` 分组、每项 icon/disabled/onClick、`onOverflowChange` 上报 `hasOverflow`、逐项与逐组可见性;默认菜单按 group_id 分区;每项与菜单项都可聚焦、Enter/Space 激活;容器与菜单使用 role=group/menu |
 | `Carousel` | cards / activeIndex·defaultActiveIndex / onActiveIndexChange、appearance flat·elevated、groupSize(数字或 auto)、align start·center·end、circular、draggable、motion slide·fade、navLayout 五种、autoplayButton + interval;页码 tablist(左右键移焦点、Home/End、Enter/Space 跳页),卡片 tabpanel;slide 用弹簧平移,fade 300ms 交叉淡入;auto 在布局后用 viewport 宽度与 auto-size 卡片自然宽度计算每页数量(含 gap),窗口尺寸变化会重算;拖拽释放时按最近 120ms 速度做惯性投影(快速短滑不足 15% 也能翻页,慢速短拖回弹)。已知差异:无 inert/aria-live(平台) |
 | `Calendar` | value·defaultValue / displayedDate·defaultDisplayedDate / layout legacy·auto·sideBySide·overlay / view day·month·year / dateRangeType day·week·workWeek·month / min·max·restricted / workWeekDays / firstDayOfWeek·firstWeekOfYear·showWeekNumbers / today·showGoToToday·showCloseButton / highlightCurrentMonth·highlightSelectedMonth / strings / getMarkedDays;onSelectDate(date, range)、onNavigateDate、onViewChange、onDismiss;日/月/年三个网格方向键+Home/End/PageUp/Down+Enter/Space,跨月自动翻页并移交焦点;月份格与年份格按 min/max 禁用(禁用配色、不可点击、aria-disabled);sideBySide 时 day 网格 + 1px 分隔线 + month 网格并排,goToToday 排在 month 列底部;overlay 时 header 在 day/month 间切换;220px 紧凑面板、28px 日格、40px 月格;formatters(formatDay/Month/Year/MonthDayYear/MonthYear)覆盖日期文本;goToToday 在已显示今天月份时禁用、点击只导航不改选中。auto 按窗口宽度 440px 阈值在 sideBySide / overlay 间切换;CalendarStrings 含周数/选中日期/今天日期/月·年头部/标记日期的读屏模板,周数格与网格标签按模板输出,标记日期显示 4px 圆点 |
 | `DatePicker` | value·defaultValue / open·defaultOpen / placeholder·disabled·invalid·size·appearance·underlined·borderless·width / minDate·maxDate·restrictedDates / today·initialPickerDate / firstDayOfWeek·firstWeekOfYear·showWeekNumbers·showGoToToday·showCloseButton·isMonthPickerVisible / allowTextInput·formatDate·parseDateFromString·required·allFocusable / inlinePopup·openOnClick·disableAutoFocus·positioning(position·align·offset)·calendarProps·textField / onSelectDate·onOpenChange·onValidationResult;Fluent Input 外观与焦点底边强调条,弹层复用 Popover+Calendar,inlinePopup 直接排在输入框下方;Enter 提交、blur 只校验(required/invalid/out-of-bounds) |
 | `TimePicker` | value·defaultValue / open·defaultOpen / startHour·endHour(exclusive)·increment(默认 30) / hourCycle h11·h12·h23·h24 / showSeconds / freeform·clearable / formatTime·parseTimeFromString / onTimeChange·onOpenChange·onValidationResult;以内核 Combobox 提供输入、下拉、键盘与清除;自由输入按 Enter 解析并校验范围 |
 | `Nav` | selectedValue / defaultSelectedValue / onSelectedChange;item 支持 icon / badge / disabled / href;NavCategory 可展开(子项缩进 32px)、NavSectionHeader、NavDivider;选中态 3px 品牌指示条 + semibold;`tabbable`(默认 false)单一 Tab 停靠点 + Up/Down/Home/End 移动、Left/Right 收起/展开分类并进入子项,设为 true 时每项进入 Tab 序;`max_items` 显式折叠,`collapse_width` + `narrow_max_items` 在窄容器下自动把多余根级条目收进 More 菜单(分类/分组/分隔线在菜单中展开),宽度恢复自动展开 |
 | `NavDrawer` | `open` / `position` start·end·bottom / `size`(不传为 260,small 320·medium 592·large 940·full)/ `aria_label` / `tabbable`;`nav(Nav)` 设置内容并把 tabbable 透传给 Nav;内部复用 Drawer 的面板与遮罩,但去掉标题栏、关闭按钮与分隔线,内容 padding 为 0 让 Nav 行贴边;焦点陷阱、Esc/遮罩关闭、400ms 滑入/滑出;`on_open_change` 上报开合,用于受控写回 |
-| `Tree` | 行为复用 gpui-base Tree:Up/Down 选择、Left/Right 收起/展开、Enter 切换、点击与滚动;Fluent 行高 32/28、每级缩进 16px、展开箭头、glyph 图标、选中/hover/焦点环;selected / on_select / on_expand;`selection_mode` single / multi,多选在展开箭头后渲染 16px 复选框,点击或 Space 切换,selected_items 受控 + on_selection_change 上报;`draggable(true)` + on_move 提供浮动拖拽预览、Before/After/Inside 投放指示(文件夹中部为 Inside,禁止拖入自身子树),组件不自动改数据 |
+| `Tree` | 行为复用 gpui-base Tree:Up/Down 选择、Left/Right 收起/展开、Enter 切换、点击与滚动;Fluent 行高 32/28、每级缩进 16px、Chevron 展开箭头、图标槽、选中/hover/焦点环;selected / on_select / on_expand;`selection_mode` single / multi,多选在展开箭头后渲染 16px 复选框,点击或 Space 切换,selected_items 受控 + on_selection_change 上报;`draggable(true)` + on_move 提供浮动拖拽预览、Before/After/Inside 投放指示(文件夹中部为 Inside,禁止拖入自身子树),组件不自动改数据 |
 | `List` | gpui 可变高度 `list` 虚拟化:每行按内容测量(最小 40、上下 padding 8,带 secondary text 自然变高),`ListItem::height` 可显式覆盖,内容签名变化时 remeasure;`ListGroup::new(...).item(...)` + `List::group` 渲染 32px 分组标题(不可选、键盘导航跳过);selectionMode single / multiselect / none、selectedItems / defaultSelectedItems、onSelectionChange;整表一个 Tab 停靠点,Up/Down/Home/End 移动活动行并滚动到可见区,Enter/Space 切换;图标/次要文字、选中与焦点环 |
 | `Table` / `DataGrid` | 语义结构复用 gpui-base Table 部件;selectionMode none/single/multiselect、selectedRows/defaultSelectedRows、onSelectionChange;受控排序 sortState/defaultSortState、onSortChange(点击表头循环 asc/desc/none);small 32 / medium 44 行高、表头 semibold、多选 16px 复选框(全选/半选)、选中行 3px 品牌条;`resizableColumns` 拖拽列右缘调整宽度(最小 48px,onColumnResize 连续上报),`reorderableColumns` 拖拽表头重排(跨过相邻列中心即换位,onColumnReorder 上报新顺序,重排拖拽不会触发排序) |
 | `Rating` | value / defaultValue(f32) / max / step 0.5·1 / size / color(marigold/neutral/brand)/ disabled / readOnly;canvas 星形(空心为 EvenOdd 轮廓),点击按指针横向位置取整或半星,悬停预览、方向键按 step 步进、Home/End;RatingDisplay 按 value 小数比例裁剪填充,支持 max/count/compact |
@@ -339,6 +339,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)、`contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6)与 `input_type` text/email/password/number/search/tel/url(password 使用 gpui-base masked 字符遮蔽),hover 底边/描边用对应 token |
 | `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗;`appearance` 同上(无 Textarea 的 underline 限制,SpinButton 官方支持 underline) |
 | `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;新增 `alignContent`(start/end 侧线限制 8px);纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
+| `Icon` | `IconName`(checkmark / dismiss / chevron ×4 / more / search / info / warning / errorCircle / checkmarkCircle / clock / subtract / arrowRight / question)、`size`、`filled`、`color` / `hsla`;内置 Fluent System Icons 16px SVG,用 `text_color` 着色;装饰性图标不单独进 Tab 序 |
 | `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
 | `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;`labelPosition` 补 `above`;1.5s 整环旋转 + 弧长 30°..255° 往返 |
 | `Skeleton` | API 改为 `animation` / `appearance` / `shape` / `size`;用 `NeutralStencil1/2`;wave 3s、pulse 1s |
@@ -349,11 +350,11 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `CardHeader` / `CardPreview` / `CardFooter` | CardHeader:`image`(`image_size`,默认 32)/ `header` / `description` / `action`;按 Fluent 三列语义布局:图片固定列(右 margin 12)+ 文字列(1fr,标题/说明两行、无行距)+ action 固定列(左 margin 12),整体垂直居中;CardPreview:贴边内容并裁剪;CardFooter:左侧内容 + 右侧 action(自动推到最右) |
 | `Tooltip` | **默认改为浅色气泡**(normal);inverted 才用 `BackgroundStatic`;maxWidth 240;padding 4/11/6;1px 透明描边;shadow8;内容槽支持纯文本与任意 `AnyElement`(`FluentTooltip::content` / `TooltipExt::tooltip_rich`,工厂每次显示重建);`TooltipOptions` 暴露 appearance / withArrow / showDelay / relationship;`tooltip_with_arrow` / `tooltip_inverted_with_arrow` 用 canvas 画 9×6 下方箭头 |
 | `Popover` | appearance normal / inverted / brand;半径 4、1px 透明描边、shadow16(ambient 0 0 2);`size` 12/16/20;`withArrow` 按 size 画 6/8px 高箭头,方向随 anchor;菜单用 `padding(4)`;入场 400ms `durationSlower` 淡入、受控关闭 250ms 淡出后卸载(滑动因无 transform 未做) |
-| `MenuGrid` | circular(默认 true)、MenuGridGroup + 组头、MenuGridItem 的 icon / sub_text / firstSubAction / secondSubAction / submenu / disabled / onClick / aria-label;MenuGridRow + MenuGridCell(span) 支持一行多格的非对称网格;子菜单用右侧「⋯」触发器(Popover);role=menu,上下键跨行、左右键跨格、Home/End、首字母跳转、Enter/Space 激活 |
-| `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;`MenuItem` 支持 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)、`MenuGroupHeader`(32 高、12px semibold);`Menu::submenu` / `MenuItem::submenu` 用右侧锚定的嵌套 Popover,父项显示「›」;`hoverDelay`(默认 500ms)与 `openOnHover`(子菜单默认 true)控制悬停自动展开、离开同延迟收回(父项与子菜单面板都算 hover 区域),点击仍可切换 |
+| `MenuGrid` | circular(默认 true)、MenuGridGroup + 组头、MenuGridItem 的 icon / sub_text / firstSubAction / secondSubAction / submenu / disabled / onClick / aria-label;MenuGridRow + MenuGridCell(span) 支持一行多格的非对称网格;子菜单用右侧 MoreHorizontal 图标触发器(Popover);role=menu,上下键跨行、左右键跨格、Home/End、首字母跳转、Enter/Space 激活 |
+| `Menu` | 面板 4px / 138–300;项最小高 32、padding 6、文字 `Foreground2`;分隔线 -5px 吃到面板边缘;`MenuItem` 支持 `secondaryText` / `subText` / `icon`、`MenuItemCheckbox`(16px checkmark)、`MenuItemRadio`、`MenuItemSwitch`(32×16)、`MenuGroupHeader`(32 高、12px semibold);`Menu::submenu` / `MenuItem::submenu` 用右侧锚定的嵌套 Popover,父项显示 ChevronRight 图标;`hoverDelay`(默认 500ms)与 `openOnHover`(子菜单默认 true)控制悬停自动展开、离开同延迟收回(父项与子菜单面板都算 hover 区域),点击仍可切换 |
 | `Dialog` / `AlertDialog` | 标题 subtitle1(20/28);区块间距 8;maxWidth 600;描述用 `Foreground1`;遮罩与面板 250ms `durationGentle` 淡入,关闭时保持挂载 250ms 淡出后卸载(缩放 0.85→1 因无 transform 未做) |
 | `RadioGroup` | 组本身无 gap,间距来自每个 Radio 的 8px margin |
-| `PresenceBadge` | 7 种状态(available/away/busy/dnd/offline/out-of-office/unknown)、6 档尺寸(6/10/12/16/20/28);用 marigold/lightGreen/berry 色阶与 1px Background1 描边环;图标用字形近似 |
+| `PresenceBadge` | 7 种状态(available/away/busy/dnd/offline/out-of-office/unknown)、6 档尺寸(6/10/12/16/20/28);用 marigold/lightGreen/berry 色阶与 1px Background1 描边环;状态图标用 Fluent SVG |
 | `Text` | 新增 `wrap`(默认 true,false 时 nowrap);逐档核对官方 `typographyStyles`:100–600 的字号/行高 10/14、12/16、14/20、16/22、20/28、24/32 全部一致;weight regular/medium/semibold/bold、font base/monospace/numeric 也对齐。gpui 没有 text-justify,`align="justify"` 退化为 start |
 | `OtpInput` | Fluent 2 的 React v9 与 WinUI 3 都**没有 OTP 组件**,无上游可对照;按通用输入框规则自定为 40×48 格、1px `NeutralStroke1`、当前格 2px 品牌描边、Body2 居中 |
 
@@ -362,9 +363,6 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | 弃用的 shadow 外观 | `filled-darker-shadow` / `filled-lighter-shadow` 未实现(官方已标记 deprecated) |
 | Textarea 的 underline | Fluent 的 Textarea 本身没有 underline;传入会得到无描边透明框 |
 
-| 图标 | 菜单 checkmark 的图标字形(用 ✓/● 文字代替)、子菜单箭头、Field 校验图标、Dialog 关闭按钮 |
-
-| SearchBox / InfoLabel 图标 | 用 `⌕` / `ⓘ` 字形代替图标集(gpui 没有图标组件) |
 | Image 的 alt | gpui `Img` 不支持无障碍标签,`alt` 未暴露 |
 
 ### 动效与交互态
@@ -442,6 +440,10 @@ Checkbox::new("y").label("同意").label_position(LabelPosition::Before)
 
 本项目自身采用 MIT OR Apache-2.0。
 
+图标子集来自 [microsoft/fluentui-system-icons](https://github.com/microsoft/fluentui-system-icons)(MIT),
+固定到 commit `e4d15eae757a9b04c9b22186c0b1806f7a7134cc`;文件与许可见
+`crates/fluent-components/assets/icons/NOTICE`。
+
 ## 运行
 
 ```bash
@@ -458,15 +460,16 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、`Theme::high_contrast(Black/White)` forced-colors 调色板(阴影透明、系统 canvas/text/accent/disabled 四色)、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`NavDrawer`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
+| `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`NavDrawer`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Icon`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 114 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 115 个集成测试覆盖。
 
 ### 已知限制
 
-- **没有图标集。** Menu 的 checkmark 与子菜单「›」、Field 的校验
-  图标、Dialog 的关闭按钮都用文字字形代替;Tooltip 箭头已用 canvas 绘制。
+- **图标为内置子集。** 内置 16 个常用 Fluent System Icons(16px
+  regular/filled,覆盖 checkmark、dismiss、chevron、more、search、status 等);
+  完整图标集由调用方通过各组件的 icon 槽注入。
 - **gpui 没有 CSS transition/transform。** 颜色/位移过渡用 `with_spring` 近似
   (Button 100ms、Switch 200ms、Tabs 300ms);Dialog 的 scale、Popover 的 10px
   滑动受此限制尚未实现,文字色也仍是瞬时切换。

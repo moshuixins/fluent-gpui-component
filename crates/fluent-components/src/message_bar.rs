@@ -23,6 +23,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
+use crate::icon::{Icon, IconName};
 
 type DismissHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -37,12 +38,12 @@ pub enum MessageBarIntent {
 }
 
 impl MessageBarIntent {
-    fn glyph(self) -> &'static str {
+    fn glyph(self) -> IconName {
         match self {
-            MessageBarIntent::Info => "ⓘ",
-            MessageBarIntent::Success => "✓",
-            MessageBarIntent::Warning => "⚠",
-            MessageBarIntent::Error => "✕",
+            MessageBarIntent::Info => IconName::Info,
+            MessageBarIntent::Success => IconName::CheckmarkCircle,
+            MessageBarIntent::Warning => IconName::Warning,
+            MessageBarIntent::Error => IconName::ErrorCircle,
         }
     }
 }
@@ -187,7 +188,12 @@ impl RenderOnce for MessageBar {
             .line_height(gpui::relative(1.0))
             .text_size(px(20.0))
             .text_color(icon_color.hsla())
-            .child(self.intent.glyph());
+            .child(
+                Icon::new(self.intent.glyph())
+                    .filled(true)
+                    .size(20.0)
+                    .color(icon_color),
+            );
 
         let has_actions = !self.actions.is_empty();
         let mut actions = div().flex().flex_row().items_center().style_with(|s| {
@@ -277,7 +283,11 @@ impl RenderOnce for MessageBar {
                             handler(window, cx);
                         }
                     })
-                    .child("✕"),
+                    .child(
+                        Icon::new(IconName::Dismiss)
+                            .size(16.0)
+                            .color(theme.colors.neutral_foreground_2),
+                    ),
             );
         }
 

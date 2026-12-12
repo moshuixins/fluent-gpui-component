@@ -34,6 +34,7 @@ use gpui::{
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
     Window, div, prelude::FluentBuilder as _, px,
 };
+use crate::icon::{Icon, IconName};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -240,9 +241,19 @@ fn checkbox(theme: &Theme, checked: bool, indeterminate: bool, disabled: bool) -
         .text_size(px(11.0))
         .line_height(gpui::relative(1.0));
     if checked {
-        box_el = box_el.child("✓");
+        box_el = box_el.child(
+            Icon::new(IconName::Checkmark)
+                .filled(true)
+                .size(12.0)
+                .color(glyph),
+        );
     } else if indeterminate {
-        box_el = box_el.child("–");
+        box_el = box_el.child(
+            Icon::new(IconName::Subtract)
+                .filled(true)
+                .size(12.0)
+                .color(glyph),
+        );
     }
     box_el
 }

@@ -26,6 +26,7 @@ use gpui::{
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Window,
     div, prelude::FluentBuilder as _, px,
 };
+use crate::icon::{Icon, IconName};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -392,7 +393,11 @@ impl RenderOnce for Accordion {
             let toggle_for_header = toggle.clone();
             let header_color = if is_disabled { disabled_fg } else { fg };
             let header_hover = hover_bg;
-            let chevron = if is_open { "▴" } else { "▾" };
+            let chevron = if is_open {
+                IconName::ChevronUp
+            } else {
+                IconName::ChevronDown
+            };
 
             let mut header = div()
                 .id(ElementId::NamedChild(
@@ -454,7 +459,7 @@ impl RenderOnce for Accordion {
                 .line_height(gpui::relative(1.0))
                 .text_size(px(16.0))
                 .text_color(icon_color.hsla())
-                .child(chevron)
+                .child(Icon::new(chevron).size(16.0).color(icon_color))
                 .into_any_element();
 
             if icon_position == AccordionIconPosition::Start {

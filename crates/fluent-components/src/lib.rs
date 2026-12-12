@@ -22,6 +22,7 @@ pub mod alert_dialog;
 pub mod dialog;
 pub mod field;
 pub mod image;
+pub mod icon;
 pub mod info_label;
 pub mod input_appearance;
 pub mod interaction_tag;
@@ -110,6 +111,7 @@ pub use image::{Image, ImageFit, ImageShape};
 pub use interaction_tag::{
     InteractionTag, InteractionTagAppearance, InteractionTagShape, InteractionTagSize, TagGroup,
 };
+pub use icon::{Icon, IconName};
 pub use info_label::InfoLabel;
 pub use input_appearance::InputAppearance;
 pub use label::{Label, LabelSize, LabelWeight};

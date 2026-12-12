@@ -31,6 +31,8 @@ use fluent_base::{
     corners_refinement, gap_refinement, padding_refinement,
 };
 use fluent_tokens::{Color, Radius};
+
+use crate::icon::{Icon, IconName};
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
@@ -799,7 +801,7 @@ struct HeaderButton {
     element_id: ElementId,
     focus: FocusHandle,
     label: SharedString,
-    glyph: &'static str,
+    icon: IconName,
     debug: &'static str,
     disabled: bool,
     on_press: ActionHandler,
@@ -810,7 +812,7 @@ fn header_button(button: HeaderButton, theme: &fluent_tokens::Theme) -> AnyEleme
         element_id,
         focus,
         label,
-        glyph,
+        icon,
         debug,
         disabled,
         on_press,
@@ -850,7 +852,7 @@ fn header_button(button: HeaderButton, theme: &fluent_tokens::Theme) -> AnyEleme
         .text_size(px(12.0))
         .line_height(px(28.0))
         .text_color(fg.hsla())
-        .child(glyph);
+        .child(Icon::new(icon).size(16.0).color(fg));
     if disabled {
         return element
             .child(content)
@@ -1505,7 +1507,7 @@ impl RenderOnce for Calendar {
                     ),
                     focus: prev_focus,
                     label: prev_label,
-                    glyph: "‹",
+                    icon: IconName::ChevronLeft,
                     debug: "calendar-prev",
                     disabled: prev_disabled,
                     on_press: prev_on_press,
@@ -1519,7 +1521,7 @@ impl RenderOnce for Calendar {
                     ),
                     focus: next_focus,
                     label: next_label,
-                    glyph: "›",
+                    icon: IconName::ChevronRight,
                     debug: "calendar-next",
                     disabled: next_disabled,
                     on_press: next_on_press,
@@ -1540,7 +1542,7 @@ impl RenderOnce for Calendar {
                     ),
                     focus: close_focus,
                     label: ctx.strings.close.clone(),
-                    glyph: "✕",
+                    icon: IconName::Dismiss,
                     debug: "calendar-close",
                     disabled: false,
                     on_press,

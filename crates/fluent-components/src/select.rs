@@ -29,6 +29,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::icon::{Icon, IconName};
 use crate::input_appearance::{self, InputAppearance};
 use crate::popover::Popover;
 
@@ -318,9 +319,12 @@ pub(crate) fn option_row(
                 })
                 .text_size(px(check * 0.75))
                 .child(if selected {
-                    SharedString::from("✓")
+                    Icon::new(IconName::Checkmark)
+                        .size(check * 0.75)
+                        .color(fg)
+                        .into_any_element()
                 } else {
-                    SharedString::default()
+                    div().into_any_element()
                 }),
         )
         .child(label)
@@ -605,7 +609,11 @@ impl RenderOnce for Select {
                         .line_height(gpui::relative(1.0))
                         .text_size(px(chevron_size))
                         .text_color(chevron_color.hsla())
-                        .child("▾")
+                        .child(
+                            Icon::new(IconName::ChevronDown)
+                                .size(chevron_size)
+                                .color(chevron_color),
+                        )
                         .into_any_element(),
                 }),
         );
