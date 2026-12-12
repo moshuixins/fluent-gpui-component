@@ -511,6 +511,15 @@ impl Theme {
 
 
 impl SemanticColors {
+    /// 文本选区色。forced-colors 下用不透明 selected 系统色,避免半透明。
+    pub fn text_selection(self, high_contrast: bool) -> Color {
+        if high_contrast {
+            self.neutral_background_1_selected
+        } else {
+            self.brand_background.alpha(0.35)
+        }
+    }
+
     /// forced-colors 等价调色板。只使用 canvas/text/accent/disabled 四类系统色,
     /// 阴影全部透明,边框与焦点环保证在纯黑/纯白背景上可见。
     pub fn high_contrast(variant: HighContrast) -> Self {
@@ -835,6 +844,9 @@ mod high_contrast_tests {
         assert_eq!(theme.colors.neutral_foreground_on_brand.to_hex(), "#000000");
         assert_eq!(theme.colors.shadow_key, Color::TRANSPARENT);
         assert_eq!(theme.colors.shadow_ambient, Color::TRANSPARENT);
+        let selection = theme.colors.text_selection(true);
+        assert_eq!(selection, theme.colors.neutral_background_1_selected);
+        assert_eq!(selection.a, 255, "forced-colors selection is opaque");
     }
 
     #[test]

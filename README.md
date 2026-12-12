@@ -457,7 +457,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 65 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 66 个集成测试覆盖。
 
 ### 已知限制
 
@@ -475,3 +475,14 @@ gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Tea
   只能验证静态渲染;交互路径依赖集成测试。
 - **焦点环的视觉未经截图确认。** 2px 描边已经接上,但无法用合成 Tab 截到;
   键盘行为本身由集成测试保证。
+- **没有 `inert`。** Carousel 的不可见页、Popover 关闭中的内容无法从 Tab 序/
+  无障碍树移除;仅能隐藏视觉。
+- **没有 `aria-live`。** Carousel 的 `announcement`、Calendar 的读屏播报无法
+  实现;目前只保留控件自身的 aria-label。
+- **没有 DOM portal / mountNode。** Popover 本身是独立 popup 窗口;DatePicker
+  的 `mountNode` 无对应概念,故不暴露。
+- **forced-colors 无系统查询 API。** gpui 不提供 Windows 高对比状态,本库提供
+  `Theme::high_contrast(Black/White)` 由应用显式切换;半透明装饰在该主题下
+  改为不透明系统色。
+- **Popover 退场**受控/非受控均保持挂载 250ms 淡出;但因无 transform,仍没有
+  Fluent 的 10px 位移;Dialog 的 0.85→1 缩放同样无法实现。

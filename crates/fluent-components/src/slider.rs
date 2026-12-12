@@ -421,7 +421,7 @@ impl RenderOnce for Slider {
                 }
             })
             .child(track);
-        if self.disabled {
+        if self.disabled && !theme.is_high_contrast() {
             root = root.opacity(0.6);
         }
 

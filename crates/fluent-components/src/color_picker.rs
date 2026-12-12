@@ -149,7 +149,7 @@ fn swatch_box(
                     inset: false,
                 }]);
             }
-            if disabled {
+            if disabled && !theme.is_high_contrast() {
                 s.opacity = Some(0.5);
             }
         })
@@ -354,7 +354,7 @@ impl RenderOnce for ColorPicker {
                         muted_foreground: c.neutral_foreground_4.hsla(),
                         background: c.neutral_background_1.hsla(),
                         border: c.neutral_stroke_1.hsla(),
-                        selection: c.brand_background.alpha(0.35).hsla(),
+                        selection: c.text_selection(theme.is_high_contrast()).hsla(),
                         caret: c.neutral_foreground_1.hsla(),
                         ..Default::default()
                     });

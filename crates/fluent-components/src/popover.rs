@@ -334,7 +334,7 @@ impl RenderOnce for Popover {
                 _cx,
                 |_, _| {
                     Rc::new(RefCell::new(PopoverVisualState {
-                        visible: controlled_open.unwrap_or(false),
+                        visible: controlled_open.unwrap_or(self.default_open),
                         closing: false,
                         generation: 0,
                     }))
@@ -394,7 +394,8 @@ impl RenderOnce for Popover {
                 }
                 (Some(visible), closing, generation, start_close)
             } else {
-                (None, false, 0, false)
+                let visible = visual.borrow().visible;
+                (Some(visible), false, 0, false)
             };
         let _ = start_close;
         let arrow_height = match self.size {
@@ -408,8 +409,58 @@ impl RenderOnce for Popover {
             .when_some(anchor, |this, anchor| this.anchor(anchor))
             .default_open(self.default_open)
             .when_some(track_focus, |this, handle| this.track_focus(&handle))
-            .when_some(on_open_change, |this, handler| {
-                this.on_open_change(move |open, window, cx| handler(open, window, cx))
+            .on_open_change({
+                let visual = visual.clone();
+                move |open, window, cx| {
+                    let (schedule, generation) = {
+                        let mut state = visual.borrow_mut();
+                        if *open {
+                            if !state.visible || state.closing {
+                                state.visible = true;
+                                state.closing = false;
+                                state.generation = state.generation.wrapping_add(1);
+                            }
+                            (false, state.generation)
+                        } else if state.visible && !state.closing {
+                            state.closing = true;
+                            state.generation = state.generation.wrapping_add(1);
+                            (true, state.generation)
+                        } else {
+                            (false, state.generation)
+                        }
+                    };
+                    if schedule {
+                        let handle = window.window_handle();
+                        let timer_state = visual.clone();
+                        cx.spawn(async move |cx| {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(
+                                    MotionDuration::Gentle.ms(),
+                                ))
+                                .await;
+                            let finished = {
+                                let mut state = timer_state.borrow_mut();
+                                if state.generation == generation && state.closing {
+                                    state.visible = false;
+                                    state.closing = false;
+                                    true
+                                } else {
+                                    false
+                                }
+                            };
+                            if finished {
+                                handle
+                                    .update(cx, |_, window, _| window.refresh())
+                                    .ok();
+                            }
+                        })
+                        .detach();
+                    }
+                    if let Some(handler) = on_open_change.as_ref() {
+                        handler(open, window, cx);
+                    }
+                    window.refresh();
+                }
             })
             .content(move |_state, window, cx| {
                 // 面板主题在闭包里取:这里的 cx 是 PopoverState 的上下文。

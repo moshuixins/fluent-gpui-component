@@ -325,7 +325,7 @@ impl RenderOnce for TagPicker {
                 muted_foreground: colors.neutral_foreground_4.hsla(),
                 background: Color::TRANSPARENT.hsla(),
                 border: Color::TRANSPARENT.hsla(),
-                selection: colors.brand_background.alpha(0.35).hsla(),
+                selection: colors.text_selection(theme.is_high_contrast()).hsla(),
                 caret: fg.hsla(),
                 ..Default::default()
             });

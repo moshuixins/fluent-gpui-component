@@ -178,6 +178,11 @@ impl RenderOnce for Progress {
                     )
                     // 两端叠轨道色,中间透明的亮带(左右两半近似 CSS 三色标)。
                     .child(div().absolute().style_with(move |s| {
+                        let fade = if theme.is_high_contrast() {
+                            track
+                        } else {
+                            track.alpha(0.0)
+                        };
                         s.inset.left = Some(px(0.0).into());
                         s.inset.top = Some(px(0.0).into());
                         s.inset.bottom = Some(px(0.0).into());
@@ -186,12 +191,17 @@ impl RenderOnce for Progress {
                             linear_gradient(
                                 90.0,
                                 linear_color_stop(track.hsla(), 0.0),
-                                linear_color_stop(track.alpha(0.0).hsla(), 1.0),
+                                linear_color_stop(fade.hsla(), 1.0),
                             )
                             .into(),
                         );
                     }))
                     .child(div().absolute().style_with(move |s| {
+                        let fade = if theme.is_high_contrast() {
+                            track
+                        } else {
+                            track.alpha(0.0)
+                        };
                         s.inset.right = Some(px(0.0).into());
                         s.inset.top = Some(px(0.0).into());
                         s.inset.bottom = Some(px(0.0).into());
@@ -199,7 +209,7 @@ impl RenderOnce for Progress {
                         s.background = Some(
                             linear_gradient(
                                 90.0,
-                                linear_color_stop(track.alpha(0.0).hsla(), 0.0),
+                                linear_color_stop(fade.hsla(), 0.0),
                                 linear_color_stop(track.hsla(), 1.0),
                             )
                             .into(),

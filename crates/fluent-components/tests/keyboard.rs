@@ -3538,3 +3538,61 @@ fn calendar_year_cells_respect_min_max(cx: &mut TestAppContext) {
         "an in-range year advances to the month picker"
     );
 }
+
+#[gpui::test]
+fn uncontrolled_popover_fades_out_before_unmounting(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct UncontrolledHarness;
+        impl Render for UncontrolledHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    Popover::new("popover-uncontrolled-exit-test").trigger(|_, _, _| {
+                        div()
+                            .id("popover-uncontrolled-trigger")
+                            .debug_selector(|| "uncontrolled-trigger".into())
+                            .style_with(|s| {
+                                s.size.width = Some(px(100.0).into());
+                                s.size.height = Some(px(32.0).into());
+                            })
+                            .child("Open")
+                            .into_any_element()
+                    })
+                    .content(|_, _| {
+                        div()
+                            .debug_selector(|| "uncontrolled-content".into())
+                            .child("Content")
+                            .into_any_element()
+                    }),
+                )
+            }
+        }
+        let harness = cx.new(|_| UncontrolledHarness);
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let trigger = cx.debug_bounds("uncontrolled-trigger").expect("trigger");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    for _ in 0..2 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    assert!(cx.debug_bounds("uncontrolled-content").is_some());
+
+    let trigger = cx.debug_bounds("uncontrolled-trigger").expect("trigger");
+    cx.simulate_click(trigger.center(), Modifiers::default());
+    for _ in 0..2 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    assert!(
+        cx.debug_bounds("uncontrolled-content").is_some(),
+        "uncontrolled popover keeps its content during fade-out"
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("uncontrolled-content").is_none(),
+        "uncontrolled popover unmounts after fade-out"
+    );
+}

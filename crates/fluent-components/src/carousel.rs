@@ -562,7 +562,11 @@ fn focusable_nav(
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let c = &theme.colors;
-    let bg = c.neutral_background_1.alpha(0.7);
+    let bg = if theme.is_high_contrast() {
+        c.neutral_background_1
+    } else {
+        c.neutral_background_1.alpha(0.7)
+    };
     let hover_bg = c.neutral_background_1;
     let pressed_bg = c.neutral_background_2;
     let fg = if disabled {
@@ -648,9 +652,16 @@ fn build_nav_dot(
     on_select: NavSelectHandler,
 ) -> AnyElement {
     let (color, width, height) = nav_dot_style(selected, appearance, &theme.colors);
-    let hover_opacity = 0.75;
-    let pressed_opacity = if selected { 0.65 } else { 1.0 };
-    let base_opacity = if selected { 1.0 } else { 0.6 };
+    let high_contrast = theme.is_high_contrast();
+    let hover_opacity = if high_contrast { 1.0 } else { 0.75 };
+    let pressed_opacity = if high_contrast {
+        1.0
+    } else if selected {
+        0.65
+    } else {
+        1.0
+    };
+    let base_opacity = if high_contrast || selected { 1.0 } else { 0.6 };
     let focus_color = theme.colors.stroke_focus_2;
     let radius = theme.radius(if selected {
         Radius::Medium
@@ -1063,7 +1074,11 @@ impl RenderOnce for Carousel {
                     "Start autoplay"
                 };
                 let focus_color = c.stroke_focus_2;
-                let bg = c.neutral_background_1.alpha(0.7);
+                let bg = if theme.is_high_contrast() {
+        c.neutral_background_1
+    } else {
+        c.neutral_background_1.alpha(0.7)
+    };
                 let hover_bg = c.neutral_background_1;
                 let fg = c.neutral_foreground_2;
                 let radius = theme.radius(Radius::Medium);
@@ -1162,7 +1177,11 @@ impl RenderOnce for Carousel {
                     .style_with(move |s| {
                         s.gap = gap_refinement(2.0, 0.0);
                         s.padding = padding_refinement(2.0, 4.0);
-                        s.background = Some(c.neutral_background_1.alpha(0.7).hsla().into());
+                        s.background = Some(if theme.is_high_contrast() {
+                            c.neutral_background_1
+                        } else {
+                            c.neutral_background_1.alpha(0.7)
+                        }.hsla().into());
                         s.corner_radii = corners_refinement(theme.radius(Radius::XLarge));
                     })
                     .on_key_down(move |event, window, cx| {

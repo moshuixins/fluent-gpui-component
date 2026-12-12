@@ -486,7 +486,7 @@ impl RenderOnce for Combobox {
                 muted_foreground: theme.colors.neutral_foreground_4.hsla(),
                 background: frame.bg.hsla(),
                 border: frame.border.hsla(),
-                selection: theme.colors.brand_background.alpha(0.35).hsla(),
+                selection: theme.colors.text_selection(theme.is_high_contrast()).hsla(),
                 caret: fg.hsla(),
                 ..Default::default()
             });

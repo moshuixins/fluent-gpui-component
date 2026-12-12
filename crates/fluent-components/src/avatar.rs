@@ -424,7 +424,7 @@ impl RenderOnce for Avatar {
             .style_with(move |s| {
                 s.size.width = Some(px(dimension).into());
                 s.size.height = Some(px(dimension).into());
-                if inactive {
+                if inactive && !theme.is_high_contrast() {
                     s.opacity = Some(0.8);
                 }
             });

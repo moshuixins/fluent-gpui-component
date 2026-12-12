@@ -112,18 +112,25 @@ impl RenderOnce for Skeleton {
             SkeletonShape::Square => 0.0,
             SkeletonShape::Circle => theme.radius(Radius::Circular),
         };
+        let high_contrast = theme.is_high_contrast();
         let base = match self.appearance {
+            _ if high_contrast => theme.colors.neutral_stencil_1,
             SkeletonAppearance::Opaque => theme.colors.neutral_stencil_1,
             SkeletonAppearance::Translucent => theme.colors.neutral_stencil_1_alpha,
         };
         let highlight = match self.appearance {
+            _ if high_contrast => theme.colors.neutral_stencil_2,
             SkeletonAppearance::Opaque => theme.colors.neutral_stencil_2,
             SkeletonAppearance::Translucent => theme.colors.neutral_stencil_1_alpha,
         };
-        // 半透明外观下,扫光是从透明渐变到 stencil 的 α 色。
-        let sweep_from = match self.appearance {
-            SkeletonAppearance::Opaque => base.hsla(),
-            SkeletonAppearance::Translucent => base.alpha(0.0).hsla(),
+        // 半透明外观下,扫光是从透明渐变到 stencil 的 α 色;forced-colors 用不透明。
+        let sweep_from = if high_contrast {
+            base.hsla()
+        } else {
+            match self.appearance {
+                SkeletonAppearance::Opaque => base.hsla(),
+                SkeletonAppearance::Translucent => base.alpha(0.0).hsla(),
+            }
         };
         let sweep_to = highlight.hsla();
 

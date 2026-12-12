@@ -205,7 +205,12 @@ impl RenderOnce for Spinner {
                 theme.colors.neutral_foreground_1.hsla(),
             ),
             SpinnerAppearance::Inverted => (
-                theme.colors.neutral_foreground_on_brand.alpha(0.2).hsla(),
+                if theme.is_high_contrast() {
+                    theme.colors.neutral_foreground_disabled
+                } else {
+                    theme.colors.neutral_foreground_on_brand.alpha(0.2)
+                }
+                .hsla(),
                 theme.colors.neutral_foreground_on_brand.hsla(),
                 theme.colors.neutral_foreground_on_brand.hsla(),
             ),
