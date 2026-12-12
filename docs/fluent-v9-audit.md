@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 99 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 100 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -70,7 +70,7 @@
 | `Dropdown` | ✅ | options、单选/多选、groups、clearable、value/default、onOptionSelect | 触发器 + listbox、选中 checkmark | 点击、键盘、清除 | 无 |
 | `Combobox` | ✅ | options、单选/多选、freeform、clearable、open/default、onChange/onOptionSelect | 输入 + listbox、焦点底边 | 输入过滤由 `on_change` 驱动;Down/Up/Enter/Esc/Tab | 无内置过滤(与 React 一致) |
 | `TagPicker` | ✅ | options、selected/default、selectionMode、appearance、size、open/default、placeholder、disabled、invalid、width、group_header/group、menu | Tag 内嵌输入框、分组标题、Popover | 输入过滤、Down/Up/Enter/Backspace/Esc | 无 `TagPickerCell` 等 React 槽类型;分组通过 builder |
-| `List` | ✅ | items、ListItem::height、selectionMode、selected/default、height、onSelectionChange | Fluent 行、选中/hover;行高由内容测量(最小 40)或显式 height 决定 | 键盘 Up/Down/Home/End/Enter,活动行自动滚入视口;内容变化 remeasure | 无分组 |
+| `List` | ✅ | items、ListGroup/group、ListItem::height、selectionMode、selected/default、height、onSelectionChange | Fluent 行、选中/hover;行高由内容测量(最小 40)或显式 height 决定;分组标题 32px、不可选 | 键盘 Up/Down/Home/End/Enter,活动行自动滚入视口并跳过分组标题;内容变化 remeasure | 无 |
 | `Table` / `DataGrid` | ✅ | columns(初始宽度)、rows、selectionMode、selectAll、sort cycle、size、onSelect/onSort、resizableColumns、onColumnResize、reorderableColumns、onColumnReorder | Fluent 表头/行/选中;列右缘 8px 拖拽带、hover 分隔线 | 键盘 active row、表头排序;拖拽列宽(最小 48px)、拖拽表头按最近中心重排,重排不触发排序 | `DataGrid` 为别名 |
 | `Tree` | ✅ | nodes、size、height、selected、selectionMode single/multi、selectedItems、onSelect/onSelectionChange/onExpand、draggable、onMove(dragged,target,Before/After/Inside) | Fluent 行高 32/28、缩进、箭头;多选行 16px 复选框;拖拽浮动预览、2px Before/After 线、Inside 描边;focus ring | Up/Down/Left/Right/Enter、点击展开;多选空格切换;拖拽到行纵向 1/4/3/4 区域得到 Before/After,文件夹中部 Inside;禁止拖入自身子树 | 无 |
 

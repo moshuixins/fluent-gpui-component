@@ -113,7 +113,7 @@ pub use info_label::InfoLabel;
 pub use input_appearance::InputAppearance;
 pub use label::{Label, LabelSize, LabelWeight};
 pub use link::{Link, LinkAppearance};
-pub use list::{List, ListItem, ListSelectionMode};
+pub use list::{List, ListGroup, ListItem, ListSelectionMode};
 pub use menu::{Menu, MenuItem};
 pub use menu_grid::{MenuGrid, MenuGridGroup, MenuGridItem};
 pub use nav::{Nav, NavCategory, NavItem};

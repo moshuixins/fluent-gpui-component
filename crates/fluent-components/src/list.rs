@@ -11,10 +11,11 @@
 //!
 //! 使用 gpui 的可变高度 `list` 做虚拟化:每行高度由内容(或
 //! `ListItem::height`)决定,列表状态缓存测量结果;条目内容变化时通过
-//! `remeasure` 重测。整个列表是一个 Tab 停靠点:Up/Down/Home/End 移动
-//! 活动行并滚动到可见区,Enter/Space 切换选中;鼠标点击行同时聚焦、
-//! 设置活动行并切换选中。无显式高度时最小行高 40、上下 padding 8,
-//! 带 secondary text 的行自然更高。
+//! `remeasure` 重测。`List::group(ListGroup::new(...).item(...))` 插入
+//! 32px 的分组标题,标题不参与选择与键盘导航。整个列表是一个 Tab 停靠点:
+//! Up/Down/Home/End 在可选项之间移动(跳过分组标题)并滚动到可见区,
+//! Enter/Space 切换选中;鼠标点击行同时聚焦、设置活动行并切换选中。
+//! 无显式高度时最小行高 40、上下 padding 8,带 secondary text 的行自然更高。
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement, padding_refinement};
 use fluent_tokens::TextRole;
@@ -45,6 +46,7 @@ pub struct ListItem {
     icon: Option<SharedString>,
     disabled: bool,
     height: Option<f32>,
+    header: bool,
 }
 
 impl ListItem {
@@ -56,6 +58,21 @@ impl ListItem {
             icon: None,
             disabled: false,
             height: None,
+            header: false,
+        }
+    }
+
+    /// 分组标题行:不可选、不参与键盘导航。
+    fn group_header(label: impl Into<SharedString>) -> Self {
+        let label = label.into();
+        Self {
+            value: label.clone(),
+            text: label,
+            secondary_text: None,
+            icon: None,
+            disabled: false,
+            height: None,
+            header: true,
         }
     }
 
@@ -79,6 +96,58 @@ impl ListItem {
         self.height = Some(height.max(16.0));
         self
     }
+}
+
+/// 一个列表分组:标题 + 子项。
+pub struct ListGroup {
+    header: SharedString,
+    items: Vec<ListItem>,
+}
+
+impl ListGroup {
+    pub fn new(header: impl Into<SharedString>) -> Self {
+        Self {
+            header: header.into(),
+            items: Vec::new(),
+        }
+    }
+
+    pub fn item(mut self, item: ListItem) -> Self {
+        self.items.push(item);
+        self
+    }
+
+    pub fn items(mut self, items: impl IntoIterator<Item = ListItem>) -> Self {
+        self.items.extend(items);
+        self
+    }
+
+    /// 追加一个分组(标题 + 子项)。
+    pub fn group(mut self, group: ListGroup) -> Self {
+        self.items.push(ListItem::group_header(group.header));
+        self.items.extend(group.items);
+        self
+    }
+}
+
+fn next_item(items: &[ListItem], from: usize, delta: isize) -> Option<usize> {
+    let mut index = from as isize + delta;
+    while index >= 0 && (index as usize) < items.len() {
+        let index_usize = index as usize;
+        if !items[index_usize].header {
+            return Some(index_usize);
+        }
+        index += delta;
+    }
+    None
+}
+
+fn first_item(items: &[ListItem]) -> Option<usize> {
+    items.iter().position(|item| !item.header)
+}
+
+fn last_item(items: &[ListItem]) -> Option<usize> {
+    items.iter().rposition(|item| !item.header)
 }
 
 struct ListState {
@@ -123,6 +192,13 @@ impl List {
 
     pub fn items(mut self, items: impl IntoIterator<Item = ListItem>) -> Self {
         self.items.extend(items);
+        self
+    }
+
+    /// 追加一个分组(标题 + 子项)。
+    pub fn group(mut self, group: ListGroup) -> Self {
+        self.items.push(ListItem::group_header(group.header));
+        self.items.extend(group.items);
         self
     }
 
@@ -213,6 +289,7 @@ impl RenderOnce for List {
 
         let signature = self.items.iter().fold(self.items.len() as u64, |hash, item| {
             let mut hash = hash.wrapping_mul(1_099_511_628_211);
+            hash = hash.wrapping_add(u64::from(item.header));
             hash = hash.wrapping_add(item.text.len() as u64);
             hash = hash.wrapping_mul(31).wrapping_add(item.value.len() as u64);
             hash = hash.wrapping_add(item.secondary_text.as_ref().map_or(0, |text| text.len()) as u64);
@@ -223,8 +300,12 @@ impl RenderOnce for List {
         let len = items.len();
         {
             let mut state = state.borrow_mut();
-            let active = state.active.unwrap_or(0);
-            state.active = Some(if len == 0 { 0 } else { active.min(len - 1) });
+            let active = state.active.unwrap_or_else(|| first_item(&items).unwrap_or(0));
+            state.active = if items.get(active).is_some_and(|item| !item.header) {
+                Some(active)
+            } else {
+                first_item(&items)
+            };
         }
         let list_state = window
             .use_keyed_state(
@@ -259,7 +340,7 @@ impl RenderOnce for List {
                 let Some(item) = items.get(index) else {
                     return;
                 };
-                if item.disabled {
+                if item.header || item.disabled {
                     return;
                 }
                 state.borrow_mut().active = Some(index);
@@ -304,6 +385,29 @@ impl RenderOnce for List {
 
         let list = gpui::list(list_state.clone(), move |index, window, _cx| {
             let item = &items_for_rows[index];
+            if item.header {
+                return div()
+                    .id(ElementId::Name(
+                        format!("{list_id}-group-header-{index}").into(),
+                    ))
+                    .debug_selector(move || format!("list-group-header-{index}"))
+                    .role(Role::ListItem)
+                    .aria_label(item.text.clone())
+                    .flex()
+                    .items_center()
+                    .style_with(move |s| {
+                        s.size.height = Some(px(32.0).into());
+                        s.size.width = Some(gpui::relative(1.0).into());
+                        s.padding = padding_refinement(0.0, 12.0);
+                        s.text.color = Some(muted.hsla());
+                    })
+                    .font_family(family)
+                    .text_size(px(12.0))
+                    .line_height(px(16.0))
+                    .font_weight(gpui::FontWeight::from(600.0))
+                    .child(item.text.clone())
+                    .into_any_element();
+            }
             let focused = focus_for_list.is_focused(window);
             let active = state_for_list.borrow().active;
             let selected = selected_for_list.contains(&item.value);
@@ -420,33 +524,42 @@ impl RenderOnce for List {
                 if len == 0 {
                     return;
                 }
-                let active = state_for_keys.borrow().active.unwrap_or(0);
+                let active = state_for_keys
+                    .borrow()
+                    .active
+                    .unwrap_or_else(|| first_item(&items_for_keys).unwrap_or(0));
                 match key {
                     "down" => {
-                        let next = (active + 1).min(len - 1);
-                        state_for_keys.borrow_mut().active = Some(next);
-                        list_state_for_keys.scroll_to_reveal_item(next);
-                        window.prevent_default();
-                        window.refresh();
+                        if let Some(next) = next_item(&items_for_keys, active, 1) {
+                            state_for_keys.borrow_mut().active = Some(next);
+                            list_state_for_keys.scroll_to_reveal_item(next);
+                            window.prevent_default();
+                            window.refresh();
+                        }
                     }
                     "up" => {
-                        let next = active.saturating_sub(1);
-                        state_for_keys.borrow_mut().active = Some(next);
-                        list_state_for_keys.scroll_to_reveal_item(next);
-                        window.prevent_default();
-                        window.refresh();
+                        if let Some(next) = next_item(&items_for_keys, active, -1) {
+                            state_for_keys.borrow_mut().active = Some(next);
+                            list_state_for_keys.scroll_to_reveal_item(next);
+                            window.prevent_default();
+                            window.refresh();
+                        }
                     }
                     "home" => {
-                        state_for_keys.borrow_mut().active = Some(0);
-                        list_state_for_keys.scroll_to_reveal_item(0);
-                        window.prevent_default();
-                        window.refresh();
+                        if let Some(next) = first_item(&items_for_keys) {
+                            state_for_keys.borrow_mut().active = Some(next);
+                            list_state_for_keys.scroll_to_reveal_item(next);
+                            window.prevent_default();
+                            window.refresh();
+                        }
                     }
                     "end" => {
-                        state_for_keys.borrow_mut().active = Some(len - 1);
-                        list_state_for_keys.scroll_to_reveal_item(len - 1);
-                        window.prevent_default();
-                        window.refresh();
+                        if let Some(next) = last_item(&items_for_keys) {
+                            state_for_keys.borrow_mut().active = Some(next);
+                            list_state_for_keys.scroll_to_reveal_item(next);
+                            window.prevent_default();
+                            window.refresh();
+                        }
                     }
                     "enter" | "space" => {
                         toggle_for_keys(active, window, cx);

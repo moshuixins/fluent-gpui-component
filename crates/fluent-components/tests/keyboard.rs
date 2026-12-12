@@ -25,7 +25,7 @@ use fluent_components::{
     Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarView, Carousel, CarouselGroupSize, DatePickerAlign,
     DatePickerPosition,
     DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
-    ListItem, Menu, MenuGrid, MenuGridGroup, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
+    ListGroup, ListItem, Menu, MenuGrid, MenuGridGroup, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
     TimePicker,
     ListSelectionMode,
     Overflow,
@@ -5886,5 +5886,92 @@ fn toolbar_sizes_change_horizontal_padding(cx: &mut TestAppContext) {
     assert!(
         (large - 21.0).abs() < 1.0,
         "large uses 20px horizontal padding: {large}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// List 分组:标题不可选,键盘跳过标题
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn list_groups_render_headers_and_skip_them_in_keyboard(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::<Vec<gpui::SharedString>>::new()));
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct GroupHarness {
+            selections: Rc<RefCell<Vec<Vec<gpui::SharedString>>>>,
+        }
+        impl Render for GroupHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let selections = self.selections.clone();
+                div().size_full().child(
+                    List::new("list-groups")
+                        .height(300.0)
+                        .group(
+                            ListGroup::new("Fruits")
+                                .item(ListItem::new("apple", "Apple"))
+                                .item(ListItem::new("banana", "Banana")),
+                        )
+                        .group(
+                            ListGroup::new("Vegetables")
+                                .item(ListItem::new("carrot", "Carrot")),
+                        )
+                        .on_selection_change(move |selected, _, _| {
+                            selections.borrow_mut().push(selected);
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| GroupHarness {
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let fruits = cx
+        .debug_bounds("list-group-header-0")
+        .expect("first group header");
+    let vegetables = cx
+        .debug_bounds("list-group-header-3")
+        .expect("second group header");
+    assert!((fruits.size.height.as_f32() - 32.0).abs() < 0.75);
+    assert!((vegetables.size.height.as_f32() - 32.0).abs() < 0.75);
+    assert!(cx.debug_bounds("list-item-1").is_some());
+    assert!(cx.debug_bounds("list-item-2").is_some());
+    assert!(cx.debug_bounds("list-item-4").is_some());
+
+    cx.simulate_click(fruits.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        selections.borrow().is_empty(),
+        "clicking a group header does not select"
+    );
+
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last().map(|items| items[0].as_ref()),
+        Some("apple"),
+        "the first item (not the header) is active initially"
+    );
+
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last().map(|items| items[0].as_ref()),
+        Some("banana")
+    );
+
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        selections.borrow().last().map(|items| items[0].as_ref()),
+        Some("carrot"),
+        "Down skips the second group header"
     );
 }
