@@ -19,7 +19,7 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    Calendar, CalendarDate, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
+    Calendar, CalendarDate, CalendarLayout, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
     ListItem, Menu, MenuGrid, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
     TimePicker,
     ListSelectionMode,
@@ -1852,6 +1852,7 @@ struct CalendarHarness {
     restricted: Vec<CalendarDate>,
     range_type: fluent_components::DateRangeType,
     show_week_numbers: bool,
+    layout: CalendarLayout,
 }
 
 impl Render for CalendarHarness {
@@ -1863,6 +1864,7 @@ impl Render for CalendarHarness {
             .default_value(self.today)
             .date_range_type(self.range_type)
             .show_week_numbers(self.show_week_numbers)
+            .layout(self.layout)
             .on_select_date(move |date, _, _, _| selections.borrow_mut().push(date))
             .on_view_change(move |view, _, _| {
                 views.borrow_mut().push(format!("{view:?}").into())
@@ -1897,6 +1899,7 @@ fn calendar_selects_and_navigates_views(cx: &mut TestAppContext) {
             restricted: Vec::new(),
             range_type: fluent_components::DateRangeType::Day,
             show_week_numbers: true,
+            layout: CalendarLayout::Legacy,
         });
         Root::new(harness, window, cx)
     });
@@ -1970,6 +1973,7 @@ fn calendar_respects_bounds_and_week_ranges(cx: &mut TestAppContext) {
             restricted: vec![calendar_date(2026, 12, 15)],
             range_type: fluent_components::DateRangeType::Week,
             show_week_numbers: false,
+            layout: CalendarLayout::Legacy,
         });
         Root::new(harness, window, cx)
     });
@@ -2639,5 +2643,98 @@ fn date_picker_blur_validates_required_and_invalid(cx: &mut TestAppContext) {
         errors.borrow().last().map(|e| e.as_ref()),
         Some("InvalidInput"),
         "blurring invalid text reports InvalidInput"
+    );
+}
+
+#[gpui::test]
+fn calendar_side_by_side_renders_both_pickers_and_divider(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let views = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let views_for_view = views.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| CalendarHarness {
+            selections: selections_for_view,
+            views: views_for_view,
+            today: calendar_date(2026, 12, 12),
+            min: None,
+            max: None,
+            restricted: Vec::new(),
+            range_type: fluent_components::DateRangeType::Day,
+            show_week_numbers: false,
+            layout: CalendarLayout::SideBySide,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-grid").is_some());
+    assert!(
+        cx.debug_bounds("calendar-month-grid").is_some(),
+        "side-by-side shows the month picker without a view change"
+    );
+    assert!(cx.debug_bounds("calendar-divider").is_some());
+    assert!(cx.debug_bounds("calendar-today").is_some());
+
+    // header 在 side-by-side 下不再切换到 month-only/year 视图。
+    let header = cx.debug_bounds("calendar-header").expect("header");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-year-grid").is_none());
+    assert!(cx.debug_bounds("calendar-month-grid").is_some());
+}
+
+#[gpui::test]
+fn calendar_overlay_toggles_day_and_month(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let views = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let views_for_view = views.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct OverlayHarness {
+            selections: Rc<RefCell<Vec<CalendarDate>>>,
+            views: Rc<RefCell<Vec<gpui::SharedString>>>,
+        }
+        impl Render for OverlayHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let selections = self.selections.clone();
+                let views = self.views.clone();
+                div().size_full().child(
+                    Calendar::new("calendar-overlay-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_value(calendar_date(2026, 12, 12))
+                        .layout(CalendarLayout::Overlay)
+                        .on_select_date(move |date, _, _, _| selections.borrow_mut().push(date))
+                        .on_view_change(move |view, _, _| {
+                            views.borrow_mut().push(format!("{view:?}").into())
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(move |_| OverlayHarness {
+            selections: selections_for_view,
+            views: views_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-grid").is_some());
+    assert!(cx.debug_bounds("calendar-month-grid").is_none());
+
+    let header = cx.debug_bounds("calendar-header").expect("header");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-grid").is_none());
+    assert!(cx.debug_bounds("calendar-month-grid").is_some());
+    assert_eq!(views.borrow().last().map(|v| v.as_ref()), Some("Month"));
+
+    let header = cx.debug_bounds("calendar-header").expect("header");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("calendar-grid").is_some());
+    assert!(
+        cx.debug_bounds("calendar-month-grid").is_none(),
+        "second header click returns to the day picker"
     );
 }

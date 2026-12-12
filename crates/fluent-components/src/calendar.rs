@@ -280,6 +280,28 @@ pub enum CalendarView {
     Year,
 }
 
+/// 布局。对应新版 Calendar preview 的 `layout`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum CalendarLayout {
+    /// 兼容层布局:day 网格 + 可切换的 month/year 视图。
+    #[default]
+    Legacy,
+    /// 自动:窗口宽度允许时 side-by-side(本实现无响应式测量,等价 side-by-side)。
+    Auto,
+    /// day 与 month 两个选择器并排,中间分隔线。
+    SideBySide,
+    /// day / month 只显示一个,由 header 切换(`view`)。
+    Overlay,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum PendingGrid {
+    #[default]
+    Day,
+    Month,
+    Year,
+}
+
 type SelectHandler =
     Rc<dyn Fn(CalendarDate, Vec<CalendarDate>, &mut Window, &mut App)>;
 type NavigateHandler = Rc<dyn Fn(CalendarDate, &mut Window, &mut App)>;
@@ -294,6 +316,7 @@ struct CalendarState {
     focus_month: u32,
     view: CalendarView,
     pending_focus: Option<CalendarDate>,
+    pending_grid: PendingGrid,
     synced_value: Option<CalendarDate>,
     synced_displayed: Option<CalendarDate>,
     synced_view: Option<CalendarView>,
@@ -720,6 +743,7 @@ pub struct Calendar {
     today: Option<CalendarDate>,
     view: Option<CalendarView>,
     default_view: CalendarView,
+    layout: CalendarLayout,
     date_range_type: DateRangeType,
     min_date: Option<CalendarDate>,
     max_date: Option<CalendarDate>,
@@ -752,6 +776,7 @@ impl Calendar {
             today: None,
             view: None,
             default_view: CalendarView::Day,
+            layout: CalendarLayout::Legacy,
             date_range_type: DateRangeType::Day,
             min_date: None,
             max_date: None,
@@ -812,6 +837,12 @@ impl Calendar {
 
     pub fn default_view(mut self, view: CalendarView) -> Self {
         self.default_view = view;
+        self
+    }
+
+    /// 布局:legacy(默认)/ auto / sideBySide / overlay。
+    pub fn layout(mut self, layout: CalendarLayout) -> Self {
+        self.layout = layout;
         self
     }
 
@@ -942,6 +973,7 @@ impl RenderOnce for Calendar {
                         focus_month: initial_displayed.month(),
                         view: self.default_view,
                         pending_focus: None,
+                        pending_grid: PendingGrid::Day,
                         synced_value: None,
                         synced_displayed: None,
                         synced_view: None,
@@ -984,7 +1016,7 @@ impl RenderOnce for Calendar {
             }
         }
 
-        let (displayed, selected, focus_date, focus_month, view, pending_focus) = {
+        let (displayed, selected, focus_date, focus_month, view, pending_focus, pending_grid) = {
             let state = state.borrow();
             (
                 state.displayed,
@@ -993,6 +1025,7 @@ impl RenderOnce for Calendar {
                 state.focus_month,
                 state.view,
                 state.pending_focus,
+                state.pending_grid,
             )
         };
         let ctx = CalendarCtx {
@@ -1040,7 +1073,14 @@ impl RenderOnce for Calendar {
                 format!("{base} - {}", base + 11)
             }
         };
-        let header_clickable = view != CalendarView::Year && self.month_picker_visible;
+        let layout = self.layout;
+        let side_by_side =
+            matches!(layout, CalendarLayout::Auto | CalendarLayout::SideBySide);
+        let header_clickable = if side_by_side {
+            false
+        } else {
+            view != CalendarView::Year && self.month_picker_visible
+        };
         let (prev_label, next_label) = match view {
             CalendarView::Day => ("Previous month", "Next month"),
             CalendarView::Month => ("Previous year", "Next year"),
@@ -1099,21 +1139,33 @@ impl RenderOnce for Calendar {
                 }
             }
         });
-        let header_on_press: Option<ActionHandler> = match view {
-            CalendarView::Day if !self.month_picker_visible => None,
-            CalendarView::Day => {
+        let header_on_press: Option<ActionHandler> = match (layout, view) {
+            (_, CalendarView::Day) if !self.month_picker_visible => None,
+            (CalendarLayout::Overlay, CalendarView::Day) => {
                 let ctx = ctx.clone();
                 Some(Rc::new(move |window, cx| {
                     ctx.set_view(CalendarView::Month, window, cx)
                 }))
             }
-            CalendarView::Month => {
+            (CalendarLayout::Overlay, CalendarView::Month) => {
+                let ctx = ctx.clone();
+                Some(Rc::new(move |window, cx| {
+                    ctx.set_view(CalendarView::Day, window, cx)
+                }))
+            }
+            (_, CalendarView::Day) => {
+                let ctx = ctx.clone();
+                Some(Rc::new(move |window, cx| {
+                    ctx.set_view(CalendarView::Month, window, cx)
+                }))
+            }
+            (_, CalendarView::Month) => {
                 let ctx = ctx.clone();
                 Some(Rc::new(move |window, cx| {
                     ctx.set_view(CalendarView::Year, window, cx)
                 }))
             }
-            CalendarView::Year => None,
+            (_, CalendarView::Year) => None,
         };
 
         let mut header = div()
@@ -1178,8 +1230,8 @@ impl RenderOnce for Calendar {
             ));
         }
 
-        let content: AnyElement = match view {
-            CalendarView::Day => build_day_grid(
+        let mut day_content = (side_by_side || view == CalendarView::Day).then(|| {
+            build_day_grid(
                 &self.id,
                 &ctx,
                 &theme,
@@ -1190,8 +1242,10 @@ impl RenderOnce for Calendar {
                 self.show_six_weeks,
                 window,
                 cx,
-            ),
-            CalendarView::Month => build_month_grid(
+            )
+        });
+        let mut month_content = (side_by_side || view == CalendarView::Month).then(|| {
+            build_month_grid(
                 &self.id,
                 &ctx,
                 &theme,
@@ -1203,8 +1257,10 @@ impl RenderOnce for Calendar {
                 today,
                 window,
                 cx,
-            ),
-            CalendarView::Year => build_year_grid(
+            )
+        });
+        let mut year_content = (!side_by_side && view == CalendarView::Year).then(|| {
+            build_year_grid(
                 &self.id,
                 &ctx,
                 &theme,
@@ -1212,15 +1268,33 @@ impl RenderOnce for Calendar {
                 selected,
                 window,
                 cx,
-            ),
+            )
+        });
+        let content: AnyElement = if side_by_side {
+            day_content
+                .as_ref()
+                .map(|_| div().into_any_element())
+                .unwrap_or_else(|| div().into_any_element())
+        } else {
+            match view {
+                CalendarView::Day => day_content
+                    .take()
+                    .unwrap_or_else(|| div().into_any_element()),
+                CalendarView::Month => month_content
+                    .take()
+                    .unwrap_or_else(|| div().into_any_element()),
+                CalendarView::Year => year_content
+                    .take()
+                    .unwrap_or_else(|| div().into_any_element()),
+            }
         };
 
         // 跨月移动焦点时,新格子在本帧才创建;把聚焦延后到布局完成。
         if let Some(pending) = pending_focus {
-            let child_id = match view {
-                CalendarView::Day => format!("day-{pending}"),
-                CalendarView::Month => format!("month-{}", pending.month),
-                CalendarView::Year => format!("year-{}", pending.year),
+            let child_id = match pending_grid {
+                PendingGrid::Day => format!("day-{pending}"),
+                PendingGrid::Month => format!("month-{}", pending.month),
+                PendingGrid::Year => format!("year-{}", pending.year),
             };
             let handle = window
                 .use_keyed_state(
@@ -1298,8 +1372,13 @@ impl RenderOnce for Calendar {
         }
 
         // size 是 content-box:面板总宽 = 内容(196/224)+ 左右 padding 24。
-        let width = if self.show_week_numbers { 224.0 } else { 196.0 };
-        let root = div()
+        let day_width = if self.show_week_numbers { 224.0 } else { 196.0 };
+        let width = if side_by_side {
+            day_width + 196.0 + 25.0
+        } else {
+            day_width
+        };
+        let mut root = div()
             .id(ElementId::Name(format!("{}-calendar-root", self.id).into()))
             .debug_selector(|| "calendar".into())
             .role(Role::Group)
@@ -1314,14 +1393,49 @@ impl RenderOnce for Calendar {
                 s.padding = padding_refinement(12.0, 12.0);
                 s.size.width = Some(px(width).into());
             })
-            .font_family(family)
-            .child(header)
-            .child(content);
-        if self.show_go_to_today {
-            root.child(footer)
+            .font_family(family);
+        if side_by_side {
+            let day_column = div()
+                .flex()
+                .flex_col()
+                .child(header)
+                .child(day_content.take().unwrap_or_else(|| div().into_any_element()));
+            let mut month_column = div()
+                .flex()
+                .flex_col()
+                .child(month_content.take().unwrap_or_else(|| div().into_any_element()));
+            if self.show_go_to_today {
+                month_column = month_column.child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .style_with(|s| s.margin.top = Some(px(3.0).into()))
+                        .child(footer),
+                );
+            }
+            let divider = div()
+                .debug_selector(|| "calendar-divider".into())
+                .style_with(move |s| {
+                    s.size.width = Some(px(1.0).into());
+                    s.background = Some(colors.neutral_stroke_2.hsla().into());
+                    s.margin.left = Some(px(12.0).into());
+                    s.margin.right = Some(px(12.0).into());
+                    s.align_self = Some(gpui::AlignSelf::Stretch);
+                });
+            let body = div()
+                .flex()
+                .items_start()
+                .child(day_column)
+                .child(divider)
+                .child(month_column);
+            root = root.child(body);
         } else {
-            root
+            root = root.child(header).child(content);
+            if self.show_go_to_today {
+                root = root.child(footer);
+            }
         }
+        root
     }
 }
 
@@ -1761,7 +1875,11 @@ fn build_month_grid(
                     let target = CalendarDate::new(displayed.year, month, 1)
                         .unwrap_or(displayed);
                     ctx_for_click.set_displayed(target, window, cx);
-                    ctx_for_click.state.borrow_mut().pending_focus = Some(target);
+                    {
+                        let mut state = ctx_for_click.state.borrow_mut();
+                        state.pending_focus = Some(target);
+                        state.pending_grid = PendingGrid::Day;
+                    }
                     ctx_for_click.set_view(CalendarView::Day, window, cx);
                 })
                 .child(
@@ -1815,7 +1933,11 @@ fn handle_month_key(
             let target = CalendarDate::new(displayed.year, current, 1)
                 .unwrap_or(displayed);
             ctx.set_displayed(target, window, cx);
-            ctx.state.borrow_mut().pending_focus = Some(target);
+            {
+                let mut state = ctx.state.borrow_mut();
+                state.pending_focus = Some(target);
+                state.pending_grid = PendingGrid::Day;
+            }
             ctx.set_view(CalendarView::Day, window, cx);
             return;
         }
@@ -1829,6 +1951,7 @@ fn handle_month_key(
             let mut state = ctx.state.borrow_mut();
             state.focus_month = target;
             state.pending_focus = Some(target_date);
+            state.pending_grid = PendingGrid::Month;
         }
         window.refresh();
     }
@@ -1930,7 +2053,9 @@ fn build_year_grid(
                     focus_for_mouse.focus(window, cx);
                     let current = ctx_for_mouse.state.borrow().displayed;
                     if let Some(target) = CalendarDate::new(year, current.month, 1) {
-                        ctx_for_mouse.state.borrow_mut().pending_focus = Some(target);
+                        let mut state = ctx_for_mouse.state.borrow_mut();
+                        state.pending_focus = Some(target);
+                        state.pending_grid = PendingGrid::Month;
                     }
                 })
                 .on_click(move |_, window, cx| {
@@ -1939,7 +2064,11 @@ fn build_year_grid(
                     let target = CalendarDate::new(year, current.month, 1)
                         .unwrap_or(current);
                     ctx_for_click.set_displayed(target, window, cx);
-                    ctx_for_click.state.borrow_mut().pending_focus = Some(target);
+                    {
+                        let mut state = ctx_for_click.state.borrow_mut();
+                        state.pending_focus = Some(target);
+                        state.pending_grid = PendingGrid::Month;
+                    }
                     ctx_for_click.set_view(CalendarView::Month, window, cx);
                 })
                 .child(
@@ -1987,7 +2116,11 @@ fn handle_year_key(
             let current = ctx.state.borrow().displayed;
             let target = CalendarDate::new(current.year, current.month, 1)
                 .unwrap_or(current);
-            ctx.state.borrow_mut().pending_focus = Some(target);
+            {
+                let mut state = ctx.state.borrow_mut();
+                state.pending_focus = Some(target);
+                state.pending_grid = PendingGrid::Month;
+            }
             ctx.set_view(CalendarView::Month, window, cx);
             return;
         }
@@ -1996,7 +2129,11 @@ fn handle_year_key(
     if let Some(year) = target {
         let current = ctx.state.borrow().displayed;
         let target = CalendarDate::new(year, current.month, 1).unwrap_or(current);
-        ctx.state.borrow_mut().pending_focus = Some(target);
+        {
+            let mut state = ctx.state.borrow_mut();
+            state.pending_focus = Some(target);
+            state.pending_grid = PendingGrid::Year;
+        }
         ctx.set_displayed(target, window, cx);
     }
 }

@@ -17,7 +17,7 @@ use fluent_components::{
     AvatarShape, AvatarSize,
     Breadcrumb, BreadcrumbItem, Checkbox, CheckboxShape, CheckboxSize, Checked, Combobox,
     ColorPicker, ColorPickerSize, ColorSwatch, ColorSwatchShape, ColorSwatchSize, CompoundButton,
-    Calendar, CalendarDate, Carousel, CarouselAppearance, CarouselCard, CarouselNavLayout, DatePicker,
+    Calendar, CalendarDate, CalendarLayout, Carousel, CarouselAppearance, CarouselCard, CarouselNavLayout, DatePicker,
     HourCycle, TimeOfDay, TimePicker,
     Dialog, Divider,
     DividerAlignContent, Drawer, DrawerPosition, DrawerSize,
@@ -1303,7 +1303,7 @@ impl Gallery {
                     Calendar::new("calendar-demo")
                         .today(CalendarDate::new(2026, 12, 12).unwrap())
                         .default_value(CalendarDate::new(2026, 12, 12).unwrap())
-                        .show_week_numbers(true)
+                        .layout(CalendarLayout::SideBySide)
                         .on_select_date(|_, _, _, _| {})
                         .into_any_element(),
                     DatePicker::new("date-picker-demo")
