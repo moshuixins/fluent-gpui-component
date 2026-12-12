@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 100 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 102 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -79,7 +79,7 @@
 | 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
 |---|---|---|---|---|---|
 | `Tabs` | ✅ | vertical、size、appearance 四档、selected/default、onChange | 指示条 3px compound、胶囊/下划线 | 方向键、300ms spring 指示条 | 无内容面板过渡 |
-| `Breadcrumb` | ✅ | items、size、divider、icon/href/current/disabled/onClick | Fluent 字号/间距、hover 下划线 | Tab/Enter | 无溢出折叠 |
+| `Breadcrumb` | ✅ | items、size、divider、maxItems、overflowAriaLabel、icon/href/current/disabled/onClick | Fluent 字号/间距、hover 下划线;`…` 省略按钮 24px | Tab/Enter;容器宽度不足或超过 maxItems 时保留首项 + 末尾项,中间项进入 Popover 菜单,宽度恢复自动展开 | 无 |
 | `Accordion` | ✅ | collapsible、multiple、openItems/default、onToggle、appearance、size、iconPosition | Fluent 面板、32/44/56 | 键盘切换;展开/收起先测量内容高度,再以 200ms 高度+透明度过渡并裁剪,收起结束才卸载 | 无 |
 | `Nav` | ✅ | selected/default、item icon/badge/disabled/href、category 展开、section/divider | 选中 3px 品牌条、semibold | 点击/键盘 | 无 NavDrawer / 溢出菜单 |
 | `Toolbar` | ✅ | vertical、disabled、size small/medium/large、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、4px 间距;padding small 0/4、medium 4/8、large 4/20(对应 Fluent Toolbar) | 方向键循环焦点 | 子项使用通用 Button |

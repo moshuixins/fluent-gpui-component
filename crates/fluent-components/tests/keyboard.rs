@@ -5975,3 +5975,137 @@ fn list_groups_render_headers_and_skip_them_in_keyboard(cx: &mut TestAppContext)
         "Down skips the second group header"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Breadcrumb 溢出折叠:max_items 与容器宽度
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn breadcrumb_collapses_middle_items_into_overflow_menu(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct CrumbHarness;
+        impl Render for CrumbHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    Breadcrumb::new("breadcrumb-max")
+                        .max_items(3)
+                        .item(BreadcrumbItem::new("a", "Home"))
+                        .item(BreadcrumbItem::new("b", "Documents"))
+                        .item(BreadcrumbItem::new("c", "Folder"))
+                        .item(BreadcrumbItem::new("d", "Subfolder"))
+                        .item(BreadcrumbItem::new("e", "File.txt").current(true)),
+                )
+            }
+        }
+        Root::new(cx.new(|_| CrumbHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("breadcrumb-item-0").is_some());
+    assert!(
+        cx.debug_bounds("breadcrumb-item-1").is_none()
+            && cx.debug_bounds("breadcrumb-item-2").is_none(),
+        "middle items are collapsed"
+    );
+    assert!(cx.debug_bounds("breadcrumb-item-3").is_some());
+    assert!(cx.debug_bounds("breadcrumb-item-4").is_some());
+    let overflow = cx
+        .debug_bounds("breadcrumb-overflow")
+        .expect("ellipsis trigger");
+    assert!(
+        cx.debug_bounds("breadcrumb-overflow-menu").is_none(),
+        "the overflow menu starts closed"
+    );
+    cx.simulate_click(overflow.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("breadcrumb-overflow-menu").is_some(),
+        "clicking the ellipsis opens the collapsed-items menu"
+    );
+}
+
+#[gpui::test]
+fn breadcrumb_auto_collapses_by_container_width(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct CrumbWidthHarness {
+        width: f32,
+        entity: Rc<RefCell<Option<gpui::Entity<CrumbWidthHarness>>>>,
+    }
+    impl Render for CrumbWidthHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            div()
+                .style_with(move |s| s.size.width = Some(px(self.width).into()))
+                .child(
+                    Breadcrumb::new("breadcrumb-auto")
+                        .item(BreadcrumbItem::new("a", "Home"))
+                        .item(BreadcrumbItem::new("b", "Documents"))
+                        .item(BreadcrumbItem::new("c", "Folder"))
+                        .item(BreadcrumbItem::new("d", "Subfolder"))
+                        .item(BreadcrumbItem::new("e", "File.txt").current(true)),
+                )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| CrumbWidthHarness {
+            width: 150.0,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    let pump = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    };
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..4 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("breadcrumb-overflow").is_some(),
+        "a 150px container collapses the middle crumbs"
+    );
+    assert!(cx.debug_bounds("breadcrumb-item-0").is_some());
+    assert!(cx.debug_bounds("breadcrumb-item-4").is_some());
+    assert!(
+        (1..4).any(|index| {
+            let selector = match index {
+                1 => "breadcrumb-item-1",
+                2 => "breadcrumb-item-2",
+                _ => "breadcrumb-item-3",
+            };
+            cx.debug_bounds(selector).is_none()
+        }),
+        "at least one middle crumb is hidden"
+    );
+
+    let harness = entity_cell.borrow().clone().expect("width harness");
+    harness.update(cx, |this, cx| {
+        this.width = 700.0;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..4 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("breadcrumb-overflow").is_none(),
+        "widening the container restores all crumbs"
+    );
+    for selector in [
+        "breadcrumb-item-0",
+        "breadcrumb-item-1",
+        "breadcrumb-item-2",
+        "breadcrumb-item-3",
+        "breadcrumb-item-4",
+    ] {
+        assert!(cx.debug_bounds(selector).is_some(), "{selector} is visible");
+    }
+}
