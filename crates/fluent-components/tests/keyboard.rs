@@ -5588,3 +5588,68 @@ fn carousel_drag_inertia_advances_fast_flicks(cx: &mut TestAppContext) {
         "a slow short drag springs back without changing the page"
     );
 }
+
+#[gpui::test]
+fn teaching_popover_fades_when_steps_change(cx: &mut TestAppContext) {
+    cx.update(init);
+    let steps = Rc::new(RefCell::new(Vec::new()));
+    let finishes = Rc::new(RefCell::new(0));
+    let (steps_for_view, finishes_for_view) = (steps.clone(), finishes.clone());
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| TeachingHarness {
+            steps: steps_for_view,
+            finishes: finishes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    let pump = |cx: &mut VisualTestContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(16));
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    };
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("teaching-step-content-0").is_some(),
+        "the first step body is mounted"
+    );
+    assert!(
+        cx.debug_bounds("teaching-step-fading").is_some(),
+        "the first step fades in on open"
+    );
+    for _ in 0..14 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("teaching-step-idle").is_some()
+            && cx.debug_bounds("teaching-step-fading").is_none(),
+        "the fade settles after 200ms"
+    );
+
+    let next = cx
+        .debug_bounds("teaching-next")
+        .expect("Next button is laid out");
+    cx.simulate_click(next.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("teaching-step-content-1").is_some(),
+        "the second step body replaces the first"
+    );
+    assert!(
+        cx.debug_bounds("teaching-step-fading").is_some()
+            && cx.debug_bounds("teaching-step-idle").is_none(),
+        "changing steps restarts the fade-in"
+    );
+    for _ in 0..14 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("teaching-step-idle").is_some()
+            && cx.debug_bounds("teaching-step-fading").is_none(),
+        "the second step fade settles"
+    );
+}

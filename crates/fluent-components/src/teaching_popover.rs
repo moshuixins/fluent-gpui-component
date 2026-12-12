@@ -15,13 +15,16 @@
 //! 面板复用本库的 `Popover`(定位、外部点击、Esc);内部是 Fluent 教学卡:
 //! 标题 + 关闭、正文、底部 "Don't show again"、步骤 "1 of 3" 与
 //! Back/Next(末步 Finish)按钮。brand 外观使用品牌底 + onBrand 文字。
+//! 首次打开与每次步骤切换时,正文以 200ms `durationNormal` +
+//! `curveDecelerateMid` 淡入;generation 每次步骤变化递增,因此回退到
+//! 之前访问过的步骤也会重新播放动画。
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement, padding_refinement};
-use fluent_tokens::{Radius, TextRole};
+use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole};
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, Styled, Window, div,
-    prelude::FluentBuilder as _, px,
+    Animation, AnimationExt as _, AnyElement, App, ElementId, InteractiveElement, IntoElement,
+    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -60,6 +63,9 @@ struct TeachingState {
     open: bool,
     step: usize,
     hidden: bool,
+    /// 已渲染的步骤,用于检测步骤切换并重启淡入动画。
+    rendered_step: usize,
+    step_generation: u64,
 }
 
 /// Fluent 教学气泡。
@@ -199,6 +205,8 @@ impl RenderOnce for TeachingPopover {
                         open: self.default_open,
                         step: self.default_step,
                         hidden: false,
+                        rendered_step: self.default_step,
+                        step_generation: 0,
                     }))
                 },
             )
@@ -216,6 +224,14 @@ impl RenderOnce for TeachingPopover {
             .step
             .unwrap_or_else(|| state.borrow().step)
             .min(total.saturating_sub(1));
+        let step_generation = {
+            let mut state = state.borrow_mut();
+            if state.rendered_step != step {
+                state.rendered_step = step;
+                state.step_generation = state.step_generation.wrapping_add(1);
+            }
+            state.step_generation
+        };
 
         let brand = self.appearance == TeachingPopoverAppearance::Brand;
         let panel_bg = if brand {
@@ -370,12 +386,35 @@ impl RenderOnce for TeachingPopover {
                 .on_click(move |_, window, cx| close(window, cx))
             });
 
+        // 步骤切换:内容区以新 generation 重启 200ms 淡入,旧步内容直接替换。
+        let body_motion = div()
+            .text_size(px(body_role.size()))
+            .line_height(px(body_role.line_height()))
+            .text_color(muted.hsla())
+            .child(body)
+            .with_animation(
+                ElementId::Name(
+                    format!("{}-teaching-step-{step_generation}", self.id).into(),
+                ),
+                Animation::new(std::time::Duration::from_millis(
+                    MotionDuration::Normal.ms(),
+                ))
+                .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                move |el, delta| {
+                    let fading = delta < 1.0;
+                    el.opacity(delta).debug_selector(move || {
+                        if fading {
+                            "teaching-step-fading".to_string()
+                        } else {
+                            "teaching-step-idle".to_string()
+                        }
+                    })
+                },
+            );
         let mut card = panel.child(header).child(
             div()
-                .text_size(px(body_role.size()))
-                .line_height(px(body_role.line_height()))
-                .text_color(muted.hsla())
-                .child(body),
+                .debug_selector(move || format!("teaching-step-content-{step}"))
+                .child(body_motion),
         );
 
         let mut footer = div()

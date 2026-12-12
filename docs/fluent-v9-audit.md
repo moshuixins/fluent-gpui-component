@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 94 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 95 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -121,7 +121,7 @@
 | `Dialog` | ◐ | open、title、description/body/actions、onClose | 8px 圆角、shadow64、24px padding、maxWidth 600 | 焦点陷阱、Esc/遮罩关闭;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
 | `AlertDialog` | ◐ | open、title/body/actions、onClose | 同 Dialog | 焦点陷阱、模态;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
 | `Drawer` | ◐ | open、position start/end/bottom、size、title、separator、closable | 面板、shadow64 | 焦点陷阱、Esc/遮罩;400ms 滑入,关闭时 400ms 滑出 + 遮罩淡出后卸载 | 滑动用 inset 模拟 transform |
-| `TeachingPopover` | ✅ | target、steps、open/default、step/default、appearance neutral/brand、dontShow、回调 | Fluent 教学卡、头部/底部 | Back/Next/Finish、Esc/外部关闭 | 无步骤切换动画 |
+| `TeachingPopover` | ✅ | target、steps、open/default、step/default、appearance neutral/brand、dontShow、回调 | Fluent 教学卡、头部/底部 | Back/Next/Finish、Esc/外部关闭;首次打开/步骤切换内容区 200ms 淡入(step generation 单调递增,回退步骤也重播) | 无 |
 | `Toast` / `ToastHost` | ✅ | show/dismiss/dismissAll、intent、title/body/action、timeout、position | 320px、shadow8、1px 透明描边 | 测量高度后 200ms 高度+透明度进场、100ms 退场;栈内其余项平滑移动;悬停暂停计时、离开后按剩余时间继续;最多 5 条,超限最旧项动画退出 | 无 |
 
 ---
