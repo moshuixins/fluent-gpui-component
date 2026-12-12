@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 80 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 83 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -96,7 +96,7 @@
 | `Divider` | ✅ | appearance、vertical、inset、content、alignContent | 1px 线、内容两侧 12px | 无 | 无 |
 | `Image` | ◐ | fit、shape、bordered、shadow、block | 圆角裁剪、shadow4 | 无 | 未暴露 `alt`(gpui Img 限制) |
 | `Avatar` | ✅ | 13 尺寸、shape、color、image/icon/initials/name、presence/badge、active/activeAppearance、background/foreground | 品牌/调色板、ring 2/3/4px、shadow4/8/16/28 | 无 | 无 |
-| `AvatarGroup` | ◐ | stack/spread/pie、size、max、onOverflowClick、自定义 overflow | 2px 分隔环 | 溢出 +N 可聚焦 | pie 布局按 stack 近似 |
+| `AvatarGroup` | ◐ | stack/spread/pie、size、max、onOverflowClick、自定义 overflow | 2px 分隔环;pie 根圆裁剪、2/3 槽位、2/3/4px 分隔缝 | 溢出 +N 可聚焦;pie 支持 1/2/3 槽位,超过 3 人自动并入 +N | 3 槽位右侧子项无法缩放(gpui 无 transform),以完整子元素扇区裁剪替代 |
 | `Persona` | ✅ | avatar/name/primary/secondary/tertiary/quaternary、presence/presenceOnly、textAlignment | Body1/Caption1 层级 | 无 | 图标为字形 |
 | `Tag` | ✅ | appearance、size、shape、icon、dismissible、onDismiss | filled/outline/brand、20/24/32 | 关闭按钮可聚焦 | 图标为字形 |
 | `InteractionTag` / `TagGroup` | ✅ | primary/secondary 区域、appearance × size × shape、selected/disabled、onClick/onDismiss | 两段 hover/pressed 独立 | Tab/Enter/Space | 无 |
@@ -130,7 +130,7 @@
 
 | 限制 | 影响组件 | 处理方式 | 是否可消除 |
 |---|---|---|---|
-| 无 CSS `transform` | Dialog 缩放、Popover 退场位移、Drawer 滑动、Toast 入场位移、Carousel 平移 | 用 margin/inset 百分比、opacity、spring 模拟;位移类退场改为纯淡出 | 否 |
+| 无 CSS `transform` | Dialog 缩放、Popover 退场位移、Drawer 滑动、AvatarGroup pie 右侧扇区缩放、Toast 入场位移、Carousel 平移 | 用 margin/inset 百分比、opacity、spring 模拟;位移类退场改为纯淡出 | 否 |
 | 无 CSS `transition` | 所有 hover/pressed/颜色 | Button 自绘 cubic 插值;Switch/Tabs/输入底边用 spring;文字色瞬时 | 否 |
 | 无 DOM portal / `mountNode` | DatePicker、Popover、Menu | Popover 本身是独立 popup 窗口;不暴露 `mountNode` | 否 |
 | 无 `inert` | Carousel 不可见页、关闭中的 Popover | 只能视觉隐藏;无可访问性移除 | 否 |
@@ -155,5 +155,4 @@
 | `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
 | `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |
 | `RatingDisplay` | 半星为字形近似 | 图标集缺失 |
-| `AvatarGroup` | pie 布局按 stack 近似 | 需真实扇形叠放算法 |
 | `Popover` | 非受控退场已支持淡出,但无位移;关闭期间无 inert | 平台限制 |

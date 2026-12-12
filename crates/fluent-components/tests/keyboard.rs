@@ -4621,3 +4621,155 @@ fn card_header_without_description_keeps_text_flexible(cx: &mut TestAppContext) 
         "single-line header and action are centered together"
     );
 }
+
+// ---------------------------------------------------------------------------
+// AvatarGroup pie:2/3 扇区几何与溢出
+// ---------------------------------------------------------------------------
+
+fn approx(value: f32, expected: f32) -> bool {
+    (value - expected).abs() < 0.75
+}
+
+#[gpui::test]
+fn avatar_group_pie_splits_into_three_sectors(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct PieHarness;
+        impl Render for PieHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    AvatarGroup::new("pie-three")
+                        .layout(fluent_components::AvatarGroupLayout::Pie)
+                        .size(AvatarSize::Size40)
+                        .avatar(Avatar::new("a").size(AvatarSize::Size40))
+                        .avatar(Avatar::new("b").size(AvatarSize::Size40))
+                        .avatar(Avatar::new("c").size(AvatarSize::Size40)),
+                )
+            }
+        }
+        Root::new(cx.new(|_| PieHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let root = cx.debug_bounds("avatar-group").expect("pie root");
+    assert!(approx(root.size.width.as_f32(), 40.0));
+    assert!(approx(root.size.height.as_f32(), 40.0));
+
+    let left = cx
+        .debug_bounds("avatar-group-slice-0")
+        .expect("left half");
+    let top_right = cx
+        .debug_bounds("avatar-group-slice-1")
+        .expect("top-right quarter");
+    let bottom_right = cx
+        .debug_bounds("avatar-group-slice-2")
+        .expect("bottom-right quarter");
+
+    let (divider, half) = (2.0, 20.0);
+    assert!(
+        approx(left.origin.x.as_f32(), root.origin.x.as_f32())
+            && approx(left.origin.y.as_f32(), root.origin.y.as_f32())
+            && approx(left.size.width.as_f32(), half - divider / 2.0)
+            && approx(left.size.height.as_f32(), 40.0),
+        "left avatar occupies the left half minus half a divider"
+    );
+    assert!(
+        approx(
+            top_right.origin.x.as_f32(),
+            root.origin.x.as_f32() + half + divider / 2.0
+        ) && approx(top_right.origin.y.as_f32(), root.origin.y.as_f32())
+            && approx(top_right.size.width.as_f32(), half - divider / 2.0)
+            && approx(top_right.size.height.as_f32(), half - divider / 2.0),
+        "second avatar occupies the top-right quarter"
+    );
+    assert!(
+        approx(
+            bottom_right.origin.x.as_f32(),
+            root.origin.x.as_f32() + half + divider / 2.0
+        ) && approx(
+            bottom_right.origin.y.as_f32(),
+            root.origin.y.as_f32() + half + divider / 2.0
+        ) && approx(bottom_right.size.width.as_f32(), half - divider / 2.0)
+            && approx(bottom_right.size.height.as_f32(), half - divider / 2.0),
+        "third avatar occupies the bottom-right quarter"
+    );
+}
+
+#[gpui::test]
+fn avatar_group_pie_uses_two_slices_with_overflow(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct PieHarness;
+        impl Render for PieHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    AvatarGroup::new("pie-two")
+                        .layout(fluent_components::AvatarGroupLayout::Pie)
+                        .size(AvatarSize::Size40)
+                        .max(1)
+                        .avatar(Avatar::new("a").size(AvatarSize::Size40))
+                        .avatar(Avatar::new("b").size(AvatarSize::Size40))
+                        .avatar(Avatar::new("c").size(AvatarSize::Size40)),
+                )
+            }
+        }
+        Root::new(cx.new(|_| PieHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let root = cx.debug_bounds("avatar-group").expect("pie root");
+    let left = cx
+        .debug_bounds("avatar-group-slice-0")
+        .expect("left half");
+    let right = cx
+        .debug_bounds("avatar-group-slice-1")
+        .expect("right half");
+    assert!(cx.debug_bounds("avatar-group-slice-2").is_none());
+    assert!(cx.debug_bounds("avatar-group-overflow").is_some());
+
+    let (divider, half) = (2.0, 20.0);
+    assert!(
+        approx(left.origin.x.as_f32(), root.origin.x.as_f32())
+            && approx(left.size.width.as_f32(), half - divider / 2.0),
+        "first of two pie slots is the left half"
+    );
+    assert!(
+        approx(
+            right.origin.x.as_f32(),
+            root.origin.x.as_f32() + half + divider / 2.0
+        ) && approx(right.size.width.as_f32(), half - divider / 2.0)
+            && approx(right.size.height.as_f32(), 40.0),
+        "overflow takes the right half"
+    );
+}
+
+#[gpui::test]
+fn avatar_group_pie_clamps_more_than_three_avatars_into_overflow(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct PieHarness;
+        impl Render for PieHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    AvatarGroup::new("pie-overflow")
+                        .layout(fluent_components::AvatarGroupLayout::Pie)
+                        .size(AvatarSize::Size40)
+                        .avatar(Avatar::new("a").size(AvatarSize::Size40))
+                        .avatar(Avatar::new("b").size(AvatarSize::Size40))
+                        .avatar(Avatar::new("c").size(AvatarSize::Size40))
+                        .avatar(Avatar::new("d").size(AvatarSize::Size40)),
+                )
+            }
+        }
+        Root::new(cx.new(|_| PieHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("avatar-group-slice-0").is_some());
+    assert!(cx.debug_bounds("avatar-group-slice-1").is_some());
+    assert!(cx.debug_bounds("avatar-group-slice-2").is_some());
+    assert!(
+        cx.debug_bounds("avatar-group-overflow").is_some(),
+        "the 4th avatar is folded into the overflow slot"
+    );
+}

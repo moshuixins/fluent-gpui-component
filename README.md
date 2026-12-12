@@ -306,7 +306,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `InfoLabel` | Label + `ⓘ` 按钮(Popover Small/12px 内边距);图标 16px、Foreground3,hover 转 Foreground1;可 Tab 聚焦,Enter/Space 开合,Esc 关闭并归还焦点 |
 | `Image` | `fit` default / center / contain / cover / none、`shape` square / rounded / circular、`bordered`、`shadow`(shadow4)、`block`;圆角裁剪由外层容器负责 |
 | `Avatar` | 13 档尺寸(16…120)、circular / square、`active` + `activeAppearance` ring/shadow(inactive 0.8 透明度);image → icon → initials → name 推导;color(brand/neutral/colorful/red/orange/yellow/marigold/green/berry);右下角可叠 PresenceBadge(尺寸随手像缩放) |
-| `AvatarGroup` | layout stack(叠放)/ spread(平铺)/ pie(按 stack 近似);size、max + `+N` 溢出头像、onOverflowClick、自定义 overflow;头像间 2px 背景分隔环 |
+| `AvatarGroup` | layout stack(叠放)/ spread(平铺)/ pie;size、max + `+N` 溢出头像、onOverflowClick、自定义 overflow;头像间 2px 背景分隔环;pie 按 Fluent 扇形几何:根节点圆形裁剪,2 槽位左右对半、3 槽位左半圆 + 右上/右下四分之一,分隔缝 2/3/4px;gpui 无 transform,3 槽位右侧以完整子元素扇区裁剪代替缩放 |
 | `TagPicker` | options / selectedOptions·defaultSelectedOptions / selectionMode single·multiselect / appearance·size / open·defaultOpen / placeholder·disabled·invalid / onSelectionChange·onOpenChange;选中项以 Tag 排在输入框内、可逐个关闭;输入过滤、Down/Up/Enter/Backspace/Esc;`group_header` / `group` 渲染 `TagPickerOptionGroup` 标题;role=ComboBox + ListBox |
 | `Tag` | appearance filled / outline / brand、size extra-small / small / medium、shape rounded / circular;`icon`、`secondary_text`、`dismissible` + `on_dismiss`;filled 用 NeutralBackground3,outline 用 1px NeutralStroke1 |
 | `InteractionTag` / `TagGroup` | 主区域与关闭段各自可聚焦、独立 hover/pressed;appearance × size × shape、selected / disabled、onClick / onDismiss;TagGroup 是 role=list 的换行容器,gap 8 |
@@ -460,7 +460,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 80 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 83 个集成测试覆盖。
 
 ### 已知限制
 
