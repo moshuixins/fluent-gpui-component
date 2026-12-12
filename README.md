@@ -339,7 +339,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)、`contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6)与 `input_type` text/email/password/number/search/tel/url(password 使用 gpui-base masked 字符遮蔽),hover 底边/描边用对应 token |
 | `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗;`appearance` 同上(无 Textarea 的 underline 限制,SpinButton 官方支持 underline) |
 | `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;新增 `alignContent`(start/end 侧线限制 8px);纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
-| `Icon` | `IconName` 关联常量(核心 17 个默认可用)、`size`、`style(IconStyle::Regular/Filled/Color)`、`filled`、`color` / `hsla`;Fluent System Icons SVG 按最接近尺寸取资源,用 `text_color` 着色;完整图标集通过 `full` feature 或 `FLUENT_ICONS` 按需嵌入;装饰性图标不单独进 Tab 序 |
+| `Icon` | `IconName` 全部 3025 个 CamelCase 常量、`size`、`style(IconStyle::Regular/Filled/Color)`、`filled`、`color` / `hsla`;Fluent System Icons SVG 按最接近尺寸取资源,用 `text_color` 着色;每个图标数据由独立函数引用,未使用的图标由链接器自动裁剪;装饰性图标不单独进 Tab 序 |
 | `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
 | `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;`labelPosition` 补 `above`;1.5s 整环旋转 + 弧长 30°..255° 往返 |
 | `Skeleton` | API 改为 `animation` / `appearance` / `shape` / `size`;用 `NeutralStencil1/2`;wave 3s、pulse 1s |
@@ -451,9 +451,7 @@ cargo test --workspace        # token 层与 base 层单测,不需要 GPU
 cargo run -p gallery          # 组件展示应用(跟随系统明暗)
 cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 
-# 图标默认只嵌入核心 17 个;以下两种方式按需扩展:
-cargo run -p gallery --features full-icons        # 完整 3025 个名称
-FLUENT_ICONS=add,arrow_left cargo run -p gallery  # 只追加指定图标
+# 图标默认全部可用;最终二进制只保留代码实际引用到的图标。
 ```
 
 ## 状态
@@ -464,7 +462,7 @@ FLUENT_ICONS=add,arrow_left cargo run -p gallery  # 只追加指定图标
 |---|---|
 | `fluent-tokens` | grey 50 档、brand 16 档(含 OKLCH 生成器)、status 三色、light/dark 完整 alias 映射、`Theme::high_contrast(Black/White)` forced-colors 调色板(阴影透明、系统 canvas/text/accent/disabled 四色)、字阶 17 个 preset、间距/圆角/描边/动效/高度 |
 | `fluent-base` | 主题 global 与 `cx.theme()`、`ControlSize`、颜色与几何桥接、`StyleBuilderExt`;并转导出 `gpui-base` 的行为组件 |
-| `fluent-icons` | 完整 Fluent System Icons(`@fluentui/svg-icons@1.1.348`,3025 个名称/约 2.1 万 regular·filled·color SVG);默认只解出核心 17 个,`--features full` 或 `FLUENT_ICONS=...` 按需嵌入 |
+| `fluent-icons` | 完整 Fluent System Icons(`@fluentui/svg-icons@1.1.348`,3025 个名称/约 2.1 万 regular·filled·color SVG);全部名称可引用,构建时按图标生成独立 `include_bytes!` 函数,最终二进制由链接器 DCE 只保留实际使用的图标 |
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`NavDrawer`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Icon`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
@@ -472,10 +470,9 @@ gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Tea
 
 ### 已知限制
 
-- **图标默认按需嵌入。** `fluent-icons` 打包了完整 Fluent System Icons,
-  默认只嵌入组件用到的 17 个核心图标;`--features full`(或 gallery 的
-  `--features full-icons`)嵌入完整 3025 个名称,`FLUENT_ICONS=add,arrow_left`
-  可只追加指定图标。
+- **图标按引用自动裁剪。** `fluent-icons` 编译全部 3025 个名称,但每个图标
+  的数据只由其 `IconName` 常量引用的独立函数持有;代码没引用到的图标不会
+  进入最终二进制(链接器 DCE),无需白名单或构建参数。
 - **gpui 没有 CSS transition/transform。** 颜色/位移过渡用 `with_spring` 近似
   (Button 100ms、Switch 200ms、Tabs 300ms);Dialog 的 scale、Popover 的 10px
   滑动受此限制尚未实现,文字色也仍是瞬时切换。

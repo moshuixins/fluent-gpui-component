@@ -1,8 +1,8 @@
 //! Fluent System Icons 图标组件。
 //!
-//! 图标数据由 [`fluent_icons`] 提供，默认只嵌入组件内部使用的核心子集；
-//! 完整图标集或按需选择见该 crate 的构建选项。渲染使用 gpui 的
-//! `svg().data(...)`，颜色通过 `text_color` 注入。
+//! 图标数据由 [`fluent_icons`] 提供：全部名称都可直接引用，未使用的
+//! 图标由链接器自动裁剪。渲染使用 gpui 的 `svg().data(...)`，颜色通过
+//! `text_color` 注入。
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt};
 use fluent_tokens::Color;
