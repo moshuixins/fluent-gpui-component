@@ -15,11 +15,22 @@
 验证基线:
 
 - 115 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
-- 49 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-icons 3 / fluent-tokens 29)
+- 54 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-icons 3 / fluent-tokens 34)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
 
 ---
+
+## 主题
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| 明暗 / 高对比 | ✅ | `Theme::light/dark/high_contrast(Black/White)`;切 scheme 会退出高对比,高对比下换品牌保留系统色 |
+| 品牌 | ✅ | `BrandRamp::WEB/TEAMS`、`BrandRamp::from_key` 生成 16 档;`create_light_theme/create_dark_theme` 与 Web/Teams 预设 |
+| 局部覆盖 | ✅ | `ThemeOverrides` + `ColorOverrides`(全部 105 个语义色可选)、字体族、圆角缩放、控件高度;`update_theme` 热改并刷新 |
+| 字体 | ✅ | base / monospace / numeric 三个主题字体族,`Text` 的 numeric 也走主题 |
+| 子树 ThemeProvider | 平台限制 | gpui 主题是 App global,不支持局部主题;见平台限制表 |
+| RTL | 平台限制 | 尚无 `dir=rtl` 镜像布局 |
 
 ## 按钮与开关
 
@@ -140,6 +151,7 @@
 | gpui `GridTemplate` 仅支持等宽 `repeat` | CardHeader | 无法表达 `min-content 1fr min-content`;用列语义等价的三列 flex(图片固定列 + 文字列 1fr + action 固定列,12px margin,行距 0) | 否(视觉等价) |
 | 无 `aria-multiselectable` | Tree 多选 | 根 `role=Tree` 无法标注 multiselectable;每行复选框以 `role=CheckBox` + toggled 暴露 | 否 |
 | 无 HTML `<input type>` 语义 | TextInput email/number/search/tel/url | 仅暴露语义类型与 `TextInputType`;password 使用 gpui-base masked,无浏览器原生键盘/校验 UI | 否 |
+| 无局部 ThemeProvider / RTL | 主题 | gpui 主题是 App global,不支持子树主题;`dir=rtl` 的镜像布局未实现 | 否 |
 | 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
 | 完整图标集 | 全部组件 | `fluent-icons` 打包完整 3025 个名称(约 2.1 万 regular/filled/color SVG);每个图标独立引用,未使用项由链接器自动裁剪 | 否(已支持) |
 | gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |

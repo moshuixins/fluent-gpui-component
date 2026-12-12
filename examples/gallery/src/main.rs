@@ -7,7 +7,7 @@ use fluent_base::{
     ActiveTheme, ColorExt, ControlSize, InputState, OtpState, StyleBuilderExt, TextareaState,
     border_refinement,
     corners_refinement, gap_refinement, init_with_system, padding_refinement, set_brand, set_theme,
-    toggle_scheme,
+    toggle_scheme, update_theme,
 };
 use fluent_components::{
     Badge, BadgeAppearance, BadgeColor, BadgeShape, BadgeSize, Button, ButtonColor, Card, CardAppearance,
@@ -44,7 +44,7 @@ use fluent_components::{
     Textarea,
     ValidationState,
 };
-use fluent_tokens::{BrandRamp, HighContrast, TextRole, Theme};
+use fluent_tokens::{BrandRamp, Color, HighContrast, TextRole, Theme};
 use gpui::{
     App, AppContext, Bounds, Context, Entity, FontWeight, IntoElement, ParentElement, Render,
     InteractiveElement, Styled, Window, WindowBounds, WindowOptions, div,
@@ -1458,6 +1458,25 @@ impl Render for Gallery {
                 .subtle()
                 .on_click(|_, _, cx| set_brand(cx, BrandRamp::WEB))
                 .into_any_element(),
+            Button::new("brand-custom")
+                .label("Custom brand")
+                .subtle()
+                .on_click(|_, _, cx| {
+                    update_theme(cx, |theme| {
+                        theme.set_brand(BrandRamp::from_key(Color::rgb(0x8b, 0x2f, 0xd8)));
+                    })
+                })
+                .into_any_element(),
+            Button::new("theme-square")
+                .label("Square corners")
+                .subtle()
+                .on_click(|_, _, cx| update_theme(cx, |theme| theme.radius_scale = 0.0))
+                .into_any_element(),
+            Button::new("theme-rounded")
+                .label("Rounded corners")
+                .subtle()
+                .on_click(|_, _, cx| update_theme(cx, |theme| theme.radius_scale = 1.0))
+                .into_any_element(),
         ]);
 
         let header = div()
@@ -1777,6 +1796,9 @@ fn display(theme: &Theme) -> impl IntoElement {
         Text::new("Body").size(TextSize::S300).into_any_element(),
         Text::new("Caption").size(TextSize::S200).into_any_element(),
         Text::new("mono").font(fluent_components::TextFont::Monospace).into_any_element(),
+        Text::new("1234567890")
+            .font(fluent_components::TextFont::Numeric)
+            .into_any_element(),
     ]);
 
     let badges = row(vec![

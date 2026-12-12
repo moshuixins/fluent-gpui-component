@@ -59,6 +59,7 @@ pub use styled::{
 };
 pub use theme::{
     ActiveTheme, init, init_with_system, set_brand, set_scheme, set_theme, toggle_scheme,
+    update_theme,
 };
 
 /// 常用 re-export。

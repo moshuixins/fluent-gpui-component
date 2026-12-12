@@ -63,6 +63,13 @@ pub fn set_theme(cx: &mut App, theme: Theme) {
     cx.refresh_windows();
 }
 
+/// 就地修改主题并触发重绘。
+pub fn update_theme(cx: &mut App, update: impl FnOnce(&mut Theme)) {
+    let mut theme = cx.global::<ThemeGlobal>().0;
+    update(&mut theme);
+    set_theme(cx, theme);
+}
+
 /// 切换明暗,保留当前品牌。
 pub fn set_scheme(cx: &mut App, scheme: ColorScheme) {
     let mut theme = cx.global::<ThemeGlobal>().0;

@@ -16,7 +16,7 @@
 //! 按 start 处理。
 
 use fluent_base::{ActiveTheme, ColorExt};
-use fluent_tokens::typography::{family, FONT_SIZE_BASE_100, FONT_SIZE_BASE_200, FONT_SIZE_BASE_300, FONT_SIZE_BASE_400, FONT_SIZE_BASE_500, FONT_SIZE_BASE_600};
+use fluent_tokens::typography::{FONT_SIZE_BASE_100, FONT_SIZE_BASE_200, FONT_SIZE_BASE_300, FONT_SIZE_BASE_400, FONT_SIZE_BASE_500, FONT_SIZE_BASE_600};
 use gpui::{
     App, FontWeight, Hsla, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div,
     prelude::FluentBuilder as _, px,
@@ -187,8 +187,8 @@ impl RenderOnce for Text {
         let metrics = self.size.metrics();
         let family_name = match self.font {
             TextFont::Base => theme.font_family,
-            TextFont::Monospace => family::MONOSPACE,
-            TextFont::Numeric => family::NUMERIC,
+            TextFont::Monospace => theme.mono_family,
+            TextFont::Numeric => theme.numeric_family,
         };
         let color = self.color.unwrap_or_else(|| theme.colors.neutral_foreground_1.hsla());
 

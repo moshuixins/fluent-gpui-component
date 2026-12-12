@@ -430,6 +430,8 @@ pub struct Theme {
     pub font_family: &'static str,
     /// 等宽字体族。
     pub mono_family: &'static str,
+    /// 数字/表格字体族（对应 Fluent `fontFamilyNumeric`）。
+    pub numeric_family: &'static str,
     /// 圆角缩放系数。设为 `0.0` 时整个界面变为方角。
     pub radius_scale: f32,
     /// 控件基准高度(Medium)。
@@ -475,6 +477,7 @@ impl Theme {
             colors: Self::colors_for(scheme, brand),
             font_family: crate::typography::family::BASE,
             mono_family: crate::typography::family::MONOSPACE,
+            numeric_family: crate::typography::family::NUMERIC,
             radius_scale: 1.0,
             control_height: 32.0,
         }
@@ -487,15 +490,19 @@ impl Theme {
         }
     }
 
-    /// 换品牌并重建语义色。
+    /// 换品牌并重建语义色。高对比主题下品牌不参与配色，保留系统色。
     pub fn set_brand(&mut self, brand: BrandRamp) {
         self.brand = brand;
-        self.colors = Self::colors_for(self.scheme, brand);
+        self.colors = match self.high_contrast {
+            Some(variant) => SemanticColors::high_contrast(variant),
+            None => Self::colors_for(self.scheme, brand),
+        };
     }
 
-    /// 切换明暗并重建语义色。
+    /// 切换明暗并重建语义色。显式切明暗会退出高对比主题。
     pub fn set_scheme(&mut self, scheme: ColorScheme) {
         self.scheme = scheme;
+        self.high_contrast = None;
         self.colors = Self::colors_for(scheme, self.brand);
     }
 
@@ -509,6 +516,163 @@ impl Theme {
     }
 }
 
+
+impl Theme {
+    /// 指定品牌创建浅色主题（对应 Fluent `createLightTheme`）。
+    pub fn create_light_theme(brand: BrandRamp) -> Self {
+        Self::with_brand(ColorScheme::Light, brand)
+    }
+
+    /// 指定品牌创建深色主题（对应 Fluent `createDarkTheme`）。
+    pub fn create_dark_theme(brand: BrandRamp) -> Self {
+        Self::with_brand(ColorScheme::Dark, brand)
+    }
+
+    /// Fluent Web 品牌浅色主题。
+    pub fn web_light_theme() -> Self {
+        Self::create_light_theme(BrandRamp::WEB)
+    }
+
+    /// Fluent Web 品牌深色主题。
+    pub fn web_dark_theme() -> Self {
+        Self::create_dark_theme(BrandRamp::WEB)
+    }
+
+    /// Fluent Teams 品牌浅色主题。
+    pub fn teams_light_theme() -> Self {
+        Self::create_light_theme(BrandRamp::TEAMS)
+    }
+
+    /// Fluent Teams 品牌深色主题。
+    pub fn teams_dark_theme() -> Self {
+        Self::create_dark_theme(BrandRamp::TEAMS)
+    }
+
+    /// 就地修改主题，便于链式定制。
+    pub fn customize(mut self, update: impl FnOnce(&mut Self)) -> Self {
+        update(&mut self);
+        self
+    }
+
+    /// 覆盖字体族。
+    pub fn with_font_family(mut self, family: &'static str) -> Self {
+        self.font_family = family;
+        self
+    }
+
+    /// 覆盖等宽字体族。
+    pub fn with_mono_family(mut self, family: &'static str) -> Self {
+        self.mono_family = family;
+        self
+    }
+
+    /// 覆盖数字字体族。
+    pub fn with_numeric_family(mut self, family: &'static str) -> Self {
+        self.numeric_family = family;
+        self
+    }
+
+    /// 覆盖圆角缩放。
+    pub fn with_radius_scale(mut self, scale: f32) -> Self {
+        self.radius_scale = scale;
+        self
+    }
+
+    /// 覆盖控件基准高度。
+    pub fn with_control_height(mut self, height: f32) -> Self {
+        self.control_height = height;
+        self
+    }
+
+    /// 应用一组部分覆盖（ThemeProvider `theme` 的等价物）。
+    pub fn apply_overrides(&mut self, overrides: &ThemeOverrides) {
+        if let Some(scheme) = overrides.scheme {
+            self.set_scheme(scheme);
+        }
+        if let Some(brand) = overrides.brand {
+            self.set_brand(brand);
+        }
+        overrides.colors.apply_to(&mut self.colors);
+        if let Some(family) = overrides.font_family {
+            self.font_family = family;
+        }
+        if let Some(family) = overrides.mono_family {
+            self.mono_family = family;
+        }
+        if let Some(family) = overrides.numeric_family {
+            self.numeric_family = family;
+        }
+        if let Some(scale) = overrides.radius_scale {
+            self.radius_scale = scale;
+        }
+        if let Some(height) = overrides.control_height {
+            self.control_height = height;
+        }
+    }
+
+    /// 返回应用部分覆盖后的主题。
+    pub fn with_overrides(mut self, overrides: &ThemeOverrides) -> Self {
+        self.apply_overrides(overrides);
+        self
+    }
+}
+
+/// 部分主题覆盖。只改提供的 token，其余沿用基础主题。
+#[derive(Clone, Copy, Default, Debug)]
+pub struct ThemeOverrides {
+    pub scheme: Option<ColorScheme>,
+    pub brand: Option<BrandRamp>,
+    pub colors: ColorOverrides,
+    pub font_family: Option<&'static str>,
+    pub mono_family: Option<&'static str>,
+    pub numeric_family: Option<&'static str>,
+    pub radius_scale: Option<f32>,
+    pub control_height: Option<f32>,
+}
+
+macro_rules! color_overrides {
+    ($($field:ident),* $(,)?) => {
+        /// 语义色部分覆盖；未设置的字段保持基础主题的值。
+        #[derive(Clone, Copy, Default, Debug)]
+        pub struct ColorOverrides {
+            $(pub $field: Option<Color>,)*
+        }
+
+        impl ColorOverrides {
+            pub fn is_empty(&self) -> bool {
+                true $(&& self.$field.is_none())*
+            }
+
+            pub fn apply_to(&self, colors: &mut SemanticColors) {
+                $(if let Some(color) = self.$field { colors.$field = color; })*
+            }
+        }
+    };
+}
+
+color_overrides! {
+    neutral_foreground_1, neutral_foreground_2, neutral_foreground_3, neutral_foreground_3_hover, neutral_foreground_3_pressed,
+    neutral_foreground_4, neutral_foreground_disabled, neutral_foreground_on_brand, neutral_foreground_inverted, neutral_foreground_static_inverted,
+    neutral_foreground_1_static, neutral_foreground_1_hover, neutral_foreground_1_pressed, neutral_foreground_1_selected, neutral_foreground_2_hover,
+    neutral_foreground_2_pressed, neutral_foreground_2_selected, neutral_foreground_2_brand_selected, neutral_foreground_2_brand_hover, neutral_foreground_2_brand_pressed,
+    neutral_foreground_2_link, neutral_foreground_2_link_hover, neutral_foreground_2_link_pressed, neutral_foreground_inverted_link, neutral_foreground_inverted_link_hover,
+    neutral_foreground_inverted_link_pressed, neutral_background_1, neutral_background_1_hover, neutral_background_1_pressed, neutral_background_1_selected,
+    neutral_background_2, neutral_background_3, neutral_background_3_hover, neutral_background_3_pressed, neutral_background_4,
+    neutral_background_5, neutral_background_6, neutral_background_disabled, neutral_background_inverted, neutral_background_static,
+    neutral_card_background, background_overlay, neutral_stencil_1, neutral_stencil_2, neutral_stencil_1_alpha,
+    neutral_stroke_1, neutral_stroke_1_hover, neutral_stroke_1_pressed, neutral_stroke_1_selected, neutral_stroke_2,
+    neutral_stroke_3, neutral_stroke_4, neutral_stroke_accessible, neutral_stroke_accessible_hover, neutral_stroke_accessible_pressed,
+    neutral_stroke_disabled, stroke_focus_1, stroke_focus_2, brand_foreground_1, brand_foreground_2,
+    brand_foreground_link, brand_foreground_link_hover, brand_foreground_link_pressed, brand_foreground_inverted, brand_foreground_inverted_hover,
+    brand_foreground_inverted_pressed, brand_background, brand_background_hover, brand_background_pressed, brand_background_selected,
+    brand_background_2, brand_background_2_hover, brand_background_2_pressed, brand_stroke_1, brand_stroke_2,
+    compound_brand_background, compound_brand_background_hover, compound_brand_background_pressed, compound_brand_stroke, compound_brand_stroke_hover,
+    compound_brand_stroke_pressed, compound_brand_foreground_1, compound_brand_foreground_1_hover, compound_brand_foreground_1_pressed, subtle_background,
+    subtle_background_hover, subtle_background_pressed, subtle_background_selected, danger_foreground, danger_background,
+    danger_background_hover, danger_background_pressed, danger_background_subtle, danger_border, danger_border_2,
+    success_foreground, success_background, success_background_subtle, success_border, warning_foreground,
+    warning_background, warning_background_subtle, warning_border, shadow_ambient, shadow_key,
+}
 
 impl SemanticColors {
     /// 文本选区色。forced-colors 下用不透明 selected 系统色,避免半透明。
@@ -793,6 +957,81 @@ mod tests {
         for r in Radius::ALL {
             assert_eq!(t.radius(r), 0.0);
         }
+    }
+
+    #[test]
+    fn partial_overrides_only_touch_selected_tokens() {
+        let base = Theme::light();
+        let custom = Color::from_hex("#ff00aa").expect("valid color");
+        let theme = base.with_overrides(&ThemeOverrides {
+            colors: ColorOverrides {
+                brand_background: Some(custom),
+                ..ColorOverrides::default()
+            },
+            font_family: Some("Test Sans"),
+            numeric_family: Some("Test Numeric"),
+            radius_scale: Some(0.0),
+            control_height: Some(40.0),
+            ..ThemeOverrides::default()
+        });
+
+        assert_eq!(theme.colors.brand_background, custom);
+        assert_eq!(
+            theme.colors.neutral_background_1,
+            base.colors.neutral_background_1
+        );
+        assert_eq!(theme.font_family, "Test Sans");
+        assert_eq!(theme.numeric_family, "Test Numeric");
+        assert_eq!(theme.control_height, 40.0);
+        assert_eq!(theme.radius(Radius::Medium), 0.0);
+    }
+
+    #[test]
+    fn explicit_color_override_wins_after_brand_swap() {
+        let custom = Color::from_hex("#00aa66").expect("valid color");
+        let theme = Theme::light().with_overrides(&ThemeOverrides {
+            brand: Some(BrandRamp::TEAMS),
+            colors: ColorOverrides {
+                brand_background: Some(custom),
+                ..ColorOverrides::default()
+            },
+            ..ThemeOverrides::default()
+        });
+        assert_eq!(theme.brand, BrandRamp::TEAMS);
+        assert_eq!(theme.colors.brand_background, custom);
+    }
+
+    #[test]
+    fn named_theme_constructors_match_presets() {
+        assert_eq!(Theme::web_light_theme(), Theme::light());
+        assert_eq!(Theme::web_dark_theme(), Theme::dark());
+        assert_eq!(
+            Theme::teams_light_theme(),
+            Theme::create_light_theme(BrandRamp::TEAMS)
+        );
+        assert_eq!(
+            Theme::teams_dark_theme(),
+            Theme::create_dark_theme(BrandRamp::TEAMS)
+        );
+        assert_eq!(Theme::light().numeric_family, "Bahnschrift");
+    }
+
+    #[test]
+    fn brand_swap_preserves_high_contrast_colors() {
+        let mut theme = Theme::high_contrast(HighContrast::Black);
+        theme.set_brand(BrandRamp::TEAMS);
+        assert!(theme.is_high_contrast());
+        assert_eq!(theme.colors.neutral_background_1.to_hex(), "#000000");
+        assert_eq!(theme.colors.brand_background.to_hex(), "#ffff00");
+    }
+
+    #[test]
+    fn scheme_switch_exits_high_contrast() {
+        let mut theme = Theme::high_contrast(HighContrast::White);
+        theme.set_scheme(ColorScheme::Dark);
+        assert!(!theme.is_high_contrast());
+        assert!(theme.is_dark());
+        assert_eq!(theme.colors.neutral_background_1.to_hex(), "#292929");
     }
 
     #[test]
