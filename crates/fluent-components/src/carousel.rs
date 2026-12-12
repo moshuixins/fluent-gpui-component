@@ -8,7 +8,7 @@
 //! | `active_index` / `default_active_index` | 受控 / 非受控当前页 |
 //! | `on_active_index_change` | 页切换回调 |
 //! | `appearance` | flat(默认)/ elevated(圆角 + shadow16 + 外留白) |
-//! | `group_size` | 每页卡片数;`auto` 在整宽卡片下等价于 1 |
+//! | `group_size` | 每页卡片数;`auto` 按 auto-size 卡片的自然宽度计算可见数量 |
 //! | `align` | start / center(默认)/ end;作用于最后一页不满的情况 |
 //! | `circular` | 首尾循环 |
 //! | `draggable` | 鼠标拖拽翻页(超过 15% 页宽提交) |
@@ -69,10 +69,11 @@ pub enum CarouselAppearance {
     Elevated,
 }
 
-/// 每页卡片数。Fluent 的 `groupSize` 还允许 `'auto'`。
+/// 每页卡片数。对应 Fluent 的 `groupSize`(数字或 `'auto'`)。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum CarouselGroupSize {
-    /// 整宽卡片下等价于 1;本实现按 1 处理。
+    /// 按 `auto_size` 卡片的自然宽度与 viewport 宽度计算每页数量;
+    /// 没有 auto-size 卡片(卡片平分 viewport)时为 1。
     #[default]
     Auto,
     Fixed(usize),
@@ -737,11 +738,21 @@ impl RenderOnce for Carousel {
         let theme = *cx.theme();
         let c = theme.colors;
         let fading = self.motion == CarouselMotion::Fade;
+        let total = self.cards.len();
+        let auto_mode = self.group_size == CarouselGroupSize::Auto;
+        let auto_group = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-carousel-auto-group", self.id).into()),
+                cx,
+                |_, _| Rc::new(std::cell::Cell::new(1usize)),
+            )
+            .read(cx)
+            .clone();
         let group = match self.group_size {
-            CarouselGroupSize::Auto | CarouselGroupSize::Fixed(0) => 1,
+            CarouselGroupSize::Auto => auto_group.get().clamp(1, total.max(1)),
+            CarouselGroupSize::Fixed(0) => 1,
             CarouselGroupSize::Fixed(size) => size,
         };
-        let total = self.cards.len();
         let pages = total.div_ceil(group).max(1);
         let initial_interval = self.autoplay_interval;
         let owned = window.use_keyed_state(
@@ -875,16 +886,49 @@ impl RenderOnce for Carousel {
         let radius = theme.radius(Radius::XLarge);
         let shadow = carousel_shadow(&theme);
         let width_cell = Rc::new(std::cell::Cell::new(0.0f32));
+        let auto_flags: Rc<Vec<bool>> =
+            Rc::new(self.cards.iter().map(|card| card.auto_size).collect());
+        let card_widths: Rc<RefCell<Vec<Option<f32>>>> =
+            Rc::new(RefCell::new(vec![None; total]));
         let mut cards = self.cards.into_iter();
         let mut pages_el: Vec<Option<Div>> = Vec::with_capacity(pages);
         let mut card_index = 0usize;
         let page_width = if fading { 1.0 } else { 1.0 / pages as f32 };
         for page in 0..pages {
-            let mut page_el = div().flex().style_with(move |s| {
-                s.size.width = Some(relative(page_width).into());
-                s.flex_shrink = Some(0.0);
-                s.gap = gap_refinement(0.0, 0.0);
-            });
+            let page_card_start = card_index;
+            let mut page_cards: Vec<CarouselCard> = cards.by_ref().take(group).collect();
+            let page_card_count = page_cards.len();
+            let empty_before = if !self.whitespace && page + 1 == pages && page_cards.len() < group {
+                match self.align {
+                    CarouselAlign::Start => 0,
+                    CarouselAlign::Center => (group - page_cards.len()) / 2,
+                    CarouselAlign::End => group - page_cards.len(),
+                }
+            } else {
+                0
+            };
+            let widths_for_page = card_widths.clone();
+            let mut page_el = div()
+                // 记录本页卡片的自然宽度,供 viewport 的 auto 分组计算。
+                .on_children_prepainted(move |bounds, _, _| {
+                    let mut widths = widths_for_page.borrow_mut();
+                    for (offset, bounds) in bounds
+                        .iter()
+                        .skip(empty_before)
+                        .take(page_card_count)
+                        .enumerate()
+                    {
+                        if let Some(slot) = widths.get_mut(page_card_start + offset) {
+                            *slot = Some(bounds.size.width.as_f32());
+                        }
+                    }
+                })
+                .flex()
+                .style_with(move |s| {
+                    s.size.width = Some(relative(page_width).into());
+                    s.flex_shrink = Some(0.0);
+                    s.gap = gap_refinement(0.0, 0.0);
+                });
             if self.whitespace {
                 page_el = match self.align {
                     CarouselAlign::Start => page_el.justify_start(),
@@ -895,16 +939,6 @@ impl RenderOnce for Carousel {
             if self.gap > 0.0 {
                 page_el = page_el.style_with(move |s| s.gap = gap_refinement(self.gap, 0.0));
             }
-            let mut page_cards: Vec<CarouselCard> = cards.by_ref().take(group).collect();
-            let empty_before = if !self.whitespace && page + 1 == pages && page_cards.len() < group {
-                match self.align {
-                    CarouselAlign::Start => 0,
-                    CarouselAlign::Center => (group - page_cards.len()) / 2,
-                    CarouselAlign::End => group - page_cards.len(),
-                }
-            } else {
-                0
-            };
             if empty_before > 0 {
                 page_el = page_el.child(div().flex_1());
             }
@@ -1301,10 +1335,41 @@ impl RenderOnce for Carousel {
         let mut viewport = div()
             .on_children_prepainted({
                 let width_cell = width_cell.clone();
+                let auto_group = auto_group.clone();
+                let auto_flags = auto_flags.clone();
+                let card_widths = card_widths.clone();
+                let gap = self.gap;
                 let divisor = if fading { 1.0 } else { pages as f32 };
-                move |bounds, _, _| {
-                    if let Some(bounds) = bounds.first() {
-                        width_cell.set(bounds.size.width.as_f32() / divisor);
+                move |bounds, window, _| {
+                    let Some(bounds) = bounds.first() else {
+                        return;
+                    };
+                    let width = bounds.size.width.as_f32() / divisor;
+                    let width_changed = (width_cell.get() - width).abs() > 0.5;
+                    width_cell.set(width);
+                    if auto_mode && width > 0.0 {
+                        let widths = card_widths.borrow();
+                        let max_auto = widths
+                            .iter()
+                            .zip(auto_flags.iter())
+                            .filter(|(_, auto_size)| **auto_size)
+                            .filter_map(|(width, _)| *width)
+                            .fold(0.0f32, f32::max);
+                        drop(widths);
+                        if max_auto > 0.0 {
+                            let next = (((width + gap) / (max_auto + gap)).floor() as usize)
+                                .clamp(1, total.max(1));
+                            if auto_group.get() != next {
+                                auto_group.set(next);
+                                window.request_animation_frame();
+                                window.refresh();
+                                return;
+                            }
+                        }
+                    }
+                    if width_changed {
+                        window.request_animation_frame();
+                        window.refresh();
                     }
                 }
             })

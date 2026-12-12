@@ -22,7 +22,7 @@ use fluent_components::{
     TooltipExt, TooltipOptions,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarView, Carousel, DatePickerAlign,
+    Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarView, Carousel, CarouselGroupSize, DatePickerAlign,
     DatePickerPosition,
     DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
     ListItem, Menu, MenuGrid, MenuGridGroup, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
@@ -5000,4 +5000,129 @@ fn tree_multiselect_supports_controlled_selected_items(cx: &mut TestAppContext) 
             ]
         );
     });
+}
+
+// ---------------------------------------------------------------------------
+// Carousel groupSize=auto:按 auto-size 卡片自然宽度计算每页数量
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn carousel_auto_group_size_uses_natural_card_widths(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct AutoGroupHarness {
+        width: f32,
+        entity: Rc<RefCell<Option<gpui::Entity<AutoGroupHarness>>>>,
+    }
+    impl Render for AutoGroupHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            div()
+                .style_with(move |s| s.size.width = Some(px(self.width).into()))
+                .child(
+                    Carousel::new("carousel-auto-group")
+                        .group_size(CarouselGroupSize::Auto)
+                        .cards((0..5).map(|index| {
+                            CarouselCard::new().auto_size(true).child(
+                                div()
+                                    .style_with(|s| {
+                                        s.size.width = Some(px(100.0).into());
+                                        s.size.height = Some(px(40.0).into());
+                                    })
+                                    .child(format!("{index}")),
+                            )
+                        })),
+                )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| AutoGroupHarness {
+            width: 400.0,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    let pump = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    };
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..4 {
+        pump(cx);
+    }
+    let card = cx.debug_bounds("carousel-card-0").expect("first card");
+    assert!(
+        (card.size.width.as_f32() - 100.0).abs() < 0.75,
+        "auto-size cards keep their natural 100px width: {}",
+        card.size.width.as_f32()
+    );
+    assert!(
+        cx.debug_bounds("carousel-nav-1").is_some(),
+        "400px viewport fits four 100px cards (2 pages)"
+    );
+    assert!(
+        cx.debug_bounds("carousel-nav-2").is_none(),
+        "no third page when four cards fit"
+    );
+
+    let harness = entity_cell.borrow().clone().expect("harness");
+    harness.update(cx, |this, cx| {
+        this.width = 250.0;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..4 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("carousel-nav-2").is_some(),
+        "250px viewport fits two cards (3 pages)"
+    );
+    assert!(
+        cx.debug_bounds("carousel-nav-3").is_none(),
+        "auto grouping recomputes after resize"
+    );
+}
+
+#[gpui::test]
+fn carousel_auto_group_size_is_one_for_full_width_cards(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct FullWidthHarness;
+        impl Render for FullWidthHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().style_with(|s| s.size.width = Some(px(400.0).into())).child(
+                    Carousel::new("carousel-auto-full").group_size(CarouselGroupSize::Auto).cards(
+                        (0..5).map(|index| {
+                            CarouselCard::new().child(div().child(format!("{index}")))
+                        }),
+                    ),
+                )
+            }
+        }
+        Root::new(cx.new(|_| FullWidthHarness), window, cx)
+    });
+
+    let pump = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    };
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..4 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("carousel-nav-4").is_some(),
+        "cards that fill the viewport stay one per page"
+    );
+    assert!(cx.debug_bounds("carousel-nav-5").is_none());
 }
