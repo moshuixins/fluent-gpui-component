@@ -5,7 +5,9 @@
 //! 容器本身不是 Tab 停靠点,`Tab` 从第一个控件进入、最后一个离开。
 //!
 //! Fluent 视觉:1px `NeutralStroke2` 描边、4px 圆角、`NeutralBackground1`
-//! 底、4px 内边距与 4px 间距。子控件通常是 subtle 的 [`crate::Button`]。
+//! 底、4px 间距。`size` 对应 Fluent Toolbar 的三档内边距:
+//! small(0/4)、medium(4/8,默认)、large(4/20)。子控件通常是 subtle 的
+//! [`crate::Button`]。
 //!
 //! ```ignore
 //! Toolbar::new("edit")
@@ -20,9 +22,30 @@ use fluent_base::{
 };
 use fluent_tokens::Radius;
 use gpui::{
-    AnyElement, App, Axis, IntoElement, ParentElement, RenderOnce, Styled, Window, div,
+    AnyElement, App, Axis, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled,
+    Window, div,
     prelude::FluentBuilder as _, px,
 };
+
+/// 工具栏尺寸。对应 Fluent Toolbar 的 `size`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ToolbarSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl ToolbarSize {
+    /// (垂直, 水平) padding。
+    fn padding(self) -> (f32, f32) {
+        match self {
+            ToolbarSize::Small => (0.0, 4.0),
+            ToolbarSize::Medium => (4.0, 8.0),
+            ToolbarSize::Large => (4.0, 20.0),
+        }
+    }
+}
 
 /// 工具栏分组:只负责子项之间的间距。
 #[derive(IntoElement)]
@@ -84,6 +107,7 @@ pub struct Toolbar {
     id: gpui::ElementId,
     vertical: bool,
     disabled: bool,
+    size: ToolbarSize,
     entries: Vec<Entry>,
 }
 
@@ -93,6 +117,7 @@ impl Toolbar {
             id: id.into(),
             vertical: false,
             disabled: false,
+            size: ToolbarSize::Medium,
             entries: Vec::new(),
         }
     }
@@ -104,6 +129,12 @@ impl Toolbar {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// 尺寸:small / medium(默认)/ large,对应 Fluent 的三档 padding。
+    pub fn size(mut self, size: ToolbarSize) -> Self {
+        self.size = size;
         self
     }
 
@@ -144,15 +175,17 @@ impl RenderOnce for Toolbar {
         let bg = c.neutral_background_1;
         let border = c.neutral_stroke_2;
         let radius = theme.radius(Radius::Medium);
+        let (pad_v, pad_h) = self.size.padding();
 
         let mut root = div()
+            .debug_selector(|| "toolbar-surface".into())
             .flex()
             .style_with(move |s| {
                 s.background = Some(bg.hsla().into());
                 s.border_widths = border_refinement(1.0);
                 s.border_color = Some(border.hsla());
                 s.corner_radii = corners_refinement(radius);
-                s.padding = padding_refinement(4.0, 4.0);
+                s.padding = padding_refinement(pad_v, pad_h);
                 s.gap = gap_refinement(4.0, 0.0);
             })
             .when(vertical, |this| this.flex_col().items_center())

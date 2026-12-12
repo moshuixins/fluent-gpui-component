@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 98 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 99 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -82,7 +82,7 @@
 | `Breadcrumb` | ✅ | items、size、divider、icon/href/current/disabled/onClick | Fluent 字号/间距、hover 下划线 | Tab/Enter | 无溢出折叠 |
 | `Accordion` | ✅ | collapsible、multiple、openItems/default、onToggle、appearance、size、iconPosition | Fluent 面板、32/44/56 | 键盘切换;展开/收起先测量内容高度,再以 200ms 高度+透明度过渡并裁剪,收起结束才卸载 | 无 |
 | `Nav` | ✅ | selected/default、item icon/badge/disabled/href、category 展开、section/divider | 选中 3px 品牌条、semibold | 点击/键盘 | 无 NavDrawer / 溢出菜单 |
-| `Toolbar` | ✅ | vertical、disabled、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、8px 间距 | 方向键循环焦点 | 未暴露 `size`;子项使用通用 Button |
+| `Toolbar` | ✅ | vertical、disabled、size small/medium/large、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、4px 间距;padding small 0/4、medium 4/8、large 4/20(对应 Fluent Toolbar) | 方向键循环焦点 | 子项使用通用 Button |
 | `Menu` | ✅ | 普通项、checkbox/radio/switch、link、groupHeader、separator、icon/secondary/subText、submenu、hoverDelay(默认 500ms)、openOnHover(子菜单默认 true) | 4px 面板、138–300、shadow16 | 键盘 roving、子菜单右侧 Popover;悬停 500ms 自动展开、离开 500ms 收回(父项与面板共同判定),点击可切换 | 无 |
 | `MenuGrid` | ✅ | circular、item icon/subText/subActions/submenu/onClick、group + header | role=menu、组头 32px | 方向键/Home/End/首字母/Enter;组头跳过 | 无 asymmetric grid / MenuGridCell 组合 |
 | `Carousel` | ◐ | cards、active/default、onActiveIndexChange、appearance、groupSize(数字或 auto)、align、circular、draggable、motion slide/fade、navLayout 五种、navAppearance、autoplayButton/interval、gap | 220–400px 视口、nav pill、elevated shadow16 | 弹簧平移、300ms 交叉淡入、拖拽 15% 阈值 + 释放速度惯性投影、自动播放;auto 按 viewport 宽度与 auto-size 卡片自然宽度(含 gap)计算,窗口变化重算 | 无 inert/aria-live(平台) |

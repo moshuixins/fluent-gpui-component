@@ -33,7 +33,7 @@ use fluent_components::{
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
-    Switch, TextInput, TextInputType, ToastHost, ToastOptions, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
+    Switch, TextInput, TextInputType, ToastHost, ToastOptions, Toolbar, ToolbarSize, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, InteractiveElement as _, IntoElement, KeyUpEvent,
@@ -5810,5 +5810,81 @@ fn text_input_text_type_clears_masking(cx: &mut TestAppContext) {
     assert_eq!(
         state.read_with(cx, |state, _| state.value()),
         gpui::SharedString::from("secret")
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Toolbar:size 三档 padding
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn toolbar_sizes_change_horizontal_padding(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct SizeHarness {
+        size: ToolbarSize,
+        entity: Rc<RefCell<Option<gpui::Entity<SizeHarness>>>>,
+    }
+    impl Render for SizeHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            div().size_full().child(
+                Toolbar::new("toolbar-size")
+                    .size(self.size)
+                    .child(
+                        div()
+                            .debug_selector(|| "toolbar-item".into())
+                            .style_with(|s| {
+                                s.size.width = Some(px(24.0).into());
+                                s.size.height = Some(px(24.0).into());
+                            }),
+                    ),
+            )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| SizeHarness {
+            size: ToolbarSize::Small,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    let offset = |cx: &mut VisualTestContext| {
+        let surface = cx
+            .debug_bounds("toolbar-surface")
+            .expect("toolbar surface");
+        let item = cx.debug_bounds("toolbar-item").expect("toolbar item");
+        item.origin.x.as_f32() - surface.origin.x.as_f32()
+    };
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let small = offset(cx);
+    assert!(
+        (small - 5.0).abs() < 1.0,
+        "small uses 4px horizontal padding plus the 1px border: {small}"
+    );
+
+    let harness = entity_cell.borrow().clone().expect("size harness");
+    harness.update(cx, |this, cx| {
+        this.size = ToolbarSize::Medium;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let medium = offset(cx);
+    assert!(
+        (medium - 9.0).abs() < 1.0,
+        "medium uses 8px horizontal padding: {medium}"
+    );
+
+    harness.update(cx, |this, cx| {
+        this.size = ToolbarSize::Large;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let large = offset(cx);
+    assert!(
+        (large - 21.0).abs() < 1.0,
+        "large uses 20px horizontal padding: {large}"
     );
 }
