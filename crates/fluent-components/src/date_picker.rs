@@ -11,7 +11,7 @@
 //! | `first_day_of_week` / `show_week_numbers` / `highlight_*` | 日历选项 |
 //! | `allow_text_input` / `parse_date_from_string` / `format_date` | 文本输入与格式化 |
 //! | `inline_popup` / `open_on_click` / `disable_auto_focus` | 内联面板、点击开合、打开时焦点 |
-//! | `required` / `initial_picker_date` / `show_close_button` | 必填校验、初始月份、关闭按钮 |
+//! | `required` / `initial_picker_date` / `show_close_button` / `all_focusable` | 必填校验、初始月份、关闭按钮、禁用日期可聚焦 |
 //! | `on_select_date` / `on_open_change` / `on_validation_result` | 回调 |
 //!
 //! 外观复刻 Fluent Input:1px `NeutralStroke1` 四边 + 更深的 1px 底边,
@@ -95,6 +95,7 @@ pub struct DatePicker {
     show_go_to_today: bool,
     show_close_button: bool,
     month_picker_visible: bool,
+    all_focusable: bool,
     allow_text_input: bool,
     inline_popup: bool,
     required: bool,
@@ -135,6 +136,7 @@ impl DatePicker {
             show_go_to_today: true,
             show_close_button: false,
             month_picker_visible: true,
+            all_focusable: false,
             allow_text_input: false,
             inline_popup: false,
             required: false,
@@ -282,6 +284,12 @@ impl DatePicker {
     /// 是否允许进入月份选择器,默认 true。
     pub fn is_month_picker_visible(mut self, visible: bool) -> Self {
         self.month_picker_visible = visible;
+        self
+    }
+
+    /// 日历中所有日期/月份格子都可聚焦,包括禁用项。
+    pub fn all_focusable(mut self, all_focusable: bool) -> Self {
+        self.all_focusable = all_focusable;
         self
     }
 
@@ -772,6 +780,7 @@ impl RenderOnce for DatePicker {
         let calendar_go_today = self.show_go_to_today;
         let calendar_close = self.show_close_button;
         let calendar_month_picker = self.month_picker_visible;
+        let calendar_all_focusable = self.all_focusable;
         let calendar_initial = self.initial_picker_date;
         let state_for_select = state.clone();
         let on_select_for_calendar = on_select.clone();
@@ -790,6 +799,7 @@ impl RenderOnce for DatePicker {
                     .show_go_to_today(calendar_go_today)
                     .show_close_button(calendar_close)
                     .month_picker_visible(calendar_month_picker)
+                    .all_focusable(calendar_all_focusable)
                     .on_dismiss({
                         let state = state_for_select.clone();
                         let on_open = open_for_calendar.clone();

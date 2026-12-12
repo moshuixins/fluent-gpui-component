@@ -3104,3 +3104,70 @@ fn calendar_auto_layout_switches_below_440px(cx: &mut TestAppContext) {
         "the overlay header toggles to the month picker"
     );
 }
+
+#[gpui::test]
+fn calendar_all_focusable_includes_disabled_days(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selections = Rc::new(RefCell::new(Vec::new()));
+    let selections_for_view = selections.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct AllFocusableHarness {
+            selections: Rc<RefCell<Vec<CalendarDate>>>,
+        }
+        impl Render for AllFocusableHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let selections = self.selections.clone();
+                div().size_full().child(
+                    Calendar::new("calendar-all-focusable-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_value(calendar_date(2026, 12, 12))
+                        .min_date(calendar_date(2026, 12, 12))
+                        .all_focusable(true)
+                        .on_select_date(move |date, _, _, _| {
+                            selections.borrow_mut().push(date)
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(move |_| AllFocusableHarness {
+            selections: selections_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let disabled = cx
+        .debug_bounds("calendar-day-2026-12-05")
+        .expect("disabled day cell");
+    cx.simulate_click(disabled.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.update(|window, cx| window.focused(cx).is_some()),
+        "allFocusable lets a disabled day take focus"
+    );
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        selections.borrow().is_empty(),
+        "focusing a disabled day does not select it: {:?}",
+        selections.borrow()
+    );
+    // 点击可选日期获得焦点,再 Shift+Tab 到前一个禁用日期。
+    let enabled = cx
+        .debug_bounds("calendar-day-2026-12-12")
+        .expect("enabled day cell");
+    cx.simulate_click(enabled.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    selections.borrow_mut().clear();
+    cx.simulate_keystrokes("shift-tab");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        selections.borrow().is_empty(),
+        "Tab-reached disabled day stays unselectable: {:?}",
+        selections.borrow()
+    );
+    assert!(
+        cx.debug_bounds("calendar-month-grid").is_none(),
+        "focus stayed in the day grid instead of moving to the header"
+    );
+}

@@ -14,6 +14,7 @@
 //! | `first_day_of_week` / `first_week_of_year` / `show_week_numbers` | 日历规则 |
 //! | `highlight_current_month` / `highlight_selected_month` | 月份选择器强调 |
 //! | `today` / `show_go_to_today` / `show_close_button` | 今天与底部/关闭按钮 |
+//! | `all_focusable` | 禁用日期/月份/年份格子也进入 Tab 序 |
 //! | `on_select_date` / `on_navigate_date` / `on_view_change` / `on_dismiss` | 回调 |
 //!
 //! 布局按 Fluent 的紧凑尺寸走:面板 padding 12、日格子 28×28(内部按钮
@@ -333,6 +334,7 @@ struct CalendarCtx {
     first_week: FirstWeekOfYear,
     range_type: DateRangeType,
     work_week_days: Rc<Vec<DayOfWeek>>,
+    all_focusable: bool,
     on_select: Option<SelectHandler>,
     on_navigate: Option<NavigateHandler>,
     on_view_change: Option<ViewChangeHandler>,
@@ -756,6 +758,7 @@ pub struct Calendar {
     show_go_to_today: bool,
     show_close_button: bool,
     month_picker_visible: bool,
+    all_focusable: bool,
     highlight_current_month: bool,
     highlight_selected_month: bool,
     aria_label: Option<SharedString>,
@@ -795,6 +798,7 @@ impl Calendar {
             show_go_to_today: true,
             show_close_button: false,
             month_picker_visible: true,
+            all_focusable: false,
             highlight_current_month: false,
             highlight_selected_month: false,
             aria_label: None,
@@ -904,6 +908,12 @@ impl Calendar {
     /// 是否允许进入月份选择器(`isMonthPickerVisible`)。
     pub fn month_picker_visible(mut self, visible: bool) -> Self {
         self.month_picker_visible = visible;
+        self
+    }
+
+    /// 让所有日期/月份/年份格子都可 Tab 聚焦,包括禁用项(`allFocusable`)。
+    pub fn all_focusable(mut self, all_focusable: bool) -> Self {
+        self.all_focusable = all_focusable;
         self
     }
 
@@ -1038,6 +1048,7 @@ impl RenderOnce for Calendar {
             first_week: self.first_week_of_year,
             range_type: self.date_range_type,
             work_week_days: Rc::new(self.work_week_days.clone()),
+            all_focusable: self.all_focusable,
             on_select: self.on_select_date.clone(),
             on_navigate: self.on_navigate_date.clone(),
             on_view_change: self.on_view_change.clone(),
@@ -1578,6 +1589,7 @@ fn build_day_grid(
             let is_today = date == today;
             let is_focus = date == focus_date;
             let focus = day_focus(date, window, cx);
+            let focus = focus.tab_stop(is_focus || ctx.all_focusable);
             handles.push((date, focus.clone()));
 
             let text_color = if !selectable {
@@ -1594,6 +1606,10 @@ fn build_day_grid(
             let ctx_for_click = ctx.clone();
             let focus_for_mouse = focus.clone();
             let focus_for_click = focus.clone();
+            let focus_for_disabled = focus.clone();
+            let ctx_for_disabled = ctx.clone();
+            let ctx_for_all_keys = ctx.clone();
+            let ctx_for_disabled_keys = ctx.clone();
 
             let content = {
                 let text_color = if is_today && !in_range {
@@ -1645,7 +1661,7 @@ fn build_day_grid(
                 ))
                 .debug_selector(move || format!("calendar-day-{date}"))
                 .track_focus(&focus)
-                .tab_stop(is_focus)
+                .tab_stop(is_focus || ctx.all_focusable)
                 .role(Role::GridCell)
                 .aria_label(date.format_long())
                 .aria_selected(in_range)
@@ -1694,10 +1710,42 @@ fn build_day_grid(
                         focus_for_click.focus(window, cx);
                         ctx_for_click.select(date, window, cx);
                     });
+                if ctx.all_focusable {
+                    button = button.on_key_down(move |event, window, cx| {
+                        let key = event.keystroke.key.as_str();
+                        if matches!(key, "enter" | "space") {
+                            cx.stop_propagation();
+                            ctx_for_all_keys.select(date, window, cx);
+                        } else {
+                            // 让 grid 的箭头/PageUp 从当前格子出发。
+                            ctx_for_all_keys.state.borrow_mut().focus_date = date;
+                        }
+                    });
+                }
             }
             let button: AnyElement = if selectable {
                 button.child(content).into_any_element()
             } else {
+                if ctx.all_focusable {
+                    button = button
+                        .focus_visible(move |mut s| {
+                            s.border_color = Some(focus_color.hsla());
+                            s
+                        })
+                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                            focus_for_disabled.focus(window, cx);
+                            ctx_for_disabled.state.borrow_mut().focus_date = date;
+                        })
+                        .on_key_down(move |event, window, cx| {
+                            let key = event.keystroke.key.as_str();
+                            if matches!(key, "enter" | "space") {
+                                cx.stop_propagation();
+                                ctx_for_disabled_keys.select(date, window, cx);
+                            } else {
+                                ctx_for_disabled_keys.state.borrow_mut().focus_date = date;
+                            }
+                        });
+                }
                 button
                     .child(content)
                     .a11y_disabled(true)
@@ -1827,6 +1875,7 @@ fn build_month_grid(
                 today.year == displayed.year && today.month == month;
             let is_focus = month == focus_month;
             let focus = month_focus(month, window, cx);
+            let focus = focus.tab_stop(is_focus || ctx.all_focusable);
             let ctx_for_mouse = ctx.clone();
             let ctx_for_click = ctx.clone();
             let focus_for_mouse = focus.clone();
@@ -1841,7 +1890,7 @@ fn build_month_grid(
                 ))
                 .debug_selector(move || format!("calendar-month-{month}"))
                 .track_focus(&focus)
-                .tab_stop(is_focus)
+                .tab_stop(is_focus || ctx.all_focusable)
                 .role(Role::GridCell)
                 .aria_label(format!("{} {}", month_name(month), displayed.year))
                 .aria_selected(is_selected)
@@ -2015,6 +2064,7 @@ fn build_year_grid(
             let is_selected = selected.is_some_and(|date| date.year == year);
             let is_focus = year == focus_year;
             let focus = year_focus(year, window, cx);
+            let focus = focus.tab_stop(is_focus || ctx.all_focusable);
             let ctx_for_mouse = ctx.clone();
             let ctx_for_click = ctx.clone();
             let focus_for_mouse = focus.clone();
@@ -2028,7 +2078,7 @@ fn build_year_grid(
                 ))
                 .debug_selector(move || format!("calendar-year-{year}"))
                 .track_focus(&focus)
-                .tab_stop(is_focus)
+                .tab_stop(is_focus || ctx.all_focusable)
                 .role(Role::GridCell)
                 .aria_label(format!("{year}"))
                 .aria_selected(is_selected)
