@@ -12,6 +12,8 @@
 //! 选中项:`NeutralBackground1Selected` 底 + 左侧 3px
 //! `CompoundBrandStroke` 指示条 + semibold;hover/pressed 用对应中性底色。
 //! 每项都是 Tab 可达按钮(Enter/Space 激活),分类头用 `aria-expanded`。
+//! `max_items` 可限制根级条目;`collapse_width` 在窄容器下自动只保留
+//! `narrow_max_items` 个条目,其余进入末尾的 "More" Popover 菜单。
 
 use fluent_base::{
     ActiveTheme, ColorExt, StyleBuilderExt, corners_refinement, gap_refinement, padding_refinement,
@@ -22,9 +24,12 @@ use gpui::{
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
     prelude::FluentBuilder as _, px,
 };
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+
+use crate::menu::{Menu, MenuItem};
+use crate::popover::Popover;
 
 type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
@@ -153,6 +158,9 @@ pub struct Nav {
     selected_value: Option<SharedString>,
     default_selected_value: Option<SharedString>,
     aria_label: Option<SharedString>,
+    max_items: Option<usize>,
+    collapse_width: Option<f32>,
+    narrow_max_items: usize,
     on_select: Option<SelectHandler>,
 }
 
@@ -164,6 +172,9 @@ impl Nav {
             selected_value: None,
             default_selected_value: None,
             aria_label: None,
+            max_items: None,
+            collapse_width: None,
+            narrow_max_items: 3,
             on_select: None,
         }
     }
@@ -200,6 +211,25 @@ impl Nav {
 
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
+        self
+    }
+
+    /// 最多渲染多少个根级条目,其余进入 "More" 菜单。
+    pub fn max_items(mut self, max_items: usize) -> Self {
+        self.max_items = Some(max_items.max(1));
+        self
+    }
+
+    /// 当导航宽度小于该值时,只保留 `narrow_max_items` 个条目,其余进入
+    /// "More" 菜单;宽度恢复后自动展开。
+    pub fn collapse_width(mut self, width: f32) -> Self {
+        self.collapse_width = Some(width.max(1.0));
+        self
+    }
+
+    /// 窄容器下保留的根级条目数(默认 3)。
+    pub fn narrow_max_items(mut self, max_items: usize) -> Self {
+        self.narrow_max_items = max_items.max(1);
         self
     }
 
@@ -270,18 +300,47 @@ impl RenderOnce for Nav {
             })
         };
 
+        let collapse_width = self.collapse_width;
+        let narrow_state = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-nav-narrow", self.id).into()),
+                cx,
+                |_, _| Rc::new(Cell::new(false)),
+            )
+            .read(cx)
+            .clone();
+        let narrow = collapse_width.is_some() && narrow_state.get();
+        let cap = self
+            .max_items
+            .unwrap_or(usize::MAX)
+            .min(if narrow {
+                self.narrow_max_items
+            } else {
+                usize::MAX
+            });
+        let mut entries = self.entries;
+        let split = cap.min(entries.len());
+        let hidden_entries = entries.split_off(split);
+        let fill_width = collapse_width.is_some();
+
         let mut root = div()
             .id(ElementId::Name(format!("{}-nav", self.id).into()))
+            .debug_selector(|| "nav".into())
             .role(Role::Navigation)
             .when_some(self.aria_label.clone(), |this, label| this.aria_label(label))
             .flex()
             .flex_col()
-            .style_with(|s| s.gap = gap_refinement(2.0, 0.0))
+            .style_with(move |s| {
+                s.gap = gap_refinement(2.0, 0.0);
+                if fill_width {
+                    s.size.width = Some(gpui::relative(1.0).into());
+                }
+            })
             .font_family(family)
             .text_size(px(item_role.size()))
             .line_height(px(item_role.line_height()));
 
-        for (index, entry) in self.entries.into_iter().enumerate() {
+        for (index, entry) in entries.into_iter().enumerate() {
             match entry {
                 NavEntry::Item(item) => {
                     let value = item.value.clone();
@@ -433,7 +492,165 @@ impl RenderOnce for Nav {
             }
         }
 
-        root
+        if !hidden_entries.is_empty() {
+            let mut menu = Menu::new(format!("{}-nav-overflow-menu", self.id));
+            let overflow_open = window
+                .use_keyed_state(
+                    ElementId::Name(format!("{}-nav-overflow-open", self.id).into()),
+                    cx,
+                    |_, _| Rc::new(Cell::new(false)),
+                )
+                .read(cx)
+                .clone();
+            for entry in hidden_entries {
+                match entry {
+                    NavEntry::Item(item) => {
+                        let select = select.clone();
+                        let value = item.value.clone();
+                        let open = overflow_open.clone();
+                        let menu_item = MenuItem::new(item.text)
+                            .disabled(item.disabled)
+                            .on_click(move |_, window, cx| {
+                                open.set(false);
+                                window.refresh();
+                                select(&value, window, cx);
+                            });
+                        let menu_item = if let Some(icon) = item.icon {
+                            menu_item.icon(icon)
+                        } else {
+                            menu_item
+                        };
+                        menu = menu.push(menu_item);
+                    }
+                    NavEntry::Category(category) => {
+                        menu = menu.group_header(category.text);
+                        for item in category.items {
+                            let select = select.clone();
+                            let value = item.value.clone();
+                            let open = overflow_open.clone();
+                            let menu_item = MenuItem::new(item.text)
+                                .disabled(category.disabled || item.disabled)
+                                .on_click(move |_, window, cx| {
+                                    open.set(false);
+                                    window.refresh();
+                                    select(&value, window, cx);
+                                });
+                            let menu_item = if let Some(icon) = item.icon {
+                                menu_item.icon(icon)
+                            } else {
+                                menu_item
+                            };
+                            menu = menu.push(menu_item);
+                        }
+                    }
+                    NavEntry::Section(title) => {
+                        menu = menu.group_header(title);
+                    }
+                    NavEntry::Divider => {
+                        menu = menu.separator();
+                    }
+                }
+            }
+
+            let more_focus = window
+                .use_keyed_state(
+                    ElementId::Name(format!("{}-nav-overflow-focus", self.id).into()),
+                    cx,
+                    |_, cx| cx.focus_handle(),
+                )
+                .read(cx)
+                .clone()
+                .tab_stop(true);
+            let focus_for_press = more_focus.clone();
+            let open = overflow_open.get();
+            let open_for_change = overflow_open.clone();
+            let open_for_keys = overflow_open.clone();
+            let trigger = div()
+                .id(ElementId::Name(
+                    format!("{}-nav-overflow-trigger", self.id).into(),
+                ))
+                .debug_selector(|| "nav-overflow".into())
+                .role(Role::Button)
+                .aria_label("More navigation items")
+                .track_focus(&more_focus)
+                .tab_stop(true)
+                .flex()
+                .items_center()
+                .cursor_pointer()
+                .style_with(move |s| {
+                    s.size.height = Some(px(32.0).into());
+                    s.padding = padding_refinement(0.0, 12.0);
+                    s.corner_radii = corners_refinement(4.0);
+                    s.gap = gap_refinement(8.0, 0.0);
+                    s.text.color = Some(muted.hsla());
+                })
+                .hover(move |mut s| {
+                    s.background = Some(hover_color.hsla().into());
+                    s.text.color = Some(hover_fg.hsla());
+                    s
+                })
+                .focus_visible(move |mut s| {
+                    s.box_shadow = Some(vec![gpui::BoxShadow {
+                        color: focus_color.hsla(),
+                        offset: gpui::point(px(0.0), px(0.0)),
+                        blur_radius: px(0.0),
+                        spread_radius: px(1.5),
+                        inset: true,
+                    }]);
+                    s
+                })
+                .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                    focus_for_press.focus(window, cx);
+                })
+                .on_key_down(move |event, window, _cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        open_for_keys.set(!open_for_keys.get());
+                        window.prevent_default();
+                        window.refresh();
+                    }
+                })
+                .child(div().flex_1().child("More"))
+                .child(div().child("…"));
+            root = root.child(
+                Popover::new(ElementId::Name(
+                    format!("{}-nav-overflow-popover", self.id).into(),
+                ))
+                .padding(4.0)
+                .open(open)
+                .on_open_change(move |is_open, window, _cx| {
+                    open_for_change.set(*is_open);
+                    window.refresh();
+                })
+                .trigger(move |_, _, _| trigger.into_any_element())
+                .content(move |_, _| {
+                    div()
+                        .debug_selector(|| "nav-overflow-menu".into())
+                        .child(menu)
+                        .into_any_element()
+                }),
+            );
+        }
+
+        if let Some(threshold) = collapse_width {
+            let narrow_for_measure = narrow_state.clone();
+            div()
+                .on_children_prepainted(move |bounds, window, _| {
+                    let Some(bounds) = bounds.first() else {
+                        return;
+                    };
+                    let should_narrow = bounds.size.width.as_f32() < threshold;
+                    if narrow_for_measure.get() != should_narrow {
+                        narrow_for_measure.set(should_narrow);
+                        window.request_animation_frame();
+                        window.refresh();
+                    }
+                })
+                .style_with(|s| s.size.width = Some(gpui::relative(1.0).into()))
+                .child(root)
+                .into_any_element()
+        } else {
+            root.into_any_element()
+        }
     }
 }
 
@@ -554,6 +771,13 @@ fn render_item(
                 })
         });
 
+    if depth == 0 {
+        row = row.child(
+            div()
+                .absolute()
+                .debug_selector(move || format!("nav-entry-{index}")),
+        );
+    }
     if let Some(icon) = item.icon {
         row = row.child(
             div()

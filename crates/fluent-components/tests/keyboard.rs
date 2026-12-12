@@ -6109,3 +6109,125 @@ fn breadcrumb_auto_collapses_by_container_width(cx: &mut TestAppContext) {
         assert!(cx.debug_bounds(selector).is_some(), "{selector} is visible");
     }
 }
+
+// ---------------------------------------------------------------------------
+// Nav 溢出菜单:max_items 与窄容器自动折叠
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn nav_collapses_entries_into_overflow_menu(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct NavOverflowHarness;
+        impl Render for NavOverflowHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().style_with(|s| s.size.width = Some(px(320.0).into())).child(
+                    Nav::new("nav-overflow-test")
+                        .max_items(2)
+                        .item(NavItem::new("home", "Home"))
+                        .item(NavItem::new("inbox", "Inbox"))
+                        .item(NavItem::new("files", "Files"))
+                        .item(NavItem::new("archive", "Archive"))
+                        .item(NavItem::new("settings", "Settings")),
+                )
+            }
+        }
+        Root::new(cx.new(|_| NavOverflowHarness), window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("nav-entry-0").is_some());
+    assert!(cx.debug_bounds("nav-entry-1").is_some());
+    assert!(cx.debug_bounds("nav-entry-2").is_none());
+    assert!(cx.debug_bounds("nav-entry-4").is_none());
+    let overflow = cx.debug_bounds("nav-overflow").expect("More entry");
+    assert!(
+        cx.debug_bounds("nav-overflow-menu").is_none(),
+        "the overflow menu starts closed"
+    );
+    cx.simulate_click(overflow.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("nav-overflow-menu").is_some(),
+        "the More entry opens the hidden navigation items"
+    );
+}
+
+#[gpui::test]
+fn nav_auto_collapses_in_narrow_containers(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct NavWidthHarness {
+        width: f32,
+        entity: Rc<RefCell<Option<gpui::Entity<NavWidthHarness>>>>,
+    }
+    impl Render for NavWidthHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            div()
+                .style_with(move |s| s.size.width = Some(px(self.width).into()))
+                .child(
+                    Nav::new("nav-narrow-test")
+                        .collapse_width(180.0)
+                        .narrow_max_items(3)
+                        .item(NavItem::new("home", "Home"))
+                        .item(NavItem::new("inbox", "Inbox"))
+                        .item(NavItem::new("files", "Files"))
+                        .item(NavItem::new("archive", "Archive"))
+                        .item(NavItem::new("settings", "Settings")),
+                )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| NavWidthHarness {
+            width: 140.0,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    let pump = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    };
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..4 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("nav-overflow").is_some(),
+        "a 140px container collapses entries into More"
+    );
+    for selector in ["nav-entry-0", "nav-entry-1", "nav-entry-2"] {
+        assert!(cx.debug_bounds(selector).is_some(), "{selector} stays visible");
+    }
+    assert!(cx.debug_bounds("nav-entry-3").is_none());
+    assert!(cx.debug_bounds("nav-entry-4").is_none());
+
+    let harness = entity_cell.borrow().clone().expect("width harness");
+    harness.update(cx, |this, cx| {
+        this.width = 420.0;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..4 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("nav-overflow").is_none(),
+        "widening the container restores all entries"
+    );
+    for selector in [
+        "nav-entry-0",
+        "nav-entry-1",
+        "nav-entry-2",
+        "nav-entry-3",
+        "nav-entry-4",
+    ] {
+        assert!(cx.debug_bounds(selector).is_some(), "{selector} is restored");
+    }
+}
