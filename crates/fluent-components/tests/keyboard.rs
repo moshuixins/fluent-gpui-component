@@ -24,7 +24,7 @@ use fluent_components::{
     TimePicker,
     ListSelectionMode,
     Overflow,
-    OverflowAxis, OverflowChange, OverflowItem, Rating, Select, Table, TableColumn, TableRow,
+    OverflowAxis, OverflowChange, OverflowDirection, OverflowItem, Rating, Select, Table, TableColumn, TableRow,
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
@@ -2873,5 +2873,114 @@ fn overflow_vertical_axis_reports_hidden_items(cx: &mut TestAppContext) {
     assert!(
         report.item_visibility.iter().any(|(_, visible)| !*visible),
         "vertical overflow hides rows that do not fit the constrained height"
+    );
+}
+
+#[gpui::test]
+fn overflow_direction_start_keeps_suffix_visible(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct StartHarness {
+            changes: Rc<RefCell<Vec<OverflowChange>>>,
+        }
+        impl Render for StartHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let changes = self.changes.clone();
+                let mut overflow = Overflow::new("overflow-start-test")
+                    .overflow_direction(OverflowDirection::Start)
+                    .minimum_visible(1)
+                    .on_overflow_change(move |change, _, _| changes.borrow_mut().push(change));
+                for index in 0..5 {
+                    overflow = overflow.item(OverflowItem::new(
+                        format!("start-{index}"),
+                        format!("Start {index}"),
+                    ));
+                }
+                div()
+                    .style_with(|s| s.size.width = Some(px(170.0).into()))
+                    .child(overflow)
+            }
+        }
+        let harness = cx.new(move |_| StartHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    for _ in 0..5 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("overflow-more").is_some());
+    let report = changes.borrow().last().cloned().expect("start report");
+    assert!(report.has_overflow);
+    assert!(
+        !report.item_visibility[0].1,
+        "with direction=start the first items are the ones hidden"
+    );
+    assert_eq!(
+        report.item_visibility.last().map(|(_, visible)| *visible),
+        Some(true),
+        "the suffix stays visible"
+    );
+}
+
+#[gpui::test]
+fn overflow_custom_menu_and_group_visibility(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct GroupHarness {
+            changes: Rc<RefCell<Vec<OverflowChange>>>,
+        }
+        impl Render for GroupHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let changes = self.changes.clone();
+                let overflow = Overflow::new("overflow-group-test")
+                    .minimum_visible(1)
+                    .menu_content(|items, _, _| {
+                        div()
+                            .debug_selector(|| "custom-overflow-menu".into())
+                            .child(format!("{} hidden", items.len()))
+                            .into_any_element()
+                    })
+                    .on_overflow_change(move |change, _, _| changes.borrow_mut().push(change))
+                    .item(OverflowItem::new("g1-a", "Alpha").group_id("g1"))
+                    .item(OverflowItem::new("g1-b", "Bravo").group_id("g1"))
+                    .item(OverflowItem::new("g2-a", "Charlie").group_id("g2"))
+                    .item(OverflowItem::new("g2-b", "Delta").group_id("g2"));
+                div()
+                    .style_with(|s| s.size.width = Some(px(140.0).into()))
+                    .child(overflow)
+            }
+        }
+        let harness = cx.new(move |_| GroupHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    for _ in 0..5 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    cx.run_until_parked();
+    let report = changes.borrow().last().cloned().expect("group report");
+    assert_eq!(report.group_visibility.len(), 2);
+    assert!(report.is_group_visible("g1"));
+    assert!(!report.is_group_visible("g2"));
+
+    let more = cx.debug_bounds("overflow-more").expect("overflow button");
+    cx.simulate_click(more.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("custom-overflow-menu").is_some(),
+        "custom menu content replaces the default hidden list"
     );
 }

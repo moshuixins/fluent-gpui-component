@@ -27,7 +27,7 @@ use fluent_components::{
     LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
     MessageBarIntent, MessageBarLayout,
     MenuGrid, MenuGridGroup, MenuGridItem, Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow,
-    OverflowAxis, OverflowItem,
+    OverflowAxis, OverflowDirection, OverflowItem,
     Persona, Popover, Rating,
     RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
@@ -1206,6 +1206,7 @@ impl Gallery {
                     .child(
                         Overflow::new("overflow-vertical-demo")
                             .overflow_axis(OverflowAxis::Vertical)
+                            .overflow_direction(OverflowDirection::Start)
                             .aria_label("Vertical actions")
                             .item(OverflowItem::new("ovv-1", "Undo").icon("↶"))
                             .item(OverflowItem::new("ovv-2", "Redo").icon("↷"))

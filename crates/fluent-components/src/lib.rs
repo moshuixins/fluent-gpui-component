@@ -119,7 +119,9 @@ pub use number_input::NumberInput;
 /// Fluent 的 `SpinButton` 即本库的 [`NumberInput`](crate::NumberInput)。
 pub type SpinButton = NumberInput;
 pub use otp_input::OtpInput;
-pub use overflow::{Overflow, OverflowAxis, OverflowChange, OverflowItem};
+pub use overflow::{
+    Overflow, OverflowAxis, OverflowChange, OverflowDirection, OverflowItem,
+};
 pub use persona::{Persona, PersonaTextAlignment};
 pub use popover::{Popover, PopoverAppearance, PopoverSize};
 pub use progress::{Progress, ProgressColor, ProgressShape, ProgressThickness};

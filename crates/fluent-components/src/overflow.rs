@@ -31,6 +31,8 @@ use crate::popover::Popover;
 
 type ClickHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 type OverflowChangeHandler = Rc<dyn Fn(OverflowChange, &mut Window, &mut App)>;
+type CustomMenuHandler =
+    Rc<dyn Fn(Vec<OverflowItem>, &mut Window, &mut App) -> AnyElement>;
 
 /// 溢出方向。对应 `overflowAxis`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -40,11 +42,22 @@ pub enum OverflowAxis {
     Vertical,
 }
 
+/// 溢出方向:从尾部还是头部移除。对应 `overflowDirection`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum OverflowDirection {
+    /// 默认:保留前 N 项,溢出项在尾部。
+    #[default]
+    End,
+    /// 保留后 N 项,溢出项在头部,「⋯」在行首。
+    Start,
+}
+
 /// `onOverflowChange` 的状态。`item_visibility` 按 item 顺序给出是否可见。
 #[derive(Clone, Debug, PartialEq)]
 pub struct OverflowChange {
     pub has_overflow: bool,
     pub item_visibility: Vec<(SharedString, bool)>,
+    pub group_visibility: Vec<(SharedString, bool)>,
 }
 
 impl OverflowChange {
@@ -52,6 +65,13 @@ impl OverflowChange {
         self.item_visibility
             .iter()
             .find(|(item, _)| item.as_ref() == id)
+            .is_some_and(|(_, visible)| *visible)
+    }
+
+    pub fn is_group_visible(&self, id: &str) -> bool {
+        self.group_visibility
+            .iter()
+            .find(|(group, _)| group.as_ref() == id)
             .is_some_and(|(_, visible)| *visible)
     }
 }
@@ -62,6 +82,7 @@ pub struct OverflowItem {
     id: SharedString,
     label: SharedString,
     icon: Option<SharedString>,
+    group_id: Option<SharedString>,
     disabled: bool,
     on_click: Option<ClickHandler>,
 }
@@ -72,6 +93,7 @@ impl OverflowItem {
             id: id.into(),
             label: label.into(),
             icon: None,
+            group_id: None,
             disabled: false,
             on_click: None,
         }
@@ -79,6 +101,12 @@ impl OverflowItem {
 
     pub fn icon(mut self, icon: impl Into<SharedString>) -> Self {
         self.icon = Some(icon.into());
+        self
+    }
+
+    /// 所属分组;`onOverflowChange.group_visibility` 按组汇总可见性。
+    pub fn group_id(mut self, group: impl Into<SharedString>) -> Self {
+        self.group_id = Some(group.into());
         self
     }
 
@@ -98,6 +126,7 @@ struct OverflowState {
     open: bool,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn measure_visible(
     items: usize,
     sizes: &RefCell<Vec<Option<f32>>>,
@@ -106,6 +135,8 @@ fn measure_visible(
     minimum_visible: usize,
     current: usize,
     gap: f32,
+    direction: OverflowDirection,
+    has_hidden_items: bool,
 ) -> usize {
     if available <= 0.0 {
         return current;
@@ -114,17 +145,45 @@ fn measure_visible(
     let more = more_size.max(1.0);
     let mut used = 0.0;
     let mut visible = 0;
-    for index in 0..items {
-        let Some(size) = sizes.get(index).copied().flatten() else {
-            return current;
-        };
-        let advance = size + if visible > 0 { gap } else { 0.0 };
-        let reserve = if visible + 1 < items { gap + more } else { 0.0 };
-        if used + advance + reserve <= available || visible < minimum_visible {
-            used += advance;
-            visible += 1;
-        } else {
-            break;
+    match direction {
+        OverflowDirection::End => {
+            for index in 0..items {
+                let Some(size) = sizes.get(index).copied().flatten() else {
+                    return current;
+                };
+                let advance = size + if visible > 0 { gap } else { 0.0 };
+                let reserve = if has_hidden_items || visible + 1 < items {
+                    gap + more
+                } else {
+                    0.0
+                };
+                if used + advance + reserve <= available || visible < minimum_visible {
+                    used += advance;
+                    visible += 1;
+                } else {
+                    break;
+                }
+            }
+        }
+        OverflowDirection::Start => {
+            for index in (0..items).rev() {
+                let Some(size) = sizes.get(index).copied().flatten() else {
+                    return current;
+                };
+                let advance = size + if visible > 0 { gap } else { 0.0 };
+                let hidden_prefix = items - visible - 1;
+                let reserve = if has_hidden_items || hidden_prefix > 0 {
+                    gap + more
+                } else {
+                    0.0
+                };
+                if used + advance + reserve <= available || visible < minimum_visible {
+                    used += advance;
+                    visible += 1;
+                } else {
+                    break;
+                }
+            }
         }
     }
     visible
@@ -137,9 +196,13 @@ pub struct Overflow {
     items: Vec<OverflowItem>,
     minimum_visible: usize,
     overflow_axis: OverflowAxis,
+    overflow_direction: OverflowDirection,
     padding: f32,
+    measure_gap: bool,
+    has_hidden_items: bool,
     aria_label: Option<SharedString>,
     on_overflow_change: Option<OverflowChangeHandler>,
+    custom_menu: Option<CustomMenuHandler>,
 }
 
 impl Overflow {
@@ -149,9 +212,13 @@ impl Overflow {
             items: Vec::new(),
             minimum_visible: 1,
             overflow_axis: OverflowAxis::Horizontal,
-            padding: 0.0,
+            overflow_direction: OverflowDirection::End,
+            padding: 10.0,
+            measure_gap: true,
+            has_hidden_items: false,
             aria_label: None,
             on_overflow_change: None,
+            custom_menu: None,
         }
     }
 
@@ -177,13 +244,40 @@ impl Overflow {
         self
     }
 
-    /// 测量时预留的空间(如旁边放固定按钮)。
+    /// 从尾部还是头部开始溢出,默认 `End`。
+    pub fn overflow_direction(mut self, direction: OverflowDirection) -> Self {
+        self.overflow_direction = direction;
+        self
+    }
+
+    /// 测量时预留的空间(如旁边放固定按钮),默认 10。
     pub fn padding(mut self, padding: f32) -> Self {
         self.padding = padding.max(0.0);
         self
     }
 
-    /// 可见项变化时回调;`OverflowChange` 含 hasOverflow 与每项可见性。
+    /// 是否把行内固定 gap 计入测量。本组件自带 4px gap,故默认 true。
+    pub fn measure_gap(mut self, measure_gap: bool) -> Self {
+        self.measure_gap = measure_gap;
+        self
+    }
+
+    /// 即使没有溢出也预留「⋯」的空间(对应 `hasHiddenItems`)。
+    pub fn has_hidden_items(mut self, has_hidden_items: bool) -> Self {
+        self.has_hidden_items = has_hidden_items;
+        self
+    }
+
+    /// 自定义「⋯」菜单内容,收到隐藏项列表。对应自定义 overflow 菜单。
+    pub fn menu_content(
+        mut self,
+        builder: impl Fn(Vec<OverflowItem>, &mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.custom_menu = Some(Rc::new(builder));
+        self
+    }
+
+    /// 可见项变化时回调;`OverflowChange` 含 hasOverflow、每项与每组可见性。
     pub fn on_overflow_change(
         mut self,
         handler: impl Fn(OverflowChange, &mut Window, &mut App) + 'static,
@@ -212,7 +306,11 @@ impl RenderOnce for Overflow {
         let role = TextRole::Body1.style();
         let axis = self.overflow_axis;
         let vertical = axis == OverflowAxis::Vertical;
+        let direction = self.overflow_direction;
+        let start_direction = direction == OverflowDirection::Start;
         let padding = self.padding;
+        let measure_gap = self.measure_gap;
+        let has_hidden_items = self.has_hidden_items;
         let on_overflow_change = self.on_overflow_change.clone();
         let items = Rc::new(self.items);
         let len = items.len();
@@ -295,20 +393,56 @@ impl RenderOnce for Overflow {
                         more_width.get(),
                         minimum_visible,
                         current,
-                        4.0,
+                        if measure_gap { 4.0 } else { 0.0 },
+                        direction,
+                        has_hidden_items,
                     )
+                };
+                let first_visible = if start_direction {
+                    len.saturating_sub(next)
+                } else {
+                    0
                 };
                 let visibility: Vec<(SharedString, bool)> = items_for_report
                     .iter()
                     .enumerate()
-                    .map(|(index, item)| (item.id.clone(), index < next))
+                    .map(|(index, item)| {
+                        (
+                            item.id.clone(),
+                            if start_direction {
+                                index >= first_visible
+                            } else {
+                                index < next
+                            },
+                        )
+                    })
                     .collect();
+                let mut group_visibility: Vec<(SharedString, bool)> = Vec::new();
+                for (index, item) in items_for_report.iter().enumerate() {
+                    let Some(group) = item.group_id.as_ref() else {
+                        continue;
+                    };
+                    let visible = if start_direction {
+                        index >= first_visible
+                    } else {
+                        index < next
+                    };
+                    if let Some(entry) = group_visibility
+                        .iter_mut()
+                        .find(|(existing, _)| existing == group)
+                    {
+                        entry.1 |= visible;
+                    } else {
+                        group_visibility.push((group.clone(), visible));
+                    }
+                }
                 if last_report.borrow().as_ref() != Some(&visibility) {
                     *last_report.borrow_mut() = Some(visibility.clone());
                     if let Some(handler) = on_overflow_change.as_ref() {
                         let change = OverflowChange {
                             has_overflow: next < len,
                             item_visibility: visibility,
+                            group_visibility,
                         };
                         let handler = handler.clone();
                         window.defer(cx, move |window, cx| handler(change, window, cx));
@@ -328,6 +462,7 @@ impl RenderOnce for Overflow {
         let available_for_outer = available.clone();
         let more_width_for_row = more_width.clone();
         let vertical_for_row = vertical;
+        let start_for_row = start_direction;
         let visible_for_row = visible;
         let more_shown_for_row = more_shown;
         let state_for_more = state.clone();
@@ -416,7 +551,19 @@ impl RenderOnce for Overflow {
         let mut row = div()
             .on_children_prepainted(move |bounds, window, cx| {
                 let mut widths = widths_for_row.borrow_mut();
-                for (index, bounds) in bounds.iter().take(visible_for_row).enumerate() {
+                let item_offset = if start_for_row && more_shown_for_row { 1 } else { 0 };
+                let first_visible = if start_for_row {
+                    len.saturating_sub(visible_for_row)
+                } else {
+                    0
+                };
+                for (offset, bounds) in bounds
+                    .iter()
+                    .skip(item_offset)
+                    .take(visible_for_row)
+                    .enumerate()
+                {
+                    let index = first_visible + offset;
                     if index < widths.len() {
                         widths[index] = Some(if vertical_for_row {
                             bounds.size.height.as_f32()
@@ -425,15 +572,20 @@ impl RenderOnce for Overflow {
                         });
                     }
                 }
-                if more_shown_for_row
-                    && let Some(bounds) = bounds.get(visible_for_row)
-                {
-                    let size = if vertical_for_row {
-                        bounds.size.height.as_f32().max(32.0)
+                if more_shown_for_row {
+                    let more_bounds = if start_for_row {
+                        bounds.first()
                     } else {
-                        bounds.size.width.as_f32().max(36.0)
+                        bounds.get(visible_for_row)
                     };
-                    more_width_for_row.set(size);
+                    if let Some(bounds) = more_bounds {
+                        let size = if vertical_for_row {
+                            bounds.size.height.as_f32().max(32.0)
+                        } else {
+                            bounds.size.width.as_f32().max(36.0)
+                        };
+                        more_width_for_row.set(size);
+                    }
                 }
                 drop(widths);
                 row_recompute(window, cx);
@@ -456,9 +608,23 @@ impl RenderOnce for Overflow {
             row = row.w_full();
         }
 
-        for (index, item) in items.iter().take(visible).enumerate() {
-            row = row.child(item_element(index, item));
-        }
+        let hidden_count = len.saturating_sub(visible);
+        let visible_items: Vec<AnyElement> = if start_direction {
+            items
+                .iter()
+                .enumerate()
+                .skip(hidden_count)
+                .map(|(index, item)| item_element(index, item))
+                .collect()
+        } else {
+            items
+                .iter()
+                .take(visible)
+                .enumerate()
+                .map(|(index, item)| item_element(index, item))
+                .collect()
+        };
+        let mut more_element: Option<AnyElement> = None;
 
         if more_shown {
             let focus = window
@@ -516,17 +682,37 @@ impl RenderOnce for Overflow {
                 })
                 .child("⋯");
 
-            let hidden: Vec<(usize, OverflowItem)> = items
-                .iter()
-                .enumerate()
-                .skip(visible)
-                .map(|(index, item)| (index, item.clone()))
-                .collect();
+            let hidden: Vec<(usize, OverflowItem)> = if start_direction {
+                items
+                    .iter()
+                    .enumerate()
+                    .take(hidden_count)
+                    .map(|(index, item)| (index, item.clone()))
+                    .collect()
+            } else {
+                items
+                    .iter()
+                    .enumerate()
+                    .skip(visible)
+                    .map(|(index, item)| (index, item.clone()))
+                    .collect()
+            };
             let state_for_open = state_for_more.clone();
+            let custom_menu = self.custom_menu.clone();
             let menu = {
                 let overflow_id = overflow_id.clone();
                 let hidden = hidden;
                 move |window: &mut Window, cx: &mut App| {
+                    if let Some(builder) = custom_menu.as_ref() {
+                        let items: Vec<OverflowItem> = hidden
+                            .iter()
+                            .map(|(_, item)| item.clone())
+                            .collect();
+                        return div()
+                            .debug_selector(|| "overflow-menu".into())
+                            .child(builder(items, window, cx))
+                            .into_any_element();
+                    }
                     let mut menu = div()
                         .id(ElementId::Name(format!("{overflow_id}-overflow-menu").into()))
                         .debug_selector(|| "overflow-menu".into())
@@ -646,6 +832,18 @@ impl RenderOnce for Overflow {
             .trigger(move |_, _, _| more.into_any_element())
             .content(menu)
             .into_any_element();
+            more_element = Some(more);
+        }
+
+        if start_direction
+            && let Some(more) = more_element.take()
+        {
+            row = row.child(more);
+        }
+        row = row.children(visible_items);
+        if !start_direction
+            && let Some(more) = more_element.take()
+        {
             row = row.child(more);
         }
 
