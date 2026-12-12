@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 76 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 78 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -122,7 +122,7 @@
 | `AlertDialog` | ◐ | open、title/body/actions、onClose | 同 Dialog | 焦点陷阱、模态;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
 | `Drawer` | ◐ | open、position start/end/bottom、size、title、separator、closable | 面板、shadow64 | 焦点陷阱、Esc/遮罩;400ms 滑入,关闭时 400ms 滑出 + 遮罩淡出后卸载 | 滑动用 inset 模拟 transform |
 | `TeachingPopover` | ✅ | target、steps、open/default、step/default、appearance neutral/brand、dontShow、回调 | Fluent 教学卡、头部/底部 | Back/Next/Finish、Esc/外部关闭 | 无步骤切换动画 |
-| `Toast` / `ToastHost` | ✅ | show/dismiss/dismissAll、intent、title/body/action、timeout、position | 320px、shadow8、1px 透明描边 | 200ms 淡入/淡出、最多 5 条 | 悬停暂停未做;无高度/位移入场 |
+| `Toast` / `ToastHost` | ✅ | show/dismiss/dismissAll、intent、title/body/action、timeout、position | 320px、shadow8、1px 透明描边 | 测量高度后 200ms 高度+透明度进场、100ms 退场;栈内其余项平滑移动;悬停暂停计时、离开后按剩余时间继续;最多 5 条,超限最旧项动画退出 | 无 |
 
 ---
 
@@ -153,7 +153,6 @@
 | `List` | 行高固定 | uniform_list 限制 |
 | `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
 | `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |
-| `Toast` | 悬停暂停、堆叠高度动画未做 | 需 hover 暂停计时器 |
 | `RatingDisplay` | 半星为字形近似 | 图标集缺失 |
 | `AvatarGroup` | pie 布局按 stack 近似 | 需真实扇形叠放算法 |
 | `CardHeader` | 用 flex 两行近似 Fluent 三列 grid | 可用 gpui grid |

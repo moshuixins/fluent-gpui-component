@@ -4284,3 +4284,202 @@ fn accordion_panel_animates_measured_height(cx: &mut TestAppContext) {
         reopened.size.height.as_f32()
     );
 }
+
+#[gpui::test]
+fn toast_pauses_auto_dismiss_on_hover(cx: &mut TestAppContext) {
+    cx.update(init);
+    let host = cx.update(|cx| cx.new(|_| ToastHost::new()));
+    let host_for_view = host.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| ToastHarness {
+            host: host_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    let pump = |cx: &mut VisualTestContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(16));
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+
+    host.update(cx, |host, cx| {
+        let _ = host.show(
+            ToastOptions::new("Saved")
+                .body("Hover pauses the timer")
+                .timeout(Some(std::time::Duration::from_millis(500))),
+            cx,
+        );
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // 让进场高度动画完成,toast 才有可命中的高度。
+    for _ in 0..14 {
+        pump(cx);
+    }
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(100));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let toast = cx.debug_bounds("toast").expect("toast is laid out");
+    cx.simulate_mouse_move(toast.center(), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // 原定 500ms 到期,但悬停期间不应关闭。
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("toast").is_some(),
+        "hover pauses the auto-dismiss timer"
+    );
+
+    // 离开后只剩约 176ms,而不是重新计时。
+    cx.simulate_mouse_move(gpui::point(px(4.0), px(4.0)), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(80));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("toast").is_some(),
+        "the remaining time keeps running after leaving"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(120));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("toast").is_some(),
+        "the toast is still mounted during its exit animation"
+    );
+
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(150));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("toast").is_none(),
+        "the toast dismisses after the remaining time and exit"
+    );
+}
+
+#[gpui::test]
+fn toast_stack_height_animates(cx: &mut TestAppContext) {
+    cx.update(init);
+    let host = cx.update(|cx| cx.new(|_| ToastHost::new()));
+    let host_for_view = host.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| ToastHarness {
+            host: host_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    let pump = |cx: &mut VisualTestContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(16));
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+
+    let options = || {
+        ToastOptions::new("Saved")
+            .body("Stack height animates")
+            .timeout(None)
+    };
+
+    host.update(cx, |host, cx| {
+        let _ = host.show(options(), cx);
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..14 {
+        pump(cx);
+    }
+    let one = cx
+        .debug_bounds("toast-stack")
+        .expect("toast stack is laid out")
+        .size
+        .height
+        .as_f32();
+    assert!(one > 0.0, "one toast has a measured stack height");
+
+    let second_id = host.update(cx, |host, cx| host.show(options(), cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let entering = cx
+        .debug_bounds("toast-stack")
+        .expect("stack")
+        .size
+        .height
+        .as_f32();
+    assert!(
+        entering < one * 1.2,
+        "the new toast starts at zero height: {entering}"
+    );
+
+    for _ in 0..5 {
+        pump(cx);
+    }
+    let mid = cx
+        .debug_bounds("toast-stack")
+        .expect("stack")
+        .size
+        .height
+        .as_f32();
+    assert!(
+        mid > one + 4.0 && mid < one * 2.0 - 4.0,
+        "the stack grows smoothly while the toast enters: {mid} between {one} and {}",
+        one * 2.0
+    );
+
+    for _ in 0..10 {
+        pump(cx);
+    }
+    let two = cx
+        .debug_bounds("toast-stack")
+        .expect("stack")
+        .size
+        .height
+        .as_f32();
+    assert!(
+        (two - one * 2.0).abs() < 2.0,
+        "two settled toasts double the stack height: {two} vs {one}"
+    );
+
+    host.update(cx, |host, cx| host.dismiss(second_id, cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..2 {
+        pump(cx);
+    }
+    let shrinking = cx
+        .debug_bounds("toast-stack")
+        .expect("stack")
+        .size
+        .height
+        .as_f32();
+    assert!(
+        shrinking > one + 2.0 && shrinking < two - 2.0,
+        "the stack shrinks smoothly while the toast exits: {shrinking}"
+    );
+
+    for _ in 0..10 {
+        pump(cx);
+    }
+    let back = cx
+        .debug_bounds("toast-stack")
+        .expect("stack")
+        .size
+        .height
+        .as_f32();
+    assert!(
+        (back - one).abs() < 2.0,
+        "the stack returns to one toast height: {back} vs {one}"
+    );
+}

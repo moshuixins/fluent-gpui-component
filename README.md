@@ -180,7 +180,7 @@ cx.open_window(options, |window, cx| {
 | TagPicker | 打开、Down+Enter 添加标签、Backspace 删除 |
 | MenuGrid | Tab 进入、Down 移动、Enter 激活 |
 | `tab` → `right` | Slider 步进;点击轨道跳到对应值 |
-| Toast timeout | 到时 200ms 淡出并移除 |
+| Toast timeout | 到时退场并移除;悬停暂停 |
 
 注意测试里的 `tap()` 辅助函数要**补发 keyup**:测试框架只提供 keydown 模拟,
 而键盘点击在 keyup 才触发。
@@ -311,7 +311,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Tag` | appearance filled / outline / brand、size extra-small / small / medium、shape rounded / circular;`icon`、`secondary_text`、`dismissible` + `on_dismiss`;filled 用 NeutralBackground3,outline 用 1px NeutralStroke1 |
 | `InteractionTag` / `TagGroup` | 主区域与关闭段各自可聚焦、独立 hover/pressed;appearance × size × shape、selected / disabled、onClick / onDismiss;TagGroup 是 role=list 的换行容器,gap 8 |
 | `MessageBar` | intent info / success / warning / error、layout singleline / multiline、shape rounded / square;标题、正文、操作槽、关闭按钮;底色用 status subtle 背景,图标用字形近似 |
-| `Toast` / `ToastHost` | 命令式队列:show(options) / dismiss / dismissAll;intent info/success/warning/error、title/body/action、timeout(默认 5s,None 常驻);320px、shadow8、1px 透明描边、淡入淡出;最多保留 5 条。已知差异:无高度/位移动画,悬停暂停未做 |
+| `Toast` / `ToastHost` | 命令式队列:show(options) / dismiss / dismissAll;intent info/success/warning/error、title/body/action、timeout(默认 5s,None 常驻);320px、shadow8、1px 透明描边;测量内容高度后以 200ms 高度+透明度进场、100ms 退场,栈内其余项随高度平滑移动;悬停暂停自动消失并保留剩余时间;最多保留 5 条,超限时最旧项动画退出 |
 | `Drawer` | open / position start·end·bottom / size 320·592·940·full / title / separator / closable;焦点陷阱、Esc、遮罩关闭与焦点归还复用 gpui-base Sheet;面板 400ms 从停靠侧滑入,关闭时滑出并让遮罩同步淡出,400ms 后卸载(退场期间 BaseSheet 保持挂载) |
 | `TeachingPopover` | target / steps / open·defaultOpen / step·defaultStep / appearance neutral·brand / dontShow;标题+关闭、正文、Don't show again、1 of N、Back/Next(末步 Finish);onOpenChange / onStepChange / onFinish / onDontShow;定位与 Esc/外部关闭复用 Popover |
 | `Accordion` | collapsible / multiple / openItems / defaultOpenItems / onToggle(value, open, openItems);appearance transparent / filled / subtle、size 32/44/56、图标 start/end;面板展开/收起先测量内容高度,再做 200ms 高度+透明度过渡并裁剪溢出,收起动画结束才卸载(unmountOnExit) |
@@ -460,7 +460,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 76 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 78 个集成测试覆盖。
 
 ### 已知限制
 

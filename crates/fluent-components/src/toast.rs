@@ -18,8 +18,9 @@
 //! ```
 //!
 //! 视觉:320px 宽、`NeutralBackground1` 底、1px `NeutralStroke1`、4px 圆角、
-//! shadow8;intent 图标用字形近似;默认 5s 自动消失,关闭时 200ms 淡出。
-//! 已知差异:没有高度/位移动画,悬停暂停自动消失尚未实现。
+//! shadow8;intent 图标用字形近似;默认 5s 自动消失,悬停时暂停计时、
+//! 离开后按剩余时间继续。toast 以高度动画进出场,栈内其余项随高度变化
+//! 平滑移动(对应 Fluent Toaster 的堆叠动画)。
 
 use fluent_base::{
     ActiveTheme, ColorExt, StyleBuilderExt, border_refinement, corners_refinement, gap_refinement,
@@ -31,6 +32,7 @@ use gpui::{
     ParentElement, Render, Role, SharedString, StatefulInteractiveElement as _, Styled, Window,
     div, px,
 };
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -135,6 +137,20 @@ struct ToastEntry {
     id: u64,
     options: ToastOptions,
     closing: bool,
+    /// 自动消失的剩余时间;`None` 表示常驻。
+    remaining: Option<Duration>,
+    /// 当前计时器的截止时刻(仅计时运行时存在)。
+    deadline: Option<std::time::Instant>,
+    /// 鼠标是否悬停在 toast 上(暂停自动消失)。
+    paused: bool,
+    /// 每次暂停/恢复/关闭都递增,用于作废旧计时器。
+    timer_generation: u64,
+}
+
+/// 单个 toast 的高度测量缓存。
+#[derive(Default)]
+struct ToastMeasureState {
+    measured: Option<f32>,
 }
 
 /// 持有 toast 队列的宿主。
@@ -167,23 +183,104 @@ impl ToastHost {
             id,
             options,
             closing: false,
+            remaining: timeout,
+            deadline: None,
+            paused: false,
+            timer_generation: 0,
         });
         if self.toasts.len() > 5 {
-            self.toasts.remove(0);
+            // 超过上限时让最旧的一条走退场动画,避免栈高度瞬间跳变。
+            let oldest = self.toasts[0].id;
+            self.begin_close(oldest, cx);
         }
         cx.notify();
-        if let Some(timeout) = timeout {
-            let this = cx.entity().downgrade();
-            cx.spawn(async move |_, cx| {
-                cx.background_executor().timer(timeout).await;
-                this.update(cx, |host, cx| host.begin_close(id, cx)).ok();
-            })
-            .detach();
+        if timeout.is_some() {
+            self.start_timer(id, cx);
         }
         id
     }
 
-    /// 开始关闭(200ms 淡出后移除)。
+    /// 以剩余时间启动自动关闭计时器;暂停/关闭会通过 generation 作废旧计时器。
+    fn start_timer(&mut self, id: u64, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let Some((remaining, generation)) = self
+            .toasts
+            .iter_mut()
+            .find(|toast| toast.id == id)
+            .and_then(|toast| {
+                if toast.closing || toast.paused {
+                    return None;
+                }
+                let remaining = toast.remaining?;
+                let generation = toast.timer_generation.wrapping_add(1);
+                toast.timer_generation = generation;
+                toast.deadline = Some(now + remaining);
+                Some((remaining, generation))
+            })
+        else {
+            return;
+        };
+        let this = cx.entity().downgrade();
+        cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(remaining).await;
+            this.update(cx, |host, cx| host.on_timeout(id, generation, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    fn on_timeout(&mut self, id: u64, generation: u64, cx: &mut Context<Self>) {
+        let expired = {
+            let Some(toast) = self.toasts.iter_mut().find(|toast| toast.id == id) else {
+                return;
+            };
+            if toast.timer_generation != generation || toast.paused || toast.closing {
+                false
+            } else {
+                toast.deadline = None;
+                toast.remaining = Some(Duration::ZERO);
+                true
+            }
+        };
+        if expired {
+            self.begin_close(id, cx);
+        }
+    }
+
+    /// 悬停暂停/恢复自动消失。暂停时保存剩余时间,恢复后从剩余时间继续。
+    fn set_hovered(&mut self, id: u64, hovered: bool, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let mut resume = false;
+        {
+            let Some(toast) = self.toasts.iter_mut().find(|toast| toast.id == id) else {
+                return;
+            };
+            if toast.closing {
+                return;
+            }
+            if hovered {
+                if toast.paused {
+                    return;
+                }
+                toast.paused = true;
+                toast.timer_generation = toast.timer_generation.wrapping_add(1);
+                if let Some(deadline) = toast.deadline.take() {
+                    toast.remaining = Some(deadline.saturating_duration_since(now));
+                }
+            } else {
+                if !toast.paused {
+                    return;
+                }
+                toast.paused = false;
+                resume = toast.remaining.is_some();
+            }
+        }
+        if resume {
+            self.start_timer(id, cx);
+        }
+    }
+
+    /// 开始关闭(100ms 高度+透明度退场后移除)。
     pub fn dismiss(&mut self, id: u64, cx: &mut Context<Self>) {
         self.begin_close(id, cx);
     }
@@ -203,11 +300,13 @@ impl ToastHost {
             return;
         }
         toast.closing = true;
+        toast.deadline = None;
+        toast.timer_generation = toast.timer_generation.wrapping_add(1);
         cx.notify();
         let this = cx.entity().downgrade();
         cx.spawn(async move |_, cx| {
             cx.background_executor()
-                .timer(Duration::from_millis(200))
+                .timer(Duration::from_millis(MotionDuration::Faster.ms()))
                 .await;
             this.update(cx, |host, cx| {
                 host.toasts.retain(|toast| toast.id != id);
@@ -226,7 +325,7 @@ impl Default for ToastHost {
 }
 
 impl Render for ToastHost {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let c = &theme.colors;
         let title_role = TextRole::Body1Strong.style();
@@ -242,11 +341,12 @@ impl Render for ToastHost {
         let position = self.position;
 
         let mut stack = div()
+            .debug_selector(|| "toast-stack".into())
             .absolute()
             .flex()
             .flex_col()
             .style_with(move |s| {
-                s.gap = gap_refinement(8.0, 0.0);
+                // 间距放进每个 toast 的高度动画里,收起时一起收缩。
                 s.size.width = Some(px(320.0).into());
                 match position {
                     ToastPosition::TopStart => {
@@ -366,17 +466,39 @@ impl Render for ToastHost {
             }
             card = card.child(content);
 
+            let host_for_close = host.clone();
             card = card.child(
                 Button::new(ElementId::Name(close_id.into()))
                     .icon(div().child("✕"))
                     .subtle()
                     .size(fluent_base::ControlSize::Small)
                     .on_click(move |_, _, cx| {
-                        host.update(cx, |host, cx| host.dismiss(id, cx));
+                        host_for_close
+                            .update(cx, |host, cx| host.dismiss(id, cx));
                     }),
             );
 
-            // 进出场只做淡入淡出(无位移/高度动画)。
+            // 悬停暂停自动消失,离开后按剩余时间继续。
+            let host_for_hover = host.clone();
+            card = card.on_hover(move |hovered, _, cx| {
+                host_for_hover.update(cx, |host, cx| {
+                    host.set_hovered(id, *hovered, cx);
+                });
+            });
+
+            let measure_state = window
+                .use_keyed_state(
+                    ElementId::Name(format!("toast-measure-{id}").into()),
+                    cx,
+                    |_, _| Rc::new(RefCell::new(ToastMeasureState::default())),
+                )
+                .read(cx)
+                .clone();
+
+            // 外层高度动画:进入 0 → 测量高度,退出测量高度 → 0。
+            // 间距放在内层 padding-bottom,因此收起时栈内其余项平滑上移。
+            let measured_for_children = measure_state.clone();
+            let measured_for_animation = measure_state.clone();
             let animation_id = ElementId::NamedChild(
                 std::sync::Arc::new(ElementId::Name(format!("toast-motion-{id}").into())),
                 if closing { "exit".into() } else { "enter".into() },
@@ -386,18 +508,57 @@ impl Render for ToastHost {
             } else {
                 MotionDuration::Normal.ms()
             };
-            let animated = card.with_animation(
-                animation_id,
-                Animation::new(Duration::from_millis(duration))
-                    .with_easing(fluent_base::easing(Curve::DecelerateMid)),
-                move |el, delta| {
-                    if closing {
-                        el.opacity(1.0 - delta)
-                    } else {
-                        el.opacity(delta)
+            let animated = div()
+                .on_children_prepainted(move |bounds, window, _cx| {
+                    let Some(bounds) = bounds.first() else {
+                        return;
+                    };
+                    let height = bounds.size.height.as_f32();
+                    let mut state = measured_for_children.borrow_mut();
+                    if state
+                        .measured
+                        .is_none_or(|measured| (measured - height).abs() > 0.5)
+                    {
+                        state.measured = Some(height);
+                        drop(state);
+                        window.request_animation_frame();
+                        window.refresh();
                     }
-                },
-            );
+                })
+                .id(ElementId::Name(format!("toast-wrap-{id}").into()))
+                .debug_selector(|| "toast".into())
+                .style_with(|s| {
+                    s.overflow.x = Some(gpui::Overflow::Hidden);
+                    s.overflow.y = Some(gpui::Overflow::Hidden);
+                })
+                .with_animation(
+                    animation_id,
+                    Animation::new(Duration::from_millis(duration))
+                        .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                    move |el, delta| {
+                        let measured =
+                            measured_for_animation.borrow().measured.unwrap_or(0.0);
+                        let progress = if closing { 1.0 - delta } else { delta };
+                        el.opacity(progress).style_with(move |s| {
+                            s.size.height = Some(px(measured * progress).into());
+                            let overflow = if progress >= 1.0 {
+                                gpui::Overflow::Visible
+                            } else {
+                                gpui::Overflow::Hidden
+                            };
+                            s.overflow.x = Some(overflow);
+                            s.overflow.y = Some(overflow);
+                        })
+                    },
+                )
+                .child(
+                    div()
+                        .flex_none()
+                        .style_with(|s| {
+                            s.padding.bottom = Some(px(8.0).into());
+                        })
+                        .child(card),
+                );
 
             stack = stack.child(animated);
         }
