@@ -20,7 +20,8 @@ use fluent_components::{
     Checked, Combobox, Drawer,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
-    Calendar, CalendarDate, CalendarLayout, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
+    Calendar, CalendarDate, CalendarLayout, Carousel, DatePickerAlign, DatePickerPosition,
+    DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
     ListItem, Menu, MenuGrid, MenuGridGroup, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
     TimePicker,
     ListSelectionMode,
@@ -3169,5 +3170,86 @@ fn calendar_all_focusable_includes_disabled_days(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("calendar-month-grid").is_none(),
         "focus stayed in the day grid instead of moving to the header"
+    );
+}
+
+#[gpui::test]
+fn date_picker_positioning_above_places_calendar_above(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct PositionHarness;
+        impl Render for PositionHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().style_with(|s| {
+                    s.padding.top = Some(px(300.0).into());
+                }).child(
+                    DatePicker::new("date-picker-position-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .positioning(DatePickerPositioning {
+                            position: DatePickerPosition::Above,
+                            align: DatePickerAlign::End,
+                            offset: 8.0,
+                        })
+                        .width(240.0),
+                )
+            }
+        }
+        let harness = cx.new(|_| PositionHarness);
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx.debug_bounds("date-picker").expect("field");
+    cx.simulate_click(field.center(), Modifiers::default());
+    for _ in 0..2 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    let calendar = cx.debug_bounds("calendar").expect("calendar");
+    assert!(
+        calendar.origin.y + calendar.size.height <= field.origin.y,
+        "position=above places the calendar before the field"
+    );
+}
+
+#[gpui::test]
+fn date_picker_custom_text_field_and_calendar_props(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct SlotHarness;
+        impl Render for SlotHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    DatePicker::new("date-picker-slot-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .calendar_props(|calendar| calendar.show_close_button(true))
+                        .text_field(|_, _| {
+                            div()
+                                .debug_selector(|| "custom-date-field".into())
+                                .flex()
+                                .items_center()
+                                .style_with(|s| {
+                                    s.size.width = Some(px(240.0).into());
+                                    s.size.height = Some(px(32.0).into());
+                                })
+                                .child("Custom date field")
+                                .into_any_element()
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| SlotHarness);
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let field = cx
+        .debug_bounds("custom-date-field")
+        .expect("custom text field is used");
+    cx.simulate_click(field.center(), Modifiers::default());
+    for _ in 0..2 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    assert!(cx.debug_bounds("calendar").is_some());
+    assert!(
+        cx.debug_bounds("calendar-close").is_some(),
+        "calendar_props can customize the inner Calendar"
     );
 }

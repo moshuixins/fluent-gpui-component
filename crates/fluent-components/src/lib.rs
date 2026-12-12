@@ -76,13 +76,16 @@ pub use button::{
     SplitButton, ToggleButton,
 };
 pub use calendar::{
-    Calendar, CalendarDate, CalendarLayout, CalendarView, DateRangeType, DayOfWeek,
+    Calendar, CalendarDate, CalendarLayout, CalendarStrings, CalendarView, DateRangeType, DayOfWeek,
     FirstWeekOfYear,
 };
 pub use card::{
     Card, CardAppearance, CardFooter, CardHeader, CardOrientation, CardPreview, CardSize,
 };
-pub use date_picker::{DatePicker, DatePickerValidationError};
+pub use date_picker::{
+    DatePicker, DatePickerAlign, DatePickerPosition, DatePickerPositioning,
+    DatePickerValidationError,
+};
 pub use carousel::{
     Carousel, CarouselAlign, CarouselAppearance, CarouselCard, CarouselGroupSize, CarouselMotion,
     CarouselNavAppearance, CarouselNavLayout,

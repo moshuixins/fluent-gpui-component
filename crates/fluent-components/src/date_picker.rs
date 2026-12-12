@@ -11,6 +11,7 @@
 //! | `first_day_of_week` / `show_week_numbers` / `highlight_*` | 日历选项 |
 //! | `allow_text_input` / `parse_date_from_string` / `format_date` | 文本输入与格式化 |
 //! | `inline_popup` / `open_on_click` / `disable_auto_focus` | 内联面板、点击开合、打开时焦点 |
+//! | `strings` / `positioning` / `calendar_props` / `text_field` | 本地化、弹层定位、Calendar 定制、自定义输入框 |
 //! | `required` / `initial_picker_date` / `show_close_button` / `all_focusable` | 必填校验、初始月份、关闭按钮、禁用日期可聚焦 |
 //! | `on_select_date` / `on_open_change` / `on_validation_result` | 回调 |
 //!
@@ -34,7 +35,7 @@ use gpui::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::calendar::{Calendar, CalendarDate, DayOfWeek, FirstWeekOfYear};
+use crate::calendar::{Calendar, CalendarDate, CalendarStrings, DayOfWeek, FirstWeekOfYear};
 use crate::input_appearance::{self, InputAppearance};
 use crate::popover::Popover;
 
@@ -45,6 +46,59 @@ type ParseHandler = Rc<dyn Fn(&str) -> Option<CalendarDate>>;
 type ValidationHandler = Rc<dyn Fn(DatePickerValidationError, &mut Window, &mut App)>;
 type ActionHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 type CalendarBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+type TextFieldBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// 弹层相对输入框的位置。对应 `positioning.position`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum DatePickerPosition {
+    #[default]
+    Below,
+    Above,
+    Before,
+    After,
+}
+
+/// 弹层对齐。对应 `positioning.align`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum DatePickerAlign {
+    #[default]
+    Start,
+    Center,
+    End,
+}
+
+/// 弹层定位。对应 Fluent 的 `positioning`。
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct DatePickerPositioning {
+    pub position: DatePickerPosition,
+    pub align: DatePickerAlign,
+    pub offset: f32,
+}
+
+impl Default for DatePickerPositioning {
+    fn default() -> Self {
+        Self {
+            position: DatePickerPosition::Below,
+            align: DatePickerAlign::Start,
+            offset: 4.0,
+        }
+    }
+}
+
+impl DatePickerPositioning {
+    pub fn anchor(self) -> gpui::Anchor {
+        match (self.position, self.align) {
+            (DatePickerPosition::Below, DatePickerAlign::Start) => gpui::Anchor::TopLeft,
+            (DatePickerPosition::Below, DatePickerAlign::Center) => gpui::Anchor::TopCenter,
+            (DatePickerPosition::Below, DatePickerAlign::End) => gpui::Anchor::TopRight,
+            (DatePickerPosition::Above, DatePickerAlign::Start) => gpui::Anchor::BottomLeft,
+            (DatePickerPosition::Above, DatePickerAlign::Center) => gpui::Anchor::BottomCenter,
+            (DatePickerPosition::Above, DatePickerAlign::End) => gpui::Anchor::BottomRight,
+            (DatePickerPosition::Before, _) => gpui::Anchor::LeftCenter,
+            (DatePickerPosition::After, _) => gpui::Anchor::RightCenter,
+        }
+    }
+}
 
 /// 文本输入校验失败的原因。对应 DatePicker 的 `onValidationResult`。
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -96,6 +150,10 @@ pub struct DatePicker {
     show_close_button: bool,
     month_picker_visible: bool,
     all_focusable: bool,
+    calendar_strings: CalendarStrings,
+    positioning: DatePickerPositioning,
+    calendar_props: Option<Rc<dyn Fn(Calendar) -> Calendar>>,
+    custom_text_field: Option<TextFieldBuilder>,
     allow_text_input: bool,
     inline_popup: bool,
     required: bool,
@@ -137,6 +195,10 @@ impl DatePicker {
             show_close_button: false,
             month_picker_visible: true,
             all_focusable: false,
+            calendar_strings: CalendarStrings::default(),
+            positioning: DatePickerPositioning::default(),
+            calendar_props: None,
+            custom_text_field: None,
             allow_text_input: false,
             inline_popup: false,
             required: false,
@@ -290,6 +352,37 @@ impl DatePicker {
     /// 日历中所有日期/月份格子都可聚焦,包括禁用项。
     pub fn all_focusable(mut self, all_focusable: bool) -> Self {
         self.all_focusable = all_focusable;
+        self
+    }
+
+    /// 日历本地化文案(`strings`)。
+    pub fn strings(mut self, strings: CalendarStrings) -> Self {
+        self.calendar_strings = strings;
+        self
+    }
+
+    /// 弹层定位(`positioning`)。
+    pub fn positioning(mut self, positioning: DatePickerPositioning) -> Self {
+        self.positioning = positioning;
+        self
+    }
+
+    /// 在内部 Calendar 构建后做最后定制,等价 `calendarProps`。
+    pub fn calendar_props(
+        mut self,
+        customizer: impl Fn(Calendar) -> Calendar + 'static,
+    ) -> Self {
+        self.calendar_props = Some(Rc::new(customizer));
+        self
+    }
+
+    /// 替换输入框外观(`textField` 槽)。自定义字段自行负责显示值;
+    /// 选择结果仍通过 `on_select_date` 回传。
+    pub fn text_field(
+        mut self,
+        builder: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.custom_text_field = Some(Rc::new(builder));
         self
     }
 
@@ -781,7 +874,9 @@ impl RenderOnce for DatePicker {
         let calendar_close = self.show_close_button;
         let calendar_month_picker = self.month_picker_visible;
         let calendar_all_focusable = self.all_focusable;
+        let calendar_strings = self.calendar_strings.clone();
         let calendar_initial = self.initial_picker_date;
+        let calendar_props = self.calendar_props.clone();
         let state_for_select = state.clone();
         let on_select_for_calendar = on_select.clone();
         let open_for_calendar = on_open_change.clone();
@@ -800,6 +895,7 @@ impl RenderOnce for DatePicker {
                     .show_close_button(calendar_close)
                     .month_picker_visible(calendar_month_picker)
                     .all_focusable(calendar_all_focusable)
+                    .strings(calendar_strings.clone())
                     .on_dismiss({
                         let state = state_for_select.clone();
                         let on_open = open_for_calendar.clone();
@@ -845,12 +941,50 @@ impl RenderOnce for DatePicker {
                 if !calendar_restricted.is_empty() {
                     calendar = calendar.restricted_dates(calendar_restricted.clone());
                 }
+                if let Some(customizer) = calendar_props.as_ref() {
+                    calendar = customizer(calendar);
+                }
                 calendar.into_any_element()
             },
         );
 
+        let custom_content = self
+            .custom_text_field
+            .as_ref()
+            .map(|builder| builder(window, cx));
+
         if self.inline_popup {
-            let mut column = div().flex().flex_col().child(root);
+            let trigger = if let Some(custom) = custom_content {
+                let state_for_custom = state.clone();
+                let open_for_custom = on_open_change.clone();
+                let inline = self.inline_popup;
+                let open_on_click = self.open_on_click;
+                div()
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        let mut state = state_for_custom.borrow_mut();
+                        if !state.open {
+                            if !open_on_click {
+                                return;
+                            }
+                            state.open = true;
+                        } else if inline {
+                            state.open = false;
+                        } else {
+                            return;
+                        }
+                        let open = state.open;
+                        drop(state);
+                        if let Some(handler) = open_for_custom.as_ref() {
+                            handler(open, window, cx);
+                        }
+                        window.refresh();
+                    })
+                    .child(custom)
+                    .into_any_element()
+            } else {
+                root.into_any_element()
+            };
+            let mut column = div().flex().flex_col().child(trigger);
             if open {
                 let surface = div()
                     .id(ElementId::Name(
@@ -893,8 +1027,11 @@ impl RenderOnce for DatePicker {
 
         let state_for_open = state.clone();
         let on_open_for_popover = on_open_change.clone();
+        let positioning = self.positioning;
         let mut popover = Popover::new(ElementId::Name(format!("{id}-date-picker-popover").into()))
             .padding(0.0)
+            .anchor(positioning.anchor())
+            .offset(positioning.offset)
             .open(open)
             .on_open_change(move |is_open, window, cx| {
                 state_for_open.borrow_mut().open = *is_open;
@@ -908,8 +1045,9 @@ impl RenderOnce for DatePicker {
             popover = popover.track_focus(&focus);
         }
         let calendar_for_popover = build_calendar.clone();
+        let trigger = custom_content.unwrap_or_else(|| root.into_any_element());
         popover
-            .trigger(move |_, _, _| root.into_any_element())
+            .trigger(move |_, _, _| trigger)
             .content(move |window, cx| calendar_for_popover(window, cx))
             .into_any_element()
     }

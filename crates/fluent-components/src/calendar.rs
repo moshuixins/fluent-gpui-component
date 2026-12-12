@@ -136,6 +136,87 @@ impl CalendarDate {
     }
 }
 
+/// 日历文案。对应 Fluent 的 `CalendarStrings`。
+#[derive(Clone)]
+pub struct CalendarStrings {
+    pub months: [SharedString; 12],
+    pub short_months: [SharedString; 12],
+    /// 周日 … 周六。
+    pub days: [SharedString; 7],
+    pub short_days: [SharedString; 7],
+    pub go_to_today: SharedString,
+    pub previous_month: SharedString,
+    pub next_month: SharedString,
+    pub previous_year: SharedString,
+    pub next_year: SharedString,
+    pub previous_years: SharedString,
+    pub next_years: SharedString,
+    pub close: SharedString,
+    pub calendar: SharedString,
+}
+
+impl Default for CalendarStrings {
+    fn default() -> Self {
+        Self {
+            months: std::array::from_fn(|index| {
+                SharedString::from(month_name(index as u32 + 1))
+            }),
+            short_months: std::array::from_fn(|index| {
+                SharedString::from(&month_name(index as u32 + 1)[..3])
+            }),
+            days: [
+                "Sunday".into(),
+                "Monday".into(),
+                "Tuesday".into(),
+                "Wednesday".into(),
+                "Thursday".into(),
+                "Friday".into(),
+                "Saturday".into(),
+            ],
+            short_days: [
+                "Sun".into(),
+                "Mon".into(),
+                "Tue".into(),
+                "Wed".into(),
+                "Thu".into(),
+                "Fri".into(),
+                "Sat".into(),
+            ],
+            go_to_today: "Go to today".into(),
+            previous_month: "Previous month".into(),
+            next_month: "Next month".into(),
+            previous_year: "Previous year".into(),
+            next_year: "Next year".into(),
+            previous_years: "Previous years".into(),
+            next_years: "Next years".into(),
+            close: "Close".into(),
+            calendar: "Calendar".into(),
+        }
+    }
+}
+
+impl CalendarStrings {
+    pub fn month(&self, month: u32) -> &SharedString {
+        &self.months[(month.saturating_sub(1) as usize).min(11)]
+    }
+
+    pub fn short_month(&self, month: u32) -> &SharedString {
+        &self.short_months[(month.saturating_sub(1) as usize).min(11)]
+    }
+
+    pub fn weekday_short(&self, weekday: u32) -> &SharedString {
+        &self.short_days[weekday as usize % 7]
+    }
+
+    pub fn weekday_long(&self, weekday: u32) -> &SharedString {
+        &self.days[weekday as usize % 7]
+    }
+
+    pub fn format_long(&self, date: CalendarDate) -> String {
+        format!("{} {}, {}", self.month(date.month), date.day, date.year)
+    }
+}
+
 impl std::fmt::Display for CalendarDate {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
@@ -206,11 +287,6 @@ fn month_name(month: u32) -> &'static str {
         "December",
     ];
     NAMES[(month.saturating_sub(1) as usize).min(11)]
-}
-
-fn weekday_name_short(weekday: u32) -> &'static str {
-    const NAMES: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    NAMES[weekday as usize % 7]
 }
 
 /// 星期。对应 Fluent 的 `DayOfWeek`。
@@ -335,6 +411,7 @@ struct CalendarCtx {
     range_type: DateRangeType,
     work_week_days: Rc<Vec<DayOfWeek>>,
     all_focusable: bool,
+    strings: CalendarStrings,
     on_select: Option<SelectHandler>,
     on_navigate: Option<NavigateHandler>,
     on_view_change: Option<ViewChangeHandler>,
@@ -759,6 +836,7 @@ pub struct Calendar {
     show_close_button: bool,
     month_picker_visible: bool,
     all_focusable: bool,
+    strings: CalendarStrings,
     highlight_current_month: bool,
     highlight_selected_month: bool,
     aria_label: Option<SharedString>,
@@ -799,6 +877,7 @@ impl Calendar {
             show_close_button: false,
             month_picker_visible: true,
             all_focusable: false,
+            strings: CalendarStrings::default(),
             highlight_current_month: false,
             highlight_selected_month: false,
             aria_label: None,
@@ -914,6 +993,12 @@ impl Calendar {
     /// 让所有日期/月份/年份格子都可 Tab 聚焦,包括禁用项(`allFocusable`)。
     pub fn all_focusable(mut self, all_focusable: bool) -> Self {
         self.all_focusable = all_focusable;
+        self
+    }
+
+    /// 本地化文案(`strings`)。
+    pub fn strings(mut self, strings: CalendarStrings) -> Self {
+        self.strings = strings;
         self
     }
 
@@ -1049,6 +1134,7 @@ impl RenderOnce for Calendar {
             range_type: self.date_range_type,
             work_week_days: Rc::new(self.work_week_days.clone()),
             all_focusable: self.all_focusable,
+            strings: self.strings.clone(),
             on_select: self.on_select_date.clone(),
             on_navigate: self.on_navigate_date.clone(),
             on_view_change: self.on_view_change.clone(),
@@ -1077,7 +1163,7 @@ impl RenderOnce for Calendar {
         let today_focus = focus_handle("today", window, cx);
 
         let heading = match view {
-            CalendarView::Day => format!("{} {}", month_name(displayed.month), displayed.year),
+            CalendarView::Day => format!("{} {}", ctx.strings.month(displayed.month), displayed.year),
             CalendarView::Month => format!("{}", displayed.year),
             CalendarView::Year => {
                 let base = year_base(displayed.year);
@@ -1098,9 +1184,18 @@ impl RenderOnce for Calendar {
             view != CalendarView::Year && self.month_picker_visible
         };
         let (prev_label, next_label) = match view {
-            CalendarView::Day => ("Previous month", "Next month"),
-            CalendarView::Month => ("Previous year", "Next year"),
-            CalendarView::Year => ("Previous years", "Next years"),
+            CalendarView::Day => (
+                ctx.strings.previous_month.clone(),
+                ctx.strings.next_month.clone(),
+            ),
+            CalendarView::Month => (
+                ctx.strings.previous_year.clone(),
+                ctx.strings.next_year.clone(),
+            ),
+            CalendarView::Year => (
+                ctx.strings.previous_years.clone(),
+                ctx.strings.next_years.clone(),
+            ),
         };
         let prev_disabled = match view {
             CalendarView::Day => !ctx.month_in_bounds(displayed.add_months(-1)),
@@ -1201,7 +1296,7 @@ impl RenderOnce for Calendar {
                         format!("{}-calendar-prev", self.id).into(),
                     ),
                     focus: prev_focus,
-                    label: prev_label.into(),
+                    label: prev_label,
                     glyph: "‹",
                     debug: "calendar-prev",
                     disabled: prev_disabled,
@@ -1215,7 +1310,7 @@ impl RenderOnce for Calendar {
                         format!("{}-calendar-next", self.id).into(),
                     ),
                     focus: next_focus,
-                    label: next_label.into(),
+                    label: next_label,
                     glyph: "›",
                     debug: "calendar-next",
                     disabled: next_disabled,
@@ -1236,7 +1331,7 @@ impl RenderOnce for Calendar {
                         format!("{}-calendar-close", self.id).into(),
                     ),
                     focus: close_focus,
-                    label: "Close".into(),
+                    label: ctx.strings.close.clone(),
                     glyph: "✕",
                     debug: "calendar-close",
                     disabled: false,
@@ -1345,7 +1440,7 @@ impl RenderOnce for Calendar {
                     .track_focus(&today_focus)
                     .tab_stop(true)
                     .role(Role::Button)
-                    .aria_label("Go to today")
+                    .aria_label(ctx.strings.go_to_today.clone())
                     .flex()
                     .items_center()
                     .style_with(move |s| {
@@ -1382,7 +1477,7 @@ impl RenderOnce for Calendar {
                             .line_height(px(20.0))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(colors.neutral_foreground_1.hsla())
-                            .child("Go to today"),
+                            .child(ctx.strings.go_to_today.clone()),
                     ),
             );
         }
@@ -1401,7 +1496,7 @@ impl RenderOnce for Calendar {
             .aria_label(
                 self.aria_label
                     .clone()
-                    .unwrap_or_else(|| SharedString::from("Calendar")),
+                    .unwrap_or_else(|| ctx.strings.calendar.clone()),
             )
             .flex()
             .flex_col()
@@ -1528,7 +1623,7 @@ fn build_day_grid(
                             .line_height(px(16.0))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(colors.neutral_foreground_2.hsla())
-                            .child(weekday_name_short(weekday)),
+                            .child(ctx.strings.weekday_short(weekday).clone()),
                     ),
             );
         }
@@ -1541,7 +1636,7 @@ fn build_day_grid(
         .id(ElementId::Name(format!("{id}-calendar-day-grid").into()))
         .debug_selector(|| "calendar-grid".into())
         .role(Role::Grid)
-        .aria_label(format!("{} {}", month_name(displayed.month), displayed.year))
+        .aria_label(format!("{} {}", ctx.strings.month(displayed.month), displayed.year))
         .flex()
         .flex_col()
         .style_with(|s| s.margin.top = Some(px(4.0).into()))
@@ -1663,7 +1758,7 @@ fn build_day_grid(
                 .track_focus(&focus)
                 .tab_stop(is_focus || ctx.all_focusable)
                 .role(Role::GridCell)
-                .aria_label(date.format_long())
+                .aria_label(ctx.strings.format_long(date))
                 .aria_selected(in_range)
                 .relative()
                 .flex()
@@ -1892,7 +1987,7 @@ fn build_month_grid(
                 .track_focus(&focus)
                 .tab_stop(is_focus || ctx.all_focusable)
                 .role(Role::GridCell)
-                .aria_label(format!("{} {}", month_name(month), displayed.year))
+                .aria_label(format!("{} {}", ctx.strings.month(month), displayed.year))
                 .aria_selected(is_selected)
                 .flex()
                 .items_center()
@@ -1954,7 +2049,7 @@ fn build_month_grid(
                             }
                             .hsla(),
                         )
-                        .child(month_name(month)),
+                        .child(ctx.strings.month(month).clone()),
                 );
             row_el = row_el.child(cell);
         }
@@ -2190,5 +2285,23 @@ fn handle_year_key(
             state.pending_grid = PendingGrid::Year;
         }
         ctx.set_displayed(target, window, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CalendarDate, CalendarStrings};
+
+    #[test]
+    fn calendar_strings_customize_month_and_date_labels() {
+        let mut strings = CalendarStrings::default();
+        strings.months[2] = "März".into();
+        strings.days[4] = "Donnerstag".into();
+        strings.go_to_today = "Heute".into();
+        assert_eq!(strings.month(3), "März");
+        assert_eq!(strings.weekday_long(4), "Donnerstag");
+        assert_eq!(strings.go_to_today, "Heute");
+        let date = CalendarDate::new(2026, 3, 5).expect("valid");
+        assert_eq!(strings.format_long(date), "März 5, 2026");
     }
 }
