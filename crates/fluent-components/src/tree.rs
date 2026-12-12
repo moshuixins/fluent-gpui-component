@@ -12,18 +12,23 @@
 //!   树获得焦点时选中行有 2px 内嵌焦点环;
 //! - 树本身是一个 Tab 停靠点。
 //!
-//! 层级的展开状态由组件内部持有;`selected` 是受控选中,`on_select` 在
+//! 层级的展开状态由组件内部持有;`selected` 是受控单选,`on_select` 在
 //! 鼠标与键盘改变选中项时触发,`on_expand` 在展开/收起时触发。
+//!
+//! `selection_mode(TreeSelectionMode::Multi)` 对应 Fluent 的
+//! `selectionMode="multiselect"`:每行在展开箭头之后渲染 16px 复选框,
+//! 点击复选框或对当前活动项按 Space 切换该节点的选中状态;多选结果通过
+//! `selected_items`(受控)与 `on_selection_change` 上报。
 
 use fluent_base::{
     ActiveTheme, BaseTree, BaseTreeEvent, BaseTreeItem, BaseTreeState, ColorExt, StyleBuilderExt,
     corners_refinement, gap_refinement, padding_refinement,
 };
-use fluent_tokens::TextRole;
+use fluent_tokens::{Color, TextRole};
 use gpui::{
-    App, AppContext as _, ElementId, Focusable as _, InteractiveElement, IntoElement,
-    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Subscription,
-    Window, div, prelude::FluentBuilder as _, px,
+    App, AppContext as _, ElementId, Focusable as _, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled,
+    Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -52,6 +57,16 @@ impl TreeSize {
             TreeSize::Medium => TextRole::Body1,
         }
     }
+}
+
+/// 选择模式。对应 Fluent 的 `selectionMode`。
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TreeSelectionMode {
+    /// 单选(默认),保持原有的 `selected` / `on_select` 行为。
+    #[default]
+    Single,
+    /// 多选:显示复选框,使用 `selected_items` / `on_selection_change`。
+    Multi,
 }
 
 /// 树节点。`icon` 是字形文本(gpui 没有图标集)。
@@ -106,6 +121,27 @@ impl TreeNode {
 
 type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type ExpandHandler = Rc<dyn Fn(&SharedString, bool, &mut Window, &mut App)>;
+type SelectionChangeHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
+
+fn toggle_multi_selection(
+    selection: &Rc<RefCell<Vec<SharedString>>>,
+    handler: &Option<SelectionChangeHandler>,
+    id: &SharedString,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let mut next = selection.borrow().clone();
+    if let Some(index) = next.iter().position(|selected| selected == id) {
+        next.remove(index);
+    } else {
+        next.push(id.clone());
+    }
+    *selection.borrow_mut() = next.clone();
+    if let Some(handler) = handler.as_ref() {
+        handler(&next, window, cx);
+    }
+    window.refresh();
+}
 
 struct TreeOwned {
     state: gpui::Entity<BaseTreeState>,
@@ -154,7 +190,10 @@ pub struct Tree {
     size: TreeSize,
     height: f32,
     selected: Option<SharedString>,
+    selection_mode: TreeSelectionMode,
+    selected_items: Option<Vec<SharedString>>,
     on_select: Option<SelectHandler>,
+    on_selection_change: Option<SelectionChangeHandler>,
     on_expand: Option<ExpandHandler>,
 }
 
@@ -166,7 +205,10 @@ impl Tree {
             size: TreeSize::Medium,
             height: 240.0,
             selected: None,
+            selection_mode: TreeSelectionMode::Single,
+            selected_items: None,
             on_select: None,
+            on_selection_change: None,
             on_expand: None,
         }
     }
@@ -192,9 +234,34 @@ impl Tree {
         self
     }
 
-    /// 受控选中节点 id。
+    /// 受控选中节点 id(单选模式)。
     pub fn selected(mut self, id: impl Into<SharedString>) -> Self {
         self.selected = Some(id.into());
+        self
+    }
+
+    /// 选择模式:single(默认)/ multi。
+    pub fn selection_mode(mut self, mode: TreeSelectionMode) -> Self {
+        self.selection_mode = mode;
+        self
+    }
+
+    /// 受控多选集合(仅 `TreeSelectionMode::Multi`)。
+    pub fn selected_items<I, S>(mut self, items: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<SharedString>,
+    {
+        self.selected_items = Some(items.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// 多选集合变化回调(仅 `TreeSelectionMode::Multi`)。
+    pub fn on_selection_change(
+        mut self,
+        handler: impl Fn(&[SharedString], &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_selection_change = Some(Rc::new(handler));
         self
     }
 
@@ -219,6 +286,7 @@ impl RenderOnce for Tree {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
         let c = &theme.colors;
+        let multi = self.selection_mode == TreeSelectionMode::Multi;
         let size = self.size;
         let row_height = size.row_height();
         let role = size.text().style();
@@ -292,19 +360,39 @@ impl RenderOnce for Tree {
             .read(cx)
             .clone();
 
+        // 多选集合:受控 prop 优先,否则保留组件内部状态。
+        let multi_selection = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-tree-multi-selection", self.id).into()),
+                cx,
+                |_, _| Rc::new(RefCell::new(Vec::<SharedString>::new())),
+            )
+            .read(cx)
+            .clone();
+        if multi && let Some(desired) = self.selected_items.clone() {
+            let mut current = multi_selection.borrow_mut();
+            if *current != desired {
+                *current = desired;
+            }
+        }
+
         // 选中变化(鼠标/键盘)通过轮询发现,并延迟回调以避免在渲染中重入。
         let current = state
             .read(cx)
             .selected_item()
             .map(|item| item.id.clone());
-        if current != *last_selected.borrow() {
+        if !multi && current != *last_selected.borrow() {
             *last_selected.borrow_mut() = current.clone();
             if let (Some(handler), Some(id)) = (self.on_select.clone(), current.clone()) {
                 window.defer(cx, move |window, cx| handler(&id, window, cx));
             }
+        } else if multi {
+            // 多选模式只把 BaseTree 的选中项当作“活动项”,不上报单选回调。
+            *last_selected.borrow_mut() = current.clone();
         }
-        // 受控选中:外部 prop 变化时同步回去,并视为已处理。
-        if let Some(desired) = self.selected.clone()
+        // 受控单选:外部 prop 变化时同步回去,并视为已处理。
+        if !multi
+            && let Some(desired) = self.selected.clone()
             && current.as_ref() != Some(&desired)
             && let Some(item) = find_item(&items, desired.as_ref())
         {
@@ -316,13 +404,36 @@ impl RenderOnce for Tree {
         let tree_id = self.id.clone();
         let icons_for_item = icons.clone();
         let focus_for_item = focus.clone();
+        let multi_selection_for_item = multi_selection.clone();
+        let selection_handler_for_item = self.on_selection_change.clone();
+        let state_for_check = state.clone();
+        let checkbox_bg = c.compound_brand_background;
+        let checkbox_bg_hover = c.compound_brand_background_hover;
+        let checkbox_mark = c.neutral_foreground_on_brand;
+        let checkbox_surface = c.neutral_background_1;
+        let checkbox_surface_hover = c.neutral_background_1_hover;
+        let checkbox_border = c.neutral_stroke_accessible;
+        let checkbox_border_hover = c.neutral_stroke_accessible_hover;
+        let checkbox_border_disabled = c.neutral_stroke_disabled;
+        let checkbox_disabled_fg = c.neutral_foreground_disabled;
+        let checkbox_radius = theme.radius(fluent_tokens::Radius::Small);
         let tree = BaseTree::new(&state)
             .item(move |_index, entry, entry_state, window, _cx| {
                 let depth = entry.depth();
                 let is_folder = entry.is_folder();
                 let expanded = entry.is_expanded();
                 let disabled = entry.is_disabled();
-                let selected = entry_state.is_selected();
+                let multi_checked = multi
+                    && multi_selection_for_item
+                        .borrow()
+                        .iter()
+                        .any(|selected| selected == &entry.item().id);
+                let selected = if multi {
+                    multi_checked
+                } else {
+                    entry_state.is_selected()
+                };
+                let active = entry_state.is_selected();
                 let id = entry.item().id.clone();
                 let label = entry.item().label.clone();
                 let icon = icons_for_item.get(&id).cloned();
@@ -331,9 +442,10 @@ impl RenderOnce for Tree {
                     Arc::new(ElementId::Name(format!("{tree_id}-tree").into())),
                     id.clone(),
                 );
+                let debug_id = id.clone();
                 let mut row = div()
-                    .id(row_id)
-                    .debug_selector(|| "tree-item".into())
+                    .id(row_id.clone())
+                    .debug_selector(move || format!("tree-item-{debug_id}"))
                     .flex()
                     .items_center()
                     .style_with(move |s| {
@@ -348,7 +460,7 @@ impl RenderOnce for Tree {
                             gpui::transparent_black().into()
                         });
                         s.text.color = Some(if disabled { disabled_fg } else { fg }.hsla());
-                        if selected && focused {
+                        if focused && active {
                             s.box_shadow = Some(vec![gpui::BoxShadow {
                                 color: focus_color.hsla(),
                                 offset: gpui::point(px(0.0), px(0.0)),
@@ -394,6 +506,105 @@ impl RenderOnce for Tree {
                         })
                         .child(chevron),
                 );
+                if multi {
+                    let checkbox_id = ElementId::NamedChild(
+                        Arc::new(ElementId::Name(format!("{tree_id}-tree").into())),
+                        format!("checkbox-{id}").into(),
+                    );
+                    let debug_checkbox = id.clone();
+                    let item_for_check = entry.item().clone();
+                    let selected_for_check = multi_selection_for_item.clone();
+                    let handler_for_check = selection_handler_for_item.clone();
+                    let focus_for_check = focus_for_item.clone();
+                    let state_for_check = state_for_check.clone();
+                    let checked = multi_checked;
+                    let checkbox = div()
+                        .id(checkbox_id)
+                        .debug_selector(move || format!("tree-checkbox-{debug_checkbox}"))
+                        .role(Role::CheckBox)
+                        .aria_label(label.clone())
+                        .aria_toggled(if checked {
+                            gpui::accesskit::Toggled::True
+                        } else {
+                            gpui::accesskit::Toggled::False
+                        })
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .style_with(move |s| {
+                            s.size.width = Some(px(16.0).into());
+                            s.size.height = Some(px(16.0).into());
+                            s.corner_radii = corners_refinement(checkbox_radius);
+                            s.border_widths = fluent_base::border_refinement(1.0);
+                            if disabled {
+                                s.background = Some(checkbox_surface.hsla().into());
+                                s.border_color =
+                                    Some(checkbox_border_disabled.hsla());
+                                s.text.color = Some(checkbox_disabled_fg.hsla());
+                            } else if checked {
+                                s.background = Some(checkbox_bg.hsla().into());
+                                s.border_color = Some(checkbox_bg.hsla());
+                                s.text.color = Some(checkbox_mark.hsla());
+                            } else {
+                                s.background = Some(checkbox_surface.hsla().into());
+                                s.border_color = Some(checkbox_border.hsla());
+                                s.text.color = Some(Color::TRANSPARENT.hsla());
+                            }
+                        })
+                        .font_family(family)
+                        .text_size(px(12.0))
+                        .line_height(px(16.0))
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .when(!disabled, |this| {
+                            this.cursor_pointer()
+                                .hover(move |mut s| {
+                                    if checked {
+                                        s.background =
+                                            Some(checkbox_bg_hover.hsla().into());
+                                        s.border_color =
+                                            Some(checkbox_bg_hover.hsla());
+                                    } else {
+                                        s.background =
+                                            Some(checkbox_surface_hover.hsla().into());
+                                        s.border_color =
+                                            Some(checkbox_border_hover.hsla());
+                                    }
+                                    s
+                                })
+                                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                                    cx.stop_propagation();
+                                    focus_for_check.focus(window, cx);
+                                })
+                                .on_click(move |_, window, cx| {
+                                    cx.stop_propagation();
+                                    state_for_check.update(cx, |state, cx| {
+                                        state.set_selected_item(
+                                            Some(&item_for_check),
+                                            cx,
+                                        );
+                                    });
+                                    toggle_multi_selection(
+                                        &selected_for_check,
+                                        &handler_for_check,
+                                        &item_for_check.id,
+                                        window,
+                                        cx,
+                                    );
+                                })
+                        })
+                        .when(checked, |this| {
+                            let mark_debug = id.clone();
+                            this.child(
+                                div()
+                                    .debug_selector(move || {
+                                        format!("tree-checkbox-{mark_debug}-checked")
+                                    })
+                                    .child("✓"),
+                            )
+                        });
+                    row = row.child(checkbox);
+                }
                 if let Some(icon) = icon {
                     row = row.child(
                         div()
@@ -415,6 +626,37 @@ impl RenderOnce for Tree {
                 s.size.width = Some(gpui::relative(1.0).into());
             });
 
-        tree.into_any_element()
+        let tree = tree.into_any_element();
+        if multi {
+            let state_for_space = state.clone();
+            let selection_for_space = multi_selection.clone();
+            let handler_for_space = self.on_selection_change.clone();
+            div()
+                .id(ElementId::Name(format!("{}-tree-keys", self.id).into()))
+                .capture_key_down(move |event, window, cx| {
+                    if event.keystroke.key.as_str() != "space" {
+                        return;
+                    }
+                    let Some(item) = state_for_space.read(cx).selected_item().cloned()
+                    else {
+                        return;
+                    };
+                    if item.is_disabled() {
+                        return;
+                    }
+                    cx.stop_propagation();
+                    toggle_multi_selection(
+                        &selection_for_space,
+                        &handler_for_space,
+                        &item.id,
+                        window,
+                        cx,
+                    );
+                })
+                .child(tree)
+                .into_any_element()
+        } else {
+            tree
+        }
     }
 }

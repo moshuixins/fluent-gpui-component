@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 83 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 86 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -72,7 +72,7 @@
 | `TagPicker` | ✅ | options、selected/default、selectionMode、appearance、size、open/default、placeholder、disabled、invalid、width、group_header/group、menu | Tag 内嵌输入框、分组标题、Popover | 输入过滤、Down/Up/Enter/Backspace/Esc | 无 `TagPickerCell` 等 React 槽类型;分组通过 builder |
 | `List` | ✅ | items、selectionMode、selected/default、height、onSelectionChange | Fluent 行、选中/hover | 键盘 Up/Down/Home/End/Enter | 固定行高;无可变行高/分组 |
 | `Table` / `DataGrid` | ✅ | columns、rows、selectionMode、selectAll、sort cycle、size、onSelect/onSort | Fluent 表头/行/选中 | 键盘 active row、表头排序 | 无列宽拖拽/列重排;`DataGrid` 为别名 |
-| `Tree` | ✅ | nodes、size、height、selected、onSelect/onExpand | Fluent 行高 32/28、缩进、箭头 | Up/Down/Left/Right/Enter、点击展开 | 无拖拽/重排;无多选模式 |
+| `Tree` | ✅ | nodes、size、height、selected、selectionMode single/multi、selectedItems、onSelect/onSelectionChange/onExpand | Fluent 行高 32/28、缩进、箭头;多选行 16px 复选框(选中 compound 填充)、focus ring | Up/Down/Left/Right/Enter、点击展开;多选时点击复选框或 Space 切换,Space 不再展开文件夹 | 无拖拽/重排 |
 
 ## 导航与结构
 
@@ -137,6 +137,7 @@
 | 无 `aria-live` | Calendar、Carousel announcement | 通过 `aria-label` 与回调替代,不做读屏播报 | 否 |
 | 无 tooltip 受控/定位 API | Tooltip | hover 驱动、自动上下方定位、showDelay 可配;不暴露 visible/onVisibleChange/hideDelay/positioning | 否 |
 | gpui `GridTemplate` 仅支持等宽 `repeat` | CardHeader | 无法表达 `min-content 1fr min-content`;用列语义等价的三列 flex(图片固定列 + 文字列 1fr + action 固定列,12px margin,行距 0) | 否(视觉等价) |
+| 无 `aria-multiselectable` | Tree 多选 | 根 `role=Tree` 无法标注 multiselectable;每行复选框以 `role=CheckBox` + toggled 暴露 | 否 |
 | 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
 | 无图标组件 | Tooltip/菜单/Field/InfoLabel/Avatar 等 | 使用 ✓、●、▾、⋯、⌕、ⓘ 等字形 | 否 |
 | gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |
@@ -150,7 +151,7 @@
 |---|---|---|
 | `Carousel` | `groupSize=auto` 等价 1;无拖拽惯性;无 announcement | auto 需卡片自然宽度测量 |
 | `Table` | 无列宽拖拽/重排 | 需额外交互层 |
-| `Tree` | 无拖拽/重排/多选 | 需扩展 base state |
+| `Tree` | 无拖拽/重排 | 需扩展 base state |
 | `List` | 行高固定 | uniform_list 限制 |
 | `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
 | `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |

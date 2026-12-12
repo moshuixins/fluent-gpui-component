@@ -144,7 +144,7 @@ pub use teaching_popover::{
 };
 pub use time_picker::{HourCycle, TimeOfDay, TimePicker, TimePickerValidationError};
 pub use toolbar::{Toolbar, ToolbarGroup};
-pub use tree::{Tree, TreeNode, TreeSize};
+pub use tree::{Tree, TreeNode, TreeSelectionMode, TreeSize};
 pub use text_input::{SearchBox, TextInput};
 pub use textarea::Textarea;
 pub use toggles::{

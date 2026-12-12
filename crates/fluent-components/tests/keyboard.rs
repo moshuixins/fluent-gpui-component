@@ -33,7 +33,7 @@ use fluent_components::{
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
-    Switch, ToastHost, ToastOptions, Tree, TreeNode,
+    Switch, ToastHost, ToastOptions, Tree, TreeNode, TreeSelectionMode,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, InteractiveElement as _, IntoElement, KeyUpEvent,
@@ -4772,4 +4772,232 @@ fn avatar_group_pie_clamps_more_than_three_avatars_into_overflow(cx: &mut TestAp
         cx.debug_bounds("avatar-group-overflow").is_some(),
         "the 4th avatar is folded into the overflow slot"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Tree 多选:复选框点击、受控集合与 Space 切换
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn tree_multiselect_toggles_checkboxes(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::<Vec<gpui::SharedString>>::new()));
+    let changes_for_view = changes.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct MultiHarness {
+            changes: Rc<RefCell<Vec<Vec<gpui::SharedString>>>>,
+        }
+        impl Render for MultiHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let changes = self.changes.clone();
+                div().size_full().child(
+                    Tree::new("tree-multi")
+                        .height(200.0)
+                        .selection_mode(TreeSelectionMode::Multi)
+                        .node(TreeNode::new("alpha", "Alpha"))
+                        .node(TreeNode::new("beta", "Beta"))
+                        .on_selection_change(move |items, _, _| {
+                            changes.borrow_mut().push(items.to_vec());
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| MultiHarness {
+            changes: changes_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("tree-checkbox-alpha").is_some());
+    assert!(cx.debug_bounds("tree-checkbox-beta").is_some());
+    assert!(cx.debug_bounds("tree-checkbox-alpha-checked").is_none());
+
+    let alpha = cx
+        .debug_bounds("tree-checkbox-alpha")
+        .expect("alpha checkbox");
+    cx.simulate_click(alpha.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last().map(|items| items.as_slice()),
+        Some([gpui::SharedString::from("alpha")].as_slice())
+    );
+    assert!(cx.debug_bounds("tree-checkbox-alpha-checked").is_some());
+    assert!(cx.debug_bounds("tree-checkbox-beta-checked").is_none());
+
+    let beta = cx
+        .debug_bounds("tree-checkbox-beta")
+        .expect("beta checkbox");
+    cx.simulate_click(beta.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let latest = changes.borrow().last().cloned().expect("selection change");
+    assert_eq!(
+        latest,
+        vec![
+            gpui::SharedString::from("alpha"),
+            gpui::SharedString::from("beta")
+        ]
+    );
+    assert!(cx.debug_bounds("tree-checkbox-alpha-checked").is_some());
+    assert!(cx.debug_bounds("tree-checkbox-beta-checked").is_some());
+
+    let alpha = cx
+        .debug_bounds("tree-checkbox-alpha")
+        .expect("alpha checkbox");
+    cx.simulate_click(alpha.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        changes.borrow().last().map(|items| items.as_slice()),
+        Some([gpui::SharedString::from("beta")].as_slice())
+    );
+    assert!(cx.debug_bounds("tree-checkbox-alpha-checked").is_none());
+}
+
+#[gpui::test]
+fn tree_multiselect_space_toggles_active_item_without_expanding(cx: &mut TestAppContext) {
+    cx.update(init);
+    let changes = Rc::new(RefCell::new(Vec::<Vec<gpui::SharedString>>::new()));
+    let expansions = Rc::new(RefCell::new(Vec::new()));
+    let changes_for_view = changes.clone();
+    let expansions_for_view = expansions.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct MultiKeyboardHarness {
+            changes: Rc<RefCell<Vec<Vec<gpui::SharedString>>>>,
+            expansions: Rc<RefCell<Vec<(gpui::SharedString, bool)>>>,
+        }
+        impl Render for MultiKeyboardHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let changes = self.changes.clone();
+                let expansions = self.expansions.clone();
+                div().size_full().child(
+                    Tree::new("tree-multi-keys")
+                        .height(200.0)
+                        .selection_mode(TreeSelectionMode::Multi)
+                        .node(
+                            TreeNode::new("src", "src")
+                                .child(TreeNode::new("src/lib.rs", "lib.rs")),
+                        )
+                        .node(TreeNode::new("readme", "README.md"))
+                        .on_selection_change(move |items, _, _| {
+                            changes.borrow_mut().push(items.to_vec());
+                        })
+                        .on_expand(move |id, open, _, _| {
+                            expansions.borrow_mut().push((id.clone(), open));
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| MultiKeyboardHarness {
+            changes: changes_for_view,
+            expansions: expansions_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("down");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("tree-item-src/lib.rs").is_none(),
+        "folder starts collapsed"
+    );
+
+    cx.simulate_keystrokes("space");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        changes.borrow().last().map(|items| items.as_slice()),
+        Some([gpui::SharedString::from("src")].as_slice()),
+        "Space toggles the active item's checkbox"
+    );
+    assert!(
+        cx.debug_bounds("tree-checkbox-src-checked").is_some(),
+        "the active folder is checked"
+    );
+    assert!(
+        cx.debug_bounds("tree-item-src/lib.rs").is_none(),
+        "Space must not expand the folder in multiselect mode"
+    );
+    assert!(
+        expansions.borrow().is_empty(),
+        "Space must not emit expand events in multiselect mode"
+    );
+
+    cx.simulate_keystrokes("space");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert!(
+        changes.borrow().last().is_some_and(Vec::is_empty),
+        "Space again clears the checked folder"
+    );
+    assert!(cx.debug_bounds("tree-checkbox-src-checked").is_none());
+}
+
+#[gpui::test]
+fn tree_multiselect_supports_controlled_selected_items(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct ControlledHarness {
+        selected: Vec<gpui::SharedString>,
+        entity: Rc<RefCell<Option<gpui::Entity<ControlledHarness>>>>,
+    }
+    impl Render for ControlledHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            let entity = cx.entity();
+            div().size_full().child(
+                Tree::new("tree-multi-controlled")
+                    .height(200.0)
+                    .selection_mode(TreeSelectionMode::Multi)
+                    .selected_items(self.selected.clone())
+                    .node(TreeNode::new("alpha", "Alpha"))
+                    .node(TreeNode::new("beta", "Beta"))
+                    .on_selection_change(move |items, _, cx| {
+                        entity.update(cx, |this, cx| {
+                            this.selected = items.to_vec();
+                            cx.notify();
+                        });
+                    }),
+            )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| ControlledHarness {
+            selected: vec![gpui::SharedString::from("beta")],
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("tree-checkbox-beta-checked").is_some(),
+        "controlled selected_items seeds the checked state"
+    );
+    assert!(cx.debug_bounds("tree-checkbox-alpha-checked").is_none());
+
+    let alpha = cx
+        .debug_bounds("tree-checkbox-alpha")
+        .expect("alpha checkbox");
+    cx.simulate_click(alpha.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("tree-checkbox-alpha-checked").is_some()
+            && cx.debug_bounds("tree-checkbox-beta-checked").is_some(),
+        "the parent updating selected_items keeps both boxes checked"
+    );
+    let harness = entity_cell.borrow().clone().expect("controlled harness");
+    harness.read_with(cx, |this, _| {
+        assert_eq!(
+            this.selected,
+            vec![
+                gpui::SharedString::from("beta"),
+                gpui::SharedString::from("alpha")
+            ]
+        );
+    });
 }
