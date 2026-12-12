@@ -14,7 +14,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fluent_base::{Root, StyleBuilderExt, init};
 use fluent_components::{
-    Accordion, AccordionItem, Avatar, AvatarGroup, AvatarSize, Breadcrumb, BreadcrumbItem, Button,
+    Accordion, AccordionItem, AlertDialog, Avatar, AvatarGroup, AvatarSize, Breadcrumb,
+    BreadcrumbItem, Button,
     Checkbox,
     ColorPicker, ColorSwatchSize, SwatchPicker,
     Checked, Combobox, Dialog, Drawer,
@@ -3594,5 +3595,63 @@ fn uncontrolled_popover_fades_out_before_unmounting(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("uncontrolled-content").is_none(),
         "uncontrolled popover unmounts after fade-out"
+    );
+}
+
+#[gpui::test]
+fn alert_dialog_fades_out_before_unmounting(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct AlertHarness {
+        open: bool,
+        entity: Rc<RefCell<Option<gpui::Entity<AlertHarness>>>>,
+    }
+    impl Render for AlertHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            div().size_full().child(
+                AlertDialog::new()
+                    .open(self.open)
+                    .title("Delete?")
+                    .description("This cannot be undone.")
+                    .body(
+                        div()
+                            .debug_selector(|| "alert-dialog-body".into())
+                            .child("Body"),
+                    ),
+            )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| AlertHarness {
+            open: true,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("alert-dialog").is_some());
+    let harness = entity_cell
+        .borrow()
+        .clone()
+        .expect("alert dialog harness entity");
+
+    harness.update(cx, |this, cx| {
+        this.open = false;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("alert-dialog").is_some(),
+        "alert dialog stays mounted during fade-out"
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("alert-dialog").is_none(),
+        "alert dialog unmounts after fade-out"
     );
 }

@@ -119,7 +119,7 @@
 | `Popover` | ◐ | trigger/content、open/default、onOpenChange、size、padding、offset、anchor、appearance normal/inverted/brand、withArrow | 4px 圆角、1px 透明描边、shadow16、6/8px 箭头 | trigger 点击、Esc、外部关闭、焦点恢复;受控/非受控 250ms 淡出 | 无 10px 位移动画(无 transform);关闭期间内容仍可聚焦(无 inert) |
 | `Tooltip` | ◐ | appearance normal/inverted、text、withArrow | 240px、4/11/6、1px 透明描边、shadow8、9×6 箭头 | 250ms showDelay | 仅文本,不支持富内容;箭头为 canvas 三角 |
 | `Dialog` | ◐ | open、title、description/body/actions、onClose | 8px 圆角、shadow64、24px padding、maxWidth 600 | 焦点陷阱、Esc/遮罩关闭;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
-| `AlertDialog` | ◐ | open、title/body/actions、onClose | 同 Dialog | 焦点陷阱、模态 | 退场仍即时,尚未加 Dialog 同款淡出 |
+| `AlertDialog` | ◐ | open、title/body/actions、onClose | 同 Dialog | 焦点陷阱、模态;250ms 淡入/淡出 | 无 0.85→1 缩放(无 transform) |
 | `Drawer` | ◐ | open、position start/end/bottom、size、title、separator、closable | 面板、shadow64 | 焦点陷阱、Esc/遮罩;400ms 滑入 | 关闭即时,无退场 |
 | `TeachingPopover` | ✅ | target、steps、open/default、step/default、appearance neutral/brand、dontShow、回调 | Fluent 教学卡、头部/底部 | Back/Next/Finish、Esc/外部关闭 | 无步骤切换动画 |
 | `Toast` / `ToastHost` | ✅ | show/dismiss/dismissAll、intent、title/body/action、timeout、position | 320px、shadow8、1px 透明描边 | 200ms 淡入/淡出、最多 5 条 | 悬停暂停未做;无高度/位移入场 |
@@ -146,7 +146,6 @@
 
 | 组件 | 差异 | 后续 |
 |---|---|---|
-| `AlertDialog` | 退场仍即时,未接 Dialog 的 250ms 淡出 | 可按 Dialog 的 visual state 复制 |
 | `Drawer` | 关闭即时,无滑出 | gpui 可做 inset 滑出,但 BaseSheet 卸载时机需改造 |
 | `Tooltip` | 仅文本,不支持 ReactNode 富内容 | 可扩展为 `AnyElement` |
 | `Menu` | 子菜单点击展开,不 hover 自动展开 | 需要 hover 延时状态 |

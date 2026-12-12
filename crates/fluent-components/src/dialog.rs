@@ -31,10 +31,63 @@ use std::rc::Rc;
 
 type CloseHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
-struct DialogVisualState {
-    visible: bool,
-    closing: bool,
-    generation: u64,
+pub(crate) struct DialogVisualState {
+    pub(crate) visible: bool,
+    pub(crate) closing: bool,
+    pub(crate) generation: u64,
+}
+
+/// 计算 Dialog/AlertDialog 的可见/退场状态,并在关闭时安排 250ms 计时。
+pub(crate) fn dialog_visibility(
+    visual: &Rc<RefCell<DialogVisualState>>,
+    open: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> (bool, bool, u64) {
+    let (visible, closing, generation, start_close) = {
+        let mut state = visual.borrow_mut();
+        let mut start_close = false;
+        if open {
+            if !state.visible || state.closing {
+                state.visible = true;
+                state.closing = false;
+                state.generation = state.generation.wrapping_add(1);
+            }
+        } else if state.visible && !state.closing {
+            state.closing = true;
+            state.generation = state.generation.wrapping_add(1);
+            start_close = true;
+        }
+        (state.visible, state.closing, state.generation, start_close)
+    };
+    if start_close {
+        let handle = window.window_handle();
+        let timer_state = visual.clone();
+        cx.spawn(async move |cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(
+                    MotionDuration::Gentle.ms(),
+                ))
+                .await;
+            let finished = {
+                let mut state = timer_state.borrow_mut();
+                if state.generation == generation && state.closing {
+                    state.visible = false;
+                    state.closing = false;
+                    true
+                } else {
+                    false
+                }
+            };
+            if finished {
+                handle
+                    .update(cx, |_, window, _| window.refresh())
+                    .ok();
+            }
+        })
+        .detach();
+    }
+    (visible, closing, generation)
 }
 
 /// Fluent 对话框。
@@ -137,54 +190,8 @@ impl RenderOnce for Dialog {
             )
             .read(cx)
             .clone();
-        let (visible, closing, generation, start_close) = {
-            let mut state = visual.borrow_mut();
-            let mut start_close = false;
-            if self.open {
-                if !state.visible || state.closing {
-                    state.visible = true;
-                    state.closing = false;
-                    state.generation = state.generation.wrapping_add(1);
-                }
-            } else if state.visible && !state.closing {
-                state.closing = true;
-                state.generation = state.generation.wrapping_add(1);
-                start_close = true;
-            }
-            (
-                state.visible,
-                state.closing,
-                state.generation,
-                start_close,
-            )
-        };
-        if start_close {
-            let handle = window.window_handle();
-            let timer_state = visual.clone();
-            cx.spawn(async move |cx| {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(
-                        MotionDuration::Gentle.ms(),
-                    ))
-                    .await;
-                let finished = {
-                    let mut state = timer_state.borrow_mut();
-                    if state.generation == generation && state.closing {
-                        state.visible = false;
-                        state.closing = false;
-                        true
-                    } else {
-                        false
-                    }
-                };
-                if finished {
-                    handle
-                        .update(cx, |_, window, _| window.refresh())
-                        .ok();
-                }
-            })
-            .detach();
-        }
+        let (visible, closing, generation) =
+            dialog_visibility(&visual, self.open, window, cx);
         let radius = theme.radius(Radius::XLarge);
         let fg = theme.colors.neutral_foreground_1;
 

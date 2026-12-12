@@ -14,10 +14,14 @@ use fluent_base::{
 };
 use fluent_tokens::{Curve, Duration as MotionDuration, Radius, TextRole, Theme};
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ClickEvent, FontWeight, IntoElement,
-    ParentElement, RenderOnce, SharedString, Styled, Window, div, point,
-    prelude::FluentBuilder as _, px,
+    Animation, AnimationExt as _, AnyElement, App, BoxShadow, ClickEvent, ElementId, FontWeight,
+    IntoElement, InteractiveElement as _, ParentElement, RenderOnce, SharedString, Styled, Window,
+    div, point, prelude::FluentBuilder as _, px,
 };
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use crate::dialog::{DialogVisualState, dialog_visibility};
 
 type CloseHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -102,8 +106,24 @@ fn text(
 }
 
 impl RenderOnce for AlertDialog {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
+        let visual = window
+            .use_keyed_state(
+                ElementId::Name("fluent-alert-dialog-visual".into()),
+                cx,
+                |_, _| {
+                    Rc::new(RefCell::new(DialogVisualState {
+                        visible: self.open,
+                        closing: false,
+                        generation: 0,
+                    }))
+                },
+            )
+            .read(cx)
+            .clone();
+        let (visible, closing, generation) =
+            dialog_visibility(&visual, self.open, window, cx);
         let radius = theme.radius(Radius::XLarge);
         let fg = theme.colors.neutral_foreground_1;
 
@@ -138,16 +158,21 @@ impl RenderOnce for AlertDialog {
             .size_full()
             .bg(theme.colors.background_overlay.hsla())
             .with_animation(
-                "fluent-alert-dialog-backdrop",
+                ElementId::Name(
+                    format!("fluent-alert-dialog-backdrop-{generation}").into(),
+                ),
                 Animation::new(std::time::Duration::from_millis(
                     MotionDuration::Gentle.ms(),
                 ))
                 .with_easing(fluent_base::easing(Curve::DecelerateMid)),
-                |el, delta| el.opacity(delta),
+                move |el, delta| {
+                    el.opacity(if closing { 1.0 - delta } else { delta })
+                },
             )
             .into_any_element();
 
         let panel = div()
+            .debug_selector(|| "alert-dialog".into())
             .style_with(move |s| {
                 s.background = Some(theme.colors.neutral_background_1.hsla().into());
                 s.corner_radii = corners_refinement(radius);
@@ -176,17 +201,21 @@ impl RenderOnce for AlertDialog {
             .child(content)
             // DialogSurfaceMotion:250ms 淡入(无法缩放,见 README)。
             .with_animation(
-                "fluent-alert-dialog-surface",
+                ElementId::Name(
+                    format!("fluent-alert-dialog-surface-{generation}").into(),
+                ),
                 Animation::new(std::time::Duration::from_millis(
                     MotionDuration::Gentle.ms(),
                 ))
                 .with_easing(fluent_base::easing(Curve::DecelerateMid)),
-                |el, delta| el.opacity(delta),
+                move |el, delta| {
+                    el.opacity(if closing { 1.0 - delta } else { delta })
+                },
             )
             .into_any_element();
 
         BaseAlertDialog::new(cx)
-            .open(self.open)
+            .open(visible)
             .backdrop(backdrop)
             .popup(panel)
             .when_some(self.on_close, |this, handler| {
