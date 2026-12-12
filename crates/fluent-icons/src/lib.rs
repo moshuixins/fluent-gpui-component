@@ -137,6 +137,13 @@ mod tests {
         assert!(icon.asset(999.0, false).is_some());
     }
 
+    #[cfg(feature = "full")]
+    #[test]
+    fn full_set_includes_non_core_icons() {
+        assert!(IconName::names().count() >= 3000);
+        assert!(IconName::Add.asset(20.0, false).is_some());
+    }
+
     #[test]
     fn unknown_icon_is_not_embedded() {
         assert!(IconName::from_name("definitely_not_a_fluent_icon").is_none());
