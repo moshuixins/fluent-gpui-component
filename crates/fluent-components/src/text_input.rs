@@ -409,7 +409,7 @@ pub(crate) fn render_text_input(
 /// 在 `Input` 基础上加搜索图标与清除按钮(值非空时出现),外观/尺寸与
 /// `Input` 一致;最大宽 468px。点击清除按钮会清空 `InputState`。
 ///
-/// 图标用 `⌕` / `×` 字形代替 Fluent 图标集。
+/// 搜索与清除使用 Fluent `Search` / `Dismiss` 图标。
 pub struct SearchBox {
     inner: TextInput,
 }

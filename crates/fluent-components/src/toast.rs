@@ -18,7 +18,7 @@
 //! ```
 //!
 //! 视觉:320px 宽、`NeutralBackground1` 底、1px `NeutralStroke1`、4px 圆角、
-//! shadow8;intent 图标用字形近似;默认 5s 自动消失,悬停时暂停计时、
+//! shadow8;intent 图标使用 Fluent filled 图标;默认 5s 自动消失,悬停时暂停计时、
 //! 离开后按剩余时间继续。toast 以高度动画进出场,栈内其余项随高度变化
 //! 平滑移动(对应 Fluent Toaster 的堆叠动画)。
 

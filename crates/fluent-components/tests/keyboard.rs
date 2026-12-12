@@ -6077,6 +6077,7 @@ fn icons_render_fluent_svg_subset(cx: &mut TestAppContext) {
                     IconName::Subtract,
                     IconName::ArrowRight,
                     IconName::Question,
+                    IconName::Calendar,
                 ];
                 div()
                     .flex()
@@ -6101,10 +6102,10 @@ fn icons_render_fluent_svg_subset(cx: &mut TestAppContext) {
     });
 
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    const SELECTORS: [&str; 16] = [
+    const SELECTORS: [&str; 17] = [
         "icon-0", "icon-1", "icon-2", "icon-3", "icon-4", "icon-5", "icon-6", "icon-7",
         "icon-8", "icon-9", "icon-10", "icon-11", "icon-12", "icon-13", "icon-14",
-        "icon-15",
+        "icon-15", "icon-16",
     ];
     for selector in SELECTORS {
         let bounds = cx

@@ -141,7 +141,7 @@
 | 无 `aria-multiselectable` | Tree 多选 | 根 `role=Tree` 无法标注 multiselectable;每行复选框以 `role=CheckBox` + toggled 暴露 | 否 |
 | 无 HTML `<input type>` 语义 | TextInput email/number/search/tel/url | 仅暴露语义类型与 `TextInputType`;password 使用 gpui-base masked,无浏览器原生键盘/校验 UI | 否 |
 | 无 forced-colors 系统查询 | 全部 | `Theme::high_contrast(Black/White)` 显式切换;阴影透明、半透明装饰改不透明系统色 | 部分(需应用选择主题) |
-| 完整图标集 | 全部组件 | 内置 16 个常用 16px regular/filled Fluent System Icons;其余图标通过各组件 icon 槽注入 | 否(按需扩展) |
+| 完整图标集 | 全部组件 | 内置 17 个常用 16px regular/filled Fluent System Icons;其余图标通过各组件 icon 槽注入 | 否(按需扩展) |
 | gpui `Img` 无 alt | Image | 不暴露 `alt`;可由外层语义容器补充 | 否 |
 | 无 text-justify | Text | `align=justify` 降级为 start | 否 |
 | `flex_wrap` 不收缩父容器 | Gallery 中长行 | gallery 手动分行 | 否 |

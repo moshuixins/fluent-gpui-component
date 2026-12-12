@@ -13,7 +13,7 @@
 //!
 //! 底色按 intent 取 `NeutralBackground3` / `SuccessBackgroundSubtle` /
 //! `WarningBackgroundSubtle` / `DangerBackgroundSubtle`;图标颜色取对应的
-//! status 前景色。gpui 没有图标集,info/success/warning/error 用字形近似。
+//! status 前景色。info/success/warning/error 使用 Fluent filled 图标。
 
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, corners_refinement, gap_refinement, padding_refinement};
 use fluent_tokens::{Radius, TextRole};

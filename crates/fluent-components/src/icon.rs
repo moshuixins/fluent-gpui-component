@@ -30,6 +30,7 @@ pub enum IconName {
     Subtract,
     ArrowRight,
     Question,
+    Calendar,
 }
 
 impl IconName {
@@ -107,6 +108,10 @@ impl IconName {
                 include_bytes!("../assets/icons/question_16_regular.svg")
             }
             (IconName::Question, true) => include_bytes!("../assets/icons/question_16_filled.svg"),
+            (IconName::Calendar, false) => {
+                include_bytes!("../assets/icons/calendar_16_regular.svg")
+            }
+            (IconName::Calendar, true) => include_bytes!("../assets/icons/calendar_16_filled.svg"),
         }
     }
 }

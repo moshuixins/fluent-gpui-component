@@ -7,7 +7,7 @@
 //! Fluent 视觉:
 //!
 //! - 行高 medium 32 / small 28,深度每级缩进 16px;
-//! - 文件夹左侧 16px 展开箭头(▸/▾),可选 glyph 图标;
+//! - 文件夹左侧 16px Chevron 展开箭头,可选图标槽;
 //! - 选中 `NeutralBackground1Selected`,hover `NeutralBackground1Hover`,
 //!   树获得焦点时选中行有 2px 内嵌焦点环;
 //! - 树本身是一个 Tab 停靠点。
@@ -85,7 +85,7 @@ pub enum TreeSelectionMode {
     Multi,
 }
 
-/// 树节点。`icon` 是字形文本(gpui 没有图标集)。
+/// 树节点。`icon` 是任意图标槽。
 pub struct TreeNode {
     id: SharedString,
     label: SharedString,
@@ -107,7 +107,7 @@ impl TreeNode {
         }
     }
 
-    /// 节点前的字形图标(例如 `"▤"` / `"⌘"`)。
+    /// 节点前的图标(例如 Fluent `Icon` 或任意元素)。
     pub fn icon(mut self, icon: impl Into<SharedString>) -> Self {
         self.icon = Some(icon.into());
         self

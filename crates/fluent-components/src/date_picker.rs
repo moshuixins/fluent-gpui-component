@@ -16,7 +16,7 @@
 //! | `on_select_date` / `on_open_change` / `on_validation_result` | 回调 |
 //!
 //! 外观复刻 Fluent Input:1px `NeutralStroke1` 四边 + 更深的 1px 底边,
-//! 聚焦时底边变 2px 品牌色(宽度用 spring 从中间展开);右侧日历字形。
+//! 聚焦时底边变 2px 品牌色(宽度用 spring 从中间展开);右侧 Calendar 图标。
 //! 弹层复用本库 [`Popover`] + [`Calendar`],默认宽度 240。
 //!
 //! 文本模式在 Enter 时提交,失焦时只做校验(required / invalid / out-of-bounds)。
@@ -36,6 +36,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::calendar::{Calendar, CalendarDate, CalendarStrings, DayOfWeek, FirstWeekOfYear};
+use crate::icon::{Icon, IconName};
 use crate::input_appearance::{self, InputAppearance};
 use crate::popover::Popover;
 
@@ -789,7 +790,15 @@ impl RenderOnce for DatePicker {
                     }
                     .hsla(),
                 )
-                .child("▦"),
+                .child(
+                    Icon::new(IconName::Calendar)
+                        .size(16.0)
+                        .color(if self.disabled {
+                            colors.neutral_foreground_disabled
+                        } else {
+                            colors.neutral_foreground_2
+                        }),
+                ),
         );
 
         if !self.disabled {

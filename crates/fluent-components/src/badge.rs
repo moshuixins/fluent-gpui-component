@@ -488,9 +488,10 @@ impl PresenceSize {
 
 /// 在线状态徽标。Fluent 的 `PresenceBadge`。
 ///
-/// Fluent 用一套专用的状态图标(实心圆 + 白色镂空符号);没有图标集,这里用
-/// 圆 + 文字字形近似:available ✓、away ◔、busy/dnd −、out-of-office →、
-/// unknown ?、offline 空。外圈用 1px Background1 形成"描边环"。
+/// Fluent 用一套专用的状态图标(实心圆 + 白色镂空符号);这里用
+/// 圆 + Fluent SVG 图标组合:available checkmark、away clock、busy/dnd subtract、
+/// out-of-office arrow、unknown question、offline 空。外圈用 1px Background1
+/// 形成"描边环"。
 #[derive(IntoElement)]
 pub struct PresenceBadge {
     status: PresenceStatus,

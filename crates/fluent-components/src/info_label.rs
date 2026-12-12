@@ -4,7 +4,7 @@
 //! 图标尺寸 16px,颜色 `colorNeutralForeground3`,hover 转 `Foreground1`;
 //! 浮层复用本库的 `Popover`(4px 圆角、shadow16、12/16/20 内边距)。
 //!
-//! 说明:gpui 没有图标集,用 `ⓘ` 字形代替 InfoButton 图标。触发器是一个
+//! 说明:使用内置 Fluent `Info` 图标作为 InfoButton。触发器是一个
 //! 可聚焦按钮(`role=button`、`aria-expanded`):鼠标点击,或聚焦后按
 //! Enter/Space 开合;Esc 关闭并把焦点还给按钮。
 

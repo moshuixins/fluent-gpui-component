@@ -339,7 +339,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `TextInput` / `Textarea` | 水平 padding 改为 8 / 12 / 18;invalid 用 `colorPaletteRedBorder2`;聚焦底边永远 2px `colorCompoundBrandStroke`(invalid 时也一样);Textarea min/maxHeight 40/52/64 与 200/260/320;新增 `appearance`(outline / underline / filled-darker / filled-lighter)、`contentBefore`/`contentAfter`(有内容时 root padding 6/10/12 + 编辑器补 2/2/6)与 `input_type` text/email/password/number/search/tel/url(password 使用 gpui-base masked 字符遮蔽),hover 底边/描边用对应 token |
 | `NumberInput` | SpinButton 几何:左侧 8/10、右侧 24px 步进列、按钮半高;按钮文字 `Foreground3` + hover/pressed 色;聚焦底边同样加粗;`appearance` 同上(无 Textarea 的 underline 限制,SpinButton 官方支持 underline) |
 | `Divider` | 内容两侧 12px;线色/内容前景色按 appearance 取;新增 `alignContent`(start/end 侧线限制 8px);纵向 inset 改为上下 12px;纵向带内容 minHeight 84 |
-| `Icon` | `IconName`(checkmark / dismiss / chevron ×4 / more / search / info / warning / errorCircle / checkmarkCircle / clock / subtract / arrowRight / question)、`size`、`filled`、`color` / `hsla`;内置 Fluent System Icons 16px SVG,用 `text_color` 着色;装饰性图标不单独进 Tab 序 |
+| `Icon` | `IconName`(checkmark / dismiss / chevron ×4 / more / search / info / warning / errorCircle / checkmarkCircle / clock / subtract / arrowRight / question / calendar)、`size`、`filled`、`color` / `hsla`;内置 Fluent System Icons 16px SVG,用 `text_color` 着色;装饰性图标不单独进 Tab 序 |
 | `Progress` | API 改为 `value` / `max` / `thickness` / `shape` / `color`;轨道 `NeutralBackground6`、填充 `CompoundBrandBackground`、状态色用 palette;indeterminate 3s 滑动 |
 | `Spinner` | 尺寸补 `extra-tiny`;16..44 八档;线宽 2/3/4;标签字阶随尺寸;`labelPosition` 补 `above`;1.5s 整环旋转 + 弧长 30°..255° 往返 |
 | `Skeleton` | API 改为 `animation` / `appearance` / `shape` / `size`;用 `NeutralStencil1/2`;wave 3s、pulse 1s |
@@ -467,7 +467,7 @@ gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Tea
 
 ### 已知限制
 
-- **图标为内置子集。** 内置 16 个常用 Fluent System Icons(16px
+- **图标为内置子集。** 内置 17 个常用 Fluent System Icons(16px
   regular/filled,覆盖 checkmark、dismiss、chevron、more、search、status 等);
   完整图标集由调用方通过各组件的 icon 槽注入。
 - **gpui 没有 CSS transition/transform。** 颜色/位移过渡用 `with_spring` 近似
