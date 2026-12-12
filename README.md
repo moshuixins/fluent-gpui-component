@@ -440,9 +440,9 @@ Checkbox::new("y").label("同意").label_position(LabelPosition::Before)
 
 本项目自身采用 MIT OR Apache-2.0。
 
-图标子集来自 [microsoft/fluentui-system-icons](https://github.com/microsoft/fluentui-system-icons)(MIT),
-固定到 commit `e4d15eae757a9b04c9b22186c0b1806f7a7134cc`;文件与许可见
-`crates/fluent-components/assets/icons/NOTICE`。
+图标来自 [microsoft/fluentui-system-icons](https://github.com/microsoft/fluentui-system-icons)(MIT),
+经 npm 包 `@fluentui/svg-icons@1.1.348` 固定版本;完整资源与许可见
+`crates/fluent-icons/assets/NOTICE`。
 
 ## 运行
 
