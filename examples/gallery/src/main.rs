@@ -26,7 +26,7 @@ use fluent_components::{
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
     LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
     MessageBarIntent, MessageBarLayout,
-    MenuGrid, MenuGridGroup, MenuGridItem, Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow,
+    MenuGrid, MenuGridGroup, MenuGridItem, Nav, NavCategory, NavDrawer, NavDrawerSize, NavItem, NumberInput, OtpInput, Overflow,
     OverflowAxis, OverflowDirection, OverflowItem,
     Persona, Popover, Rating,
     RatingColor,
@@ -63,6 +63,7 @@ struct Gallery {
     slider_value: f32,
     toaster: Entity<ToastHost>,
     drawer_open: bool,
+    nav_drawer_open: bool,
     /// 三个输入框组件(Entity:它们要随焦点自行重绘)。
     text_inputs: Vec<Entity<TextInput>>,
     textarea_field: Entity<Textarea>,
@@ -1591,12 +1592,43 @@ impl Render for Gallery {
                 }
             });
 
+        let nav_drawer = NavDrawer::new("nav-drawer-demo")
+            .open(self.nav_drawer_open)
+            .size(NavDrawerSize::Small)
+            .aria_label("Gallery navigation")
+            .on_open_change({
+                let entity = cx.entity();
+                move |open, _, cx| {
+                    entity.update(cx, |this, cx| {
+                        this.nav_drawer_open = open;
+                        cx.notify();
+                    });
+                }
+            })
+            .child(
+                div().size_full().child(
+                    Nav::new("nav-drawer-demo-nav")
+                        .default_selected_value("home")
+                        .section("Workspace")
+                        .item(NavItem::new("home", "Home").icon(div().child("⌂")))
+                        .item(
+                            NavItem::new("inbox", "Inbox")
+                                .icon(div().child("✉"))
+                                .badge(CounterBadge::new(5)),
+                        )
+                        .divider()
+                        .item(NavItem::new("settings", "Settings").icon(div().child("⚙")))
+                        .on_select(|_, _, _| {}),
+                ),
+            );
+
         // Toast 宿主放在滚动容器外,否则滚动后 toast 会跟着内容跑出窗口。
         div()
             .size_full()
             .relative()
             .child(scroll)
             .child(drawer)
+            .child(nav_drawer)
             .child(self.toaster.clone())
     }
 }
@@ -1676,6 +1708,7 @@ fn main() {
                     slider_value: 40.0,
                     toaster,
                     drawer_open: false,
+                    nav_drawer_open: false,
                     text_inputs,
                     textarea_field,
                     number_field,
@@ -1906,12 +1939,23 @@ impl Gallery {
         let toaster_success = self.toaster.clone();
         let toaster_error = self.toaster.clone();
         let entity_drawer = cx.entity();
+        let entity_nav_drawer = cx.entity();
         let toast_buttons = row(vec![
             Button::new("open-drawer")
                 .label("Open drawer")
                 .on_click(move |_, _, cx| {
                     entity_drawer.update(cx, |this, cx| {
                         this.drawer_open = true;
+                        cx.notify();
+                    });
+                })
+                .into_any_element(),
+            Button::new("open-nav-drawer")
+                .label("Open nav drawer")
+                .subtle()
+                .on_click(move |_, _, cx| {
+                    entity_nav_drawer.update(cx, |this, cx| {
+                        this.nav_drawer_open = true;
                         cx.notify();
                     });
                 })

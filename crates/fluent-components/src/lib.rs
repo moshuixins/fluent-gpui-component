@@ -32,6 +32,7 @@ pub mod menu;
 pub mod menu_grid;
 pub mod message_bar;
 pub mod nav;
+pub mod nav_drawer;
 pub mod number_input;
 pub mod otp_input;
 pub mod overflow;
@@ -117,6 +118,7 @@ pub use list::{List, ListGroup, ListItem, ListSelectionMode};
 pub use menu::{Menu, MenuItem};
 pub use menu_grid::{MenuGrid, MenuGridCell, MenuGridGroup, MenuGridItem, MenuGridRow};
 pub use nav::{Nav, NavCategory, NavItem};
+pub use nav_drawer::{NavDrawer, NavDrawerSize};
 pub use message_bar::{MessageBar, MessageBarIntent, MessageBarLayout, MessageBarShape};
 pub use number_input::NumberInput;
 /// Fluent 的 `SpinButton` 即本库的 [`NumberInput`](crate::NumberInput)。

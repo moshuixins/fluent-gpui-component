@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 108 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 109 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -58,9 +58,9 @@
 
 | 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
 |---|---|---|---|---|---|
-| `Calendar` | ✅ | value/default、displayed/defaultDisplayed、view day/month/year、layout legacy/auto/sideBySide/overlay、dateRangeType、min/max、restricted、workWeekDays、firstDayOfWeek/FirstWeekOfYear、weekNumbers、sixWeeks、today、goToToday、closeButton、highlight*、allFocusable、strings、formatters(formatDay/formatMonth/formatYear/formatMonthDayYear/formatMonthYear) | 220px 面板、28px 日格、40px 月/年格;月份/年份按 min/max 禁用并 aria-disabled;HC 主题适配 | 日/月/年 roving focus、Home/End/PageUp/Down、跨月翻页、side-by-side 分隔线、overlay header 切换、Auto 440px 响应式;goToToday 在已显示今天月份时禁用,点击只导航不改选中 | 无 |
-| `DatePicker` | ✅ | value/default、open/default、placeholder、disabled、invalid、size、appearance、underlined/borderless、width、min/max/restricted、today、initialPickerDate、firstDay/FirstWeek、weekNumbers、goToToday、closeButton、isMonthPickerVisible、allFocusable、strings、allowTextInput、format/parse、required、inlinePopup、openOnClick、disableAutoFocus、positioning、calendarProps、textField | Fluent Input 外观 + 焦点底边;popup surface 0 padding、shadow16 | 输入提交/失焦校验、Popover 退场淡出、inline 面板 | `mountNode` 无 DOM portal 概念,不暴露 |
-| `TimePicker` | ✅ | value/default、open/default、start/endHour、increment、hourCycle、showSeconds、freeform、clearable、format/parse、onTimeChange/onValidation | 复用 Combobox 输入与下拉;时间文本按 12/24h | Down/Up/Enter、自由输入、越界校验 | `dateAnchor` 无意义(仅时间类型);回调只给 `Option<TimeOfDay>` |
+| `Calendar` | ✅ | value/default、displayed/defaultDisplayed、view day/month/year、layout legacy/auto/sideBySide/overlay、dateRangeType、min/max、restricted、workWeekDays、firstDayOfWeek/FirstWeekOfYear、weekNumbers、sixWeeks、today、goToToday、closeButton、highlight*、allFocusable、strings、formatters(formatDay/formatMonth/formatYear/formatMonthDayYear/formatMonthYear) | 220px 面板、28px 日格、40px 月/年格;月份/年份按 min/max 禁用并 aria-disabled;HC 主题适配 | 日/月/年 roving focus、Home/End/PageUp/Down、跨月翻页、side-by-side 分隔线、overlay header 切换、Auto 440px 响应式;goToToday 在已显示今天月份时禁用,点击只导航不改选中 | `CalendarStrings` 少量读屏格式字段未覆盖(见分类表) |
+| `DatePicker` | ✅ | value/default、open/default、placeholder、disabled、invalid、size、appearance、underlined/borderless、width、min/max/restricted、today、initialPickerDate、firstDay/FirstWeek、weekNumbers、goToToday、closeButton、isMonthPickerVisible、allFocusable、strings、allowTextInput、format/parse、required、inlinePopup、openOnClick、disableAutoFocus、positioning、calendarProps、textField | Fluent Input 外观 + 焦点底边;popup surface 0 padding、shadow16 | 输入提交/失焦校验、Popover 退场淡出、inline 面板 | `mountNode` 无 DOM portal 概念,不暴露;`CalendarStrings` 少量读屏格式字段未覆盖(见分类表) |
+| `TimePicker` | ✅ | value/default、open/default、start/endHour、increment、hourCycle、showSeconds、freeform、clearable、format/parse、onTimeChange/onValidation | 复用 Combobox 输入与下拉;时间文本按 12/24h | Down/Up/Enter、自由输入、越界校验 | `dateAnchor` 不适用(仅时间模型);回调只给 `Option<TimeOfDay>` |
 
 ## 选择与数据
 
@@ -81,7 +81,8 @@
 | `Tabs` | ✅ | vertical、size、appearance 四档、selected/default、onChange | 指示条 3px compound、胶囊/下划线 | 方向键、300ms spring 指示条 | 无内容面板过渡 |
 | `Breadcrumb` | ✅ | items、size、divider、maxItems、overflowAriaLabel、icon/href/current/disabled/onClick | Fluent 字号/间距、hover 下划线;`…` 省略按钮 24px | Tab/Enter;容器宽度不足或超过 maxItems 时保留首项 + 末尾项,中间项进入 Popover 菜单,宽度恢复自动展开 | 无 |
 | `Accordion` | ✅ | collapsible、multiple、openItems/default、onToggle、appearance、size、iconPosition | Fluent 面板、32/44/56 | 键盘切换;展开/收起先测量内容高度,再以 200ms 高度+透明度过渡并裁剪,收起结束才卸载 | 无 |
-| `Nav` | ✅ | selected/default、item icon/badge/disabled/href、category 展开、section/divider、maxItems、collapseWidth、narrowMaxItems | 选中 3px 品牌条、semibold;More 行为导航项样式 | 点击/键盘;超出 maxItems 或宽度低于 collapseWidth 时根级条目收进 More Popover 菜单(含分类/分组/分隔线),宽度恢复自动展开 | 无 NavDrawer |
+| `Nav` | ✅ | selected/default、item icon/badge/disabled/href、category 展开、section/divider、maxItems、collapseWidth、narrowMaxItems | 选中 3px 品牌条、semibold;More 行为导航项样式 | 点击/键盘;超出 maxItems 或宽度低于 collapseWidth 时根级条目收进 More Popover 菜单(含分类/分组/分隔线),宽度恢复自动展开 | 无 |
+| `NavDrawer` | ✅ | open、position start/end/bottom、size 默认 260·small 320·medium 592·large 940·full、ariaLabel、children、onOpenChange | 复用 Drawer 面板:无标题栏/关闭按钮/分隔线,内容 padding 0;shadow64 | 焦点陷阱、Esc/遮罩关闭;400ms 滑入,关闭时滑出 + 遮罩淡出后卸载;Nav 内容与面板贴边 | 滑动用 inset 模拟 transform;`tabbable` 未暴露(见分类表) |
 | `Toolbar` | ✅ | vertical、disabled、size small/medium/large、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、4px 间距;padding small 0/4、medium 4/8、large 4/20(对应 Fluent Toolbar) | 方向键循环焦点 | 子项使用通用 Button |
 | `Menu` | ✅ | 普通项、checkbox/radio/switch、link、groupHeader、separator、icon/secondary/subText、submenu、hoverDelay(默认 500ms)、openOnHover(子菜单默认 true) | 4px 面板、138–300、shadow16 | 键盘 roving、子菜单右侧 Popover;悬停 500ms 自动展开、离开 500ms 收回(父项与面板共同判定),点击可切换 | 无 |
 | `MenuGrid` | ✅ | circular、item icon/subText/subActions/submenu/onClick、group + header、row/cell/span | role=menu、组头 32px;非对称网格按 cell span 分配行宽 | 方向键跨行/跨格、Home/End/首字母/Enter;组头跳过 | 无 |
@@ -146,11 +147,53 @@
 | `flex_wrap` 不收缩父容器 | Gallery 中长行 | gallery 手动分行 | 否 |
 | 系统标题栏由 DWM 着色 | Gallery | 无 `TitlebarOptions` 外观字段 | 否 |
 
-## 已知行为差异汇总(非平台限制)
+## 剩余差异分类(2026-12-12 复核)
 
-| 组件 | 差异 | 后续 |
-|---|---|---|
-| `Carousel` | 无 announcement | 平台限制:gpui 无 aria-live,无法实现读屏播报 |
-| `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
-| `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |
-| `Popover` | 非受控退场已支持淡出,但无位移;关闭期间无 inert | 平台限制 |
+分类口径:
+
+- **可实现**:参数/行为/视觉在 gpui 中可以做,只是尚未实现或需要改 API。
+- **gpui 平台限制**:缺少 transform、portal、inert、aria-live、text-justify、
+  图标集、Img alt 等平台能力,只能近似或明确不暴露。
+- **API 模型不适用**:Fluent 参数依赖 DOM 或日期时间模型,本库对应模型不存在,
+  不属于遗漏。
+
+### 平台限制 / 模型不适用(不再逐个实现)
+
+| 组件 | 差异项 | 分类 | 结论 |
+|---|---|---|---|
+| `Popover` | 10px 位移入场/退场、关闭期间 inert | gpui 平台限制 | 无 transform/inert;退场以 250ms 淡出实现,内容仍可聚焦 |
+| `Dialog` / `AlertDialog` | 0.85→1 缩放 | gpui 平台限制 | 无 transform;以 250ms 淡入淡出等价 |
+| `Drawer` / `NavDrawer` | 沿停靠侧的真实 translate 滑动 | gpui 平台限制 | 用 inset 偏移逐帧模拟,视觉与 400ms 曲线一致 |
+| `Tooltip` | 受控 visible/onVisibleChange、显式 positioning、hideDelay | gpui 平台限制 | gpui tooltip 管线只提供 hover 驱动与固定定位 |
+| `Carousel` | 不可见页 inert、announcement(aria-live) | gpui 平台限制 | 无 inert/aria-live;页码 tablist 提供可访问跳转 |
+| `AvatarGroup` | pie 3 槽位右侧子项按扇形缩放 | gpui 平台限制 | 无 transform;以完整子元素扇区裁剪替代 |
+| `Text` | `align=justify` | gpui 平台限制 | 无 text-justify,降级为 start |
+| `Image` | `alt` | gpui 平台限制 | `Img` 无 alt 参数;由外层语义容器补充 |
+| `CardHeader` | `min-content 1fr min-content` grid | gpui 平台限制 | `GridTemplate` 只支持等宽 repeat;三列 flex 视觉等价 |
+| `Tree` | 根节点 `aria-multiselectable` | gpui 平台限制 | 无该 aria 属性;每行 CheckBox + toggled 暴露 |
+| `TextInput` / `SearchBox` | 浏览器原生 input type 语义/校验 UI | gpui 平台限制 | 仅暴露 `TextInputType`;password 走 gpui-base masked |
+| `Progress` / `Skeleton` / `Spinner` | 渐变/扫光/SVG 弧 | gpui 平台限制 | canvas + 渐变近似,视觉等价 |
+| 多个组件 | Fluent 图标集(✓、⌄、ⓘ、状态图标等) | gpui 平台限制 | 项目无图标集;统一用文字字形近似 |
+| `DatePicker` | `mountNode` | gpui 平台限制 | 无 DOM portal;Popover 本身是独立 popup 窗口 |
+| `TimePicker` | `dateAnchor` | API 模型不适用 | 本库 TimePicker 仅有时间模型,无日期可锚定 |
+| `OtpInput` | 与 Fluent 参数一一对应 | API 模型不适用 | Fluent v9 无 OtpInput,按输入框规则自定 |
+| `Select` | 原生 `<select>` | API 模型不适用 | gpui 无原生 select;自绘 Listbox 并保持同源外观 |
+| `TagPicker` | React 专有 `TagPickerCell` 等槽类型 | API 模型不适用 | 以 builder(`group_header`/`group`/`menu`)表达同一组合 |
+| `Tabs` | 内容面板切换过渡 | API 模型不适用 | 本库 `Tabs` 对应 Fluent `TabList`;面板由调用方渲染,`TabPanel` 不在组件内 |
+| `RangeSlider` | 重叠拇指的严格 z-order | gpui 平台限制 | 以渲染顺序近似;命中按最近拇指 |
+| 全部 | forced-colors 系统查询 | gpui 平台限制 | 通过显式 `Theme::high_contrast` 切换,不能自动侦测系统主题 |
+| Gallery | `flex_wrap` 不收缩父容器 | gpui 平台限制 | 仅影响 gallery 示例布局,组件内部不依赖 |
+| Gallery | 系统标题栏 DWM 着色 | gpui 平台限制 | 无 `TitlebarOptions` 外观字段 |
+
+### 可实现(尚未实现,按优先级排列)
+
+| 组件 | 差异项 | 分类 | 建议 |
+|---|---|---|---|
+| `Nav` / `NavDrawer` | `tabbable`(默认 false 的 roving tabindex)与上下方向键 | 可实现 | 当前所有项都在 Tab 序;后续在 Nav 收集句柄做 Up/Down/Left/Right 与单一 tab stop,NavDrawer 透传 `tabbable` |
+| `Toolbar` | 专用 ToolbarButton/ToolbarToggleButton/ToolbarRadioButton 变体 | 可实现 | 在 Toolbar 内提供按钮构造器,复用 Button 的 appearance |
+| `Calendar` / `DatePicker` | `CalendarStrings` 未覆盖 `weekNumberFormatString` / `selectedDateFormatString` / `todayDateFormatString` / `monthPickerHeaderAriaLabel` / `yearPickerHeaderAriaLabel` / `dayMarkedAriaLabel` | 可实现 | 补齐字段并接到周数格、日期格与月/年头部按钮的 aria-label;当前用日期文本充当标签 |
+| `TimePicker` | `onTimeChange` 仅返回 `TimeOfDay` | 可实现(需扩展模型) | 若要携带锚定日期,给 TimeOfDay 增加可选 date 字段或返回结构体 |
+
+> 上表「可实现」项不涉及平台能力缺失,均属于增量 API,不影响现有对齐。
+> 本轮已消除 NavDrawer(新增组件与集成测试);`dateAnchor` 因仅有时间模型
+> 列为「API 模型不适用」。其余差异均已归入平台限制或模型不适用。

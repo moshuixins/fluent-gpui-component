@@ -21,7 +21,7 @@ use fluent_components::{
     Checked, Combobox, Dialog, Drawer, DrawerPosition, FluentTooltip, TooltipAppearance,
     TooltipExt, TooltipOptions,
     Dropdown,
-    DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
+    DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavDrawer, NavDrawerSize, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarView, Carousel, CarouselGroupSize, DatePickerAlign,
     DatePickerPosition,
     DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
@@ -6521,5 +6521,140 @@ fn overflow_custom_grouped_menu_receives_groups(cx: &mut TestAppContext) {
                 && *count > 0
         }),
         "Views group carries its label and hidden items: {groups:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// NavDrawer:Drawer 容器 + Nav 内容
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn nav_drawer_renders_nav_with_drawer_behavior(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct DrawerHarness {
+        open: bool,
+        size: Option<NavDrawerSize>,
+        closes: Rc<RefCell<Vec<bool>>>,
+        entity: Rc<RefCell<Option<gpui::Entity<DrawerHarness>>>>,
+    }
+    impl Render for DrawerHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            let closes = self.closes.clone();
+            let mut drawer = NavDrawer::new("nav-drawer-test").open(self.open);
+            if let Some(size) = self.size {
+                drawer = drawer.size(size);
+            }
+            div().size_full().child(
+                drawer
+                    .aria_label("Navigation")
+                    .on_open_change(move |open, _, _| closes.borrow_mut().push(open))
+                    .child(
+                        Nav::new("nav-drawer-nav")
+                            .item(NavItem::new("home", "Home"))
+                            .item(NavItem::new("inbox", "Inbox")),
+                    ),
+            )
+        }
+    }
+    let closes = Rc::new(RefCell::new(Vec::new()));
+    let closes_for_view = closes.clone();
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| DrawerHarness {
+            open: true,
+            size: None,
+            closes: closes_for_view,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    let pump = |cx: &mut VisualTestContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(16));
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    };
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // Drawer 的滑入为 400ms(MotionDuration::Slower),抽 30 帧(约 480ms)让面板落位。
+    for _ in 0..30 {
+        pump(cx);
+    }
+    let panel = cx.debug_bounds("drawer-panel").expect("drawer panel");
+    assert!(
+        (panel.size.width.as_f32() - 260.0).abs() < 0.75,
+        "NavDrawer defaults to 260px"
+    );
+    assert!(
+        panel.origin.x.as_f32().abs() < 1.0,
+        "NavDrawer defaults to the start edge"
+    );
+    let nav = cx.debug_bounds("nav").expect("navigation content");
+    assert!(
+        (nav.origin.x.as_f32() - panel.origin.x.as_f32()).abs() < 1.0,
+        "Nav content is flush with the drawer surface"
+    );
+    assert!(cx.debug_bounds("nav-entry-0").is_some());
+
+    cx.simulate_click(gpui::point(px(700.0), px(300.0)), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*closes.borrow(), &[false], "scrim click requests close");
+
+    let harness = entity_cell.borrow().clone().expect("drawer harness");
+    harness.update(cx, |this, cx| {
+        this.size = Some(NavDrawerSize::Small);
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let panel = cx.debug_bounds("drawer-panel").expect("drawer panel");
+    assert!(
+        (panel.size.width.as_f32() - 320.0).abs() < 0.75,
+        "explicit small NavDrawer is 320px"
+    );
+
+    harness.update(cx, |this, cx| {
+        this.size = Some(NavDrawerSize::Medium);
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let panel = cx.debug_bounds("drawer-panel").expect("drawer panel");
+    assert!(
+        (panel.size.width.as_f32() - 592.0).abs() < 0.75,
+        "medium NavDrawer is 592px"
+    );
+
+    harness.update(cx, |this, cx| {
+        this.size = Some(NavDrawerSize::Full);
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let panel = cx.debug_bounds("drawer-panel").expect("drawer panel");
+    let viewport_width = cx.update(|window, _| window.viewport_size().width.as_f32());
+    assert!(
+        (panel.size.width.as_f32() - viewport_width).abs() < 0.75,
+        "full NavDrawer spans the viewport"
+    );
+
+    harness.update(cx, |this, cx| {
+        this.open = false;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("drawer-panel").is_some(),
+        "NavDrawer keeps the drawer mounted during slide-out"
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("drawer-panel").is_none(),
+        "NavDrawer unmounts after slide-out"
     );
 }

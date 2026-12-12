@@ -78,8 +78,12 @@ pub struct Drawer {
     position: DrawerPosition,
     size: DrawerSize,
     title: Option<SharedString>,
+    aria_label: Option<SharedString>,
     separator: bool,
     closable: bool,
+    show_header: bool,
+    width_override: Option<f32>,
+    content_padding: f32,
     children: Vec<AnyElement>,
     footer: Vec<AnyElement>,
     on_open_change: Option<OpenChangeHandler>,
@@ -93,8 +97,12 @@ impl Drawer {
             position: DrawerPosition::Start,
             size: DrawerSize::Medium,
             title: None,
+            aria_label: None,
             separator: true,
             closable: true,
+            show_header: true,
+            width_override: None,
+            content_padding: 24.0,
             children: Vec::new(),
             footer: Vec::new(),
             on_open_change: None,
@@ -118,6 +126,30 @@ impl Drawer {
 
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
+        self
+    }
+
+    /// 无标题时的面板读屏名称。
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
+        self
+    }
+
+    /// 是否渲染头部(标题 + 关闭按钮)。NavDrawer 等内容自带头部时关闭。
+    pub fn show_header(mut self, show_header: bool) -> Self {
+        self.show_header = show_header;
+        self
+    }
+
+    /// 覆盖尺寸档位的面板宽度(px)。
+    pub fn width(mut self, width: f32) -> Self {
+        self.width_override = Some(width.max(0.0));
+        self
+    }
+
+    /// 主体内边距,默认 24。
+    pub fn content_padding(mut self, padding: f32) -> Self {
+        self.content_padding = padding.max(0.0);
         self
     }
 
@@ -240,8 +272,9 @@ impl RenderOnce for Drawer {
             })
         };
 
-        let width = self.size.px();
+        let width = self.width_override.or_else(|| self.size.px());
         let position = self.position;
+        let content_padding = self.content_padding;
         // Full 尺寸没有固定宽/高,用视口尺寸作为滑入/滑出距离。
         let viewport = window.viewport_size();
         let travel = match position {
@@ -272,7 +305,10 @@ impl RenderOnce for Drawer {
             .id(ElementId::Name(format!("{id}-drawer-panel").into()))
             .debug_selector(|| "drawer-panel".into())
             .role(Role::Dialog)
-            .when_some(self.title.clone(), |this, title| this.aria_label(title))
+            .when_some(
+                self.title.clone().or(self.aria_label.clone()),
+                |this, label| this.aria_label(label),
+            )
             .occlude()
             .absolute()
             .flex()
@@ -370,7 +406,9 @@ impl RenderOnce for Drawer {
                     .on_click(move |_, window, cx| close(window, cx)),
             );
         }
-        panel = panel.child(header);
+        if self.show_header {
+            panel = panel.child(header);
+        }
 
         // 主体
         let mut body = div()
@@ -379,7 +417,7 @@ impl RenderOnce for Drawer {
             .flex()
             .flex_col()
             .style_with(move |s| {
-                s.padding = padding_refinement(24.0, 24.0);
+                s.padding = padding_refinement(content_padding, content_padding);
                 s.gap = gap_refinement(12.0, 0.0);
                 s.overflow.y = Some(gpui::Overflow::Scroll);
             });
