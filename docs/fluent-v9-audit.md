@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 90 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 91 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -72,7 +72,7 @@
 | `TagPicker` | ✅ | options、selected/default、selectionMode、appearance、size、open/default、placeholder、disabled、invalid、width、group_header/group、menu | Tag 内嵌输入框、分组标题、Popover | 输入过滤、Down/Up/Enter/Backspace/Esc | 无 `TagPickerCell` 等 React 槽类型;分组通过 builder |
 | `List` | ✅ | items、selectionMode、selected/default、height、onSelectionChange | Fluent 行、选中/hover | 键盘 Up/Down/Home/End/Enter | 固定行高;无可变行高/分组 |
 | `Table` / `DataGrid` | ✅ | columns(初始宽度)、rows、selectionMode、selectAll、sort cycle、size、onSelect/onSort、resizableColumns、onColumnResize、reorderableColumns、onColumnReorder | Fluent 表头/行/选中;列右缘 8px 拖拽带、hover 分隔线 | 键盘 active row、表头排序;拖拽列宽(最小 48px)、拖拽表头按最近中心重排,重排不触发排序 | `DataGrid` 为别名 |
-| `Tree` | ✅ | nodes、size、height、selected、selectionMode single/multi、selectedItems、onSelect/onSelectionChange/onExpand | Fluent 行高 32/28、缩进、箭头;多选行 16px 复选框(选中 compound 填充)、focus ring | Up/Down/Left/Right/Enter、点击展开;多选时点击复选框或 Space 切换,Space 不再展开文件夹 | 无拖拽/重排 |
+| `Tree` | ✅ | nodes、size、height、selected、selectionMode single/multi、selectedItems、onSelect/onSelectionChange/onExpand、draggable、onMove(dragged,target,Before/After/Inside) | Fluent 行高 32/28、缩进、箭头;多选行 16px 复选框;拖拽浮动预览、2px Before/After 线、Inside 描边;focus ring | Up/Down/Left/Right/Enter、点击展开;多选空格切换;拖拽到行纵向 1/4/3/4 区域得到 Before/After,文件夹中部 Inside;禁止拖入自身子树 | 无 |
 
 ## 导航与结构
 
@@ -150,7 +150,6 @@
 | 组件 | 差异 | 后续 |
 |---|---|---|
 | `Carousel` | 无拖拽惯性;无 announcement | 平台限制(无惯性物理/无 aria-live) |
-| `Tree` | 无拖拽/重排 | 需扩展 base state |
 | `List` | 行高固定 | uniform_list 限制 |
 | `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
 | `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |

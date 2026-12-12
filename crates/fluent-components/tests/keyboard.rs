@@ -33,7 +33,7 @@ use fluent_components::{
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
-    Switch, ToastHost, ToastOptions, Tree, TreeNode, TreeSelectionMode,
+    Switch, ToastHost, ToastOptions, Tree, TreeDropPosition, TreeNode, TreeSelectionMode,
 };
 use gpui::{
     App, AppContext, Context, InputEvent, InteractiveElement as _, IntoElement, KeyUpEvent,
@@ -5285,4 +5285,110 @@ fn table_reorders_columns_by_dragging_the_header(cx: &mut TestAppContext) {
         "headers render in the new order"
     );
     assert!(cx.debug_bounds("table-cell-r1-a").is_some());
+}
+
+// ---------------------------------------------------------------------------
+// Tree 拖拽:预览、投放指示与 on_move
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn tree_drags_and_reorders_nodes(cx: &mut TestAppContext) {
+    cx.update(init);
+    let moves = Rc::new(
+        RefCell::new(Vec::<(gpui::SharedString, gpui::SharedString, TreeDropPosition)>::new()),
+    );
+    let moves_for_view = moves.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct DragHarness {
+            moves: Rc<
+                RefCell<
+                    Vec<(gpui::SharedString, gpui::SharedString, TreeDropPosition)>,
+                >,
+            >,
+        }
+        impl Render for DragHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let moves = self.moves.clone();
+                div().size_full().child(
+                    Tree::new("tree-drag")
+                        .height(200.0)
+                        .draggable(true)
+                        .node(
+                            TreeNode::new("src", "src")
+                                .child(TreeNode::new("src/lib.rs", "lib.rs")),
+                        )
+                        .node(TreeNode::new("readme", "README.md"))
+                        .on_move(move |dragged, target, position, _, _| {
+                            moves.borrow_mut().push((
+                                dragged.clone(),
+                                target.clone(),
+                                position,
+                            ));
+                        }),
+                )
+            }
+        }
+        let harness = cx.new(|_| DragHarness {
+            moves: moves_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let readme = cx
+        .debug_bounds("tree-item-readme")
+        .expect("readme row");
+    let src = cx.debug_bounds("tree-item-src").expect("src row");
+    cx.simulate_mouse_down(readme.center(), MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(src.center(), Some(MouseButton::Left), Modifiers::default());
+    cx.simulate_mouse_move(
+        gpui::point(src.center().x, src.center().y + px(1.0)),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("tree-drop-inside").is_some(),
+        "dragging over a folder shows the inside drop indicator"
+    );
+    cx.simulate_mouse_up(src.center(), MouseButton::Left, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        moves.borrow().last().cloned(),
+        Some((
+            gpui::SharedString::from("readme"),
+            gpui::SharedString::from("src"),
+            TreeDropPosition::Inside
+        )),
+        "dropping on a folder reports Inside"
+    );
+
+    let src = cx.debug_bounds("tree-item-src").expect("src row");
+    let readme = cx
+        .debug_bounds("tree-item-readme")
+        .expect("readme row");
+    let readme_top = gpui::point(readme.center().x, readme.origin.y + px(2.0));
+    cx.simulate_mouse_down(src.center(), MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(readme_top, Some(MouseButton::Left), Modifiers::default());
+    cx.simulate_mouse_move(
+        gpui::point(readme_top.x, readme_top.y + px(1.0)),
+        Some(MouseButton::Left),
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("tree-drop-before").is_some(),
+        "the top quarter of a leaf shows the before indicator"
+    );
+    cx.simulate_mouse_up(readme_top, MouseButton::Left, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        moves.borrow().last().cloned(),
+        Some((
+            gpui::SharedString::from("src"),
+            gpui::SharedString::from("readme"),
+            TreeDropPosition::Before
+        )),
+        "dropping near the top reports Before"
+    );
 }

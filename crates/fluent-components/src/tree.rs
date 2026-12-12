@@ -19,6 +19,11 @@
 //! `selectionMode="multiselect"`:每行在展开箭头之后渲染 16px 复选框,
 //! 点击复选框或对当前活动项按 Space 切换该节点的选中状态;多选结果通过
 //! `selected_items`(受控)与 `on_selection_change` 上报。
+//!
+//! `draggable(true)` 启用行拖拽:拖动时显示浮动预览,悬停到另一行时按指针
+//! 在行内的纵向位置给出 Before/After(文件夹中间为 Inside)投放指示;
+//! 释放后通过 `on_move(dragged, target, position)` 通知调用方重排数据。
+//! 拖拽本身不修改节点树。
 
 use fluent_base::{
     ActiveTheme, BaseTree, BaseTreeEvent, BaseTreeItem, BaseTreeState, ColorExt, StyleBuilderExt,
@@ -57,6 +62,15 @@ impl TreeSize {
             TreeSize::Medium => TextRole::Body1,
         }
     }
+}
+
+/// 拖拽投放位置。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TreeDropPosition {
+    Before,
+    After,
+    /// 放进目标文件夹(仅目标为文件夹时)。
+    Inside,
 }
 
 /// 选择模式。对应 Fluent 的 `selectionMode`。
@@ -122,6 +136,55 @@ impl TreeNode {
 type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type ExpandHandler = Rc<dyn Fn(&SharedString, bool, &mut Window, &mut App)>;
 type SelectionChangeHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
+type MoveHandler =
+    Rc<dyn Fn(&SharedString, &SharedString, TreeDropPosition, &mut Window, &mut App)>;
+
+#[derive(Clone)]
+struct TreeDragPayload {
+    id: SharedString,
+    label: SharedString,
+    is_folder: bool,
+}
+
+#[derive(Default)]
+struct TreeDragState {
+    hover: Option<(SharedString, TreeDropPosition)>,
+}
+
+/// 拖拽时跟随指针的浮动预览。
+struct TreeDragPreview {
+    label: SharedString,
+    is_folder: bool,
+}
+
+impl gpui::Render for TreeDragPreview {
+    fn render(&mut self, _window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        let theme = *cx.theme();
+        div()
+            .flex()
+            .items_center()
+            .style_with(move |s| {
+                s.padding = padding_refinement(4.0, 10.0);
+                s.background = Some(theme.colors.neutral_background_1.hsla().into());
+                s.border_widths = fluent_base::border_refinement(1.0);
+                s.border_color = Some(theme.colors.neutral_stroke_2.hsla());
+                s.corner_radii = corners_refinement(4.0);
+                s.text.color = Some(theme.colors.neutral_foreground_1.hsla());
+            })
+            .text_size(px(14.0))
+            .child(if self.is_folder {
+                format!("▸ {}", self.label)
+            } else {
+                self.label.to_string()
+            })
+    }
+}
+
+fn is_descendant(items: &[BaseTreeItem], ancestor: &SharedString, target: &SharedString) -> bool {
+    find_item(items, ancestor)
+        .and_then(|item| item.ancestors(target))
+        .is_some_and(|path| path.iter().any(|ancestor_item| ancestor_item.id == *ancestor))
+}
 
 fn toggle_multi_selection(
     selection: &Rc<RefCell<Vec<SharedString>>>,
@@ -192,6 +255,8 @@ pub struct Tree {
     selected: Option<SharedString>,
     selection_mode: TreeSelectionMode,
     selected_items: Option<Vec<SharedString>>,
+    draggable: bool,
+    on_move: Option<MoveHandler>,
     on_select: Option<SelectHandler>,
     on_selection_change: Option<SelectionChangeHandler>,
     on_expand: Option<ExpandHandler>,
@@ -207,6 +272,8 @@ impl Tree {
             selected: None,
             selection_mode: TreeSelectionMode::Single,
             selected_items: None,
+            draggable: false,
+            on_move: None,
             on_select: None,
             on_selection_change: None,
             on_expand: None,
@@ -265,6 +332,23 @@ impl Tree {
         self
     }
 
+    /// 启用行拖拽(需要同时提供 [`Tree::on_move`])。
+    pub fn draggable(mut self, draggable: bool) -> Self {
+        self.draggable = draggable;
+        self
+    }
+
+    /// 拖拽释放回调:`(被拖节点, 目标节点, Before/After/Inside)`。
+    /// 组件不修改节点树,调用方据此重排/移动数据。
+    pub fn on_move(
+        mut self,
+        handler: impl Fn(&SharedString, &SharedString, TreeDropPosition, &mut Window, &mut App)
+        + 'static,
+    ) -> Self {
+        self.on_move = Some(Rc::new(handler));
+        self
+    }
+
     pub fn on_select(
         mut self,
         handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
@@ -298,6 +382,7 @@ impl RenderOnce for Tree {
         let muted = c.neutral_foreground_3;
         let disabled_fg = c.neutral_foreground_disabled;
         let focus_color = c.stroke_focus_2;
+        let drop_color = c.compound_brand_stroke;
         let radius = theme.radius(fluent_tokens::Radius::Medium);
 
         let icons: Rc<HashMap<SharedString, SharedString>> = {
@@ -401,6 +486,17 @@ impl RenderOnce for Tree {
             *last_selected.borrow_mut() = Some(desired);
         }
 
+        let drag_state = window
+            .use_keyed_state(
+                ElementId::Name(format!("{}-tree-drag-state", self.id).into()),
+                cx,
+                |_, _| Rc::new(RefCell::new(TreeDragState::default())),
+            )
+            .read(cx)
+            .clone();
+        let drag_enabled = self.draggable && self.on_move.is_some();
+        let move_handler = self.on_move.clone();
+        let items_for_drag = items.clone();
         let tree_id = self.id.clone();
         let icons_for_item = icons.clone();
         let focus_for_item = focus.clone();
@@ -418,7 +514,7 @@ impl RenderOnce for Tree {
         let checkbox_disabled_fg = c.neutral_foreground_disabled;
         let checkbox_radius = theme.radius(fluent_tokens::Radius::Small);
         let tree = BaseTree::new(&state)
-            .item(move |_index, entry, entry_state, window, _cx| {
+            .item(move |_index, entry, entry_state, window, cx| {
                 let depth = entry.depth();
                 let is_folder = entry.is_folder();
                 let expanded = entry.is_expanded();
@@ -446,6 +542,7 @@ impl RenderOnce for Tree {
                 let mut row = div()
                     .id(row_id.clone())
                     .debug_selector(move || format!("tree-item-{debug_id}"))
+                    .relative()
                     .flex()
                     .items_center()
                     .style_with(move |s| {
@@ -617,7 +714,129 @@ impl RenderOnce for Tree {
                             .child(icon),
                     );
                 }
-                row = row.child(div().flex_1().truncate().child(label));
+                row = row.child(div().flex_1().truncate().child(label.clone()));
+
+                let drop_position = drag_state
+                    .borrow()
+                    .hover
+                    .as_ref()
+                    .filter(|(target, _)| target == &id)
+                    .map(|(_, position)| *position)
+                    .filter(|_| cx.has_active_drag());
+                if let Some(position) = drop_position {
+                    let indicator = div()
+                        .debug_selector(move || {
+                            match position {
+                                TreeDropPosition::Before => "tree-drop-before".to_string(),
+                                TreeDropPosition::After => "tree-drop-after".to_string(),
+                                TreeDropPosition::Inside => "tree-drop-inside".to_string(),
+                            }
+                        })
+                        .absolute()
+                        .style_with(move |s| match position {
+                            TreeDropPosition::Before => {
+                                s.inset.left = Some(px(0.0).into());
+                                s.inset.right = Some(px(0.0).into());
+                                s.inset.top = Some(px(0.0).into());
+                                s.size.height = Some(px(2.0).into());
+                                s.background = Some(drop_color.hsla().into());
+                            }
+                            TreeDropPosition::After => {
+                                s.inset.left = Some(px(0.0).into());
+                                s.inset.right = Some(px(0.0).into());
+                                s.inset.bottom = Some(px(0.0).into());
+                                s.size.height = Some(px(2.0).into());
+                                s.background = Some(drop_color.hsla().into());
+                            }
+                            TreeDropPosition::Inside => {
+                                s.inset.left = Some(px(0.0).into());
+                                s.inset.right = Some(px(0.0).into());
+                                s.inset.top = Some(px(0.0).into());
+                                s.inset.bottom = Some(px(0.0).into());
+                                s.border_widths = fluent_base::border_refinement(2.0);
+                                s.border_color = Some(drop_color.hsla());
+                            }
+                        });
+                    row = row.child(indicator);
+                }
+
+                if drag_enabled && !disabled {
+                    let payload = TreeDragPayload {
+                        id: id.clone(),
+                        label: label.clone(),
+                        is_folder,
+                    };
+                    row = row.on_drag(payload, move |payload, _, _, cx| {
+                        cx.new(|_| TreeDragPreview {
+                            label: payload.label.clone(),
+                            is_folder: payload.is_folder,
+                        })
+                    });
+                    let drag_for_move = drag_state.clone();
+                    let id_for_move = id.clone();
+                    let items_for_move = items_for_drag.clone();
+                    row = row.on_drag_move::<TreeDragPayload>(
+                        move |event, window, _cx| {
+                            let pointer_y = event.event.position.y.as_f32();
+                            let top = event.bounds.origin.y.as_f32();
+                            let height = event.bounds.size.height.as_f32();
+                            // on_drag_move 会对所有已渲染行触发,只处理指针
+                            // 真正落在此行纵向范围内的那一次。
+                            if height <= 0.0 || pointer_y < top || pointer_y > top + height
+                            {
+                                return;
+                            }
+                            let dragged = event.drag(_cx);
+                            let rel = (pointer_y - top) / height;
+                            let position = if is_folder && (0.25..=0.75).contains(&rel)
+                            {
+                                TreeDropPosition::Inside
+                            } else if rel < 0.5 {
+                                TreeDropPosition::Before
+                            } else {
+                                TreeDropPosition::After
+                            };
+                            let valid = dragged.id != id_for_move
+                                && !is_descendant(
+                                    &items_for_move,
+                                    &dragged.id,
+                                    &id_for_move,
+                                );
+                            let next = valid.then(|| (id_for_move.clone(), position));
+                            let mut state = drag_for_move.borrow_mut();
+                            if state.hover != next {
+                                state.hover = next;
+                                drop(state);
+                                window.refresh();
+                            }
+                        },
+                    );
+                    let drag_for_drop = drag_state.clone();
+                    let id_for_drop = id.clone();
+                    let items_for_drop = items_for_drag.clone();
+                    let move_handler_for_drop = move_handler.clone();
+                    row = row.on_drop::<TreeDragPayload>(
+                        move |payload, window, cx| {
+                            if payload.id == id_for_drop
+                                || is_descendant(
+                                    &items_for_drop,
+                                    &payload.id,
+                                    &id_for_drop,
+                                )
+                            {
+                                return;
+                            }
+                            let hover = drag_for_drop.borrow_mut().hover.take();
+                            if let Some((target, position)) = hover
+                                && target == id_for_drop
+                                && let Some(handler) = move_handler_for_drop.as_ref()
+                            {
+                                handler(&payload.id, &id_for_drop, position, window, cx);
+                            }
+                            window.refresh();
+                        },
+                    );
+                }
                 row.into_any_element()
             })
             .list_style(gpui::StyleRefinement::default().size_full())
