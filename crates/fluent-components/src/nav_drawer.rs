@@ -12,6 +12,7 @@ use gpui::{
 };
 
 use crate::drawer::{Drawer, DrawerPosition};
+use crate::nav::Nav;
 
 /// 显式尺寸。对应 Drawer 的 small 320 / medium 592 / large 940 / full。
 ///
@@ -46,6 +47,8 @@ pub struct NavDrawer {
     position: DrawerPosition,
     size: Option<NavDrawerSize>,
     aria_label: Option<SharedString>,
+    nav: Option<Nav>,
+    tabbable: bool,
     children: Vec<AnyElement>,
     on_open_change: Option<OpenChangeHandler>,
 }
@@ -58,6 +61,8 @@ impl NavDrawer {
             position: DrawerPosition::Start,
             size: None,
             aria_label: None,
+            nav: None,
+            tabbable: false,
             children: Vec::new(),
             on_open_change: None,
         }
@@ -81,6 +86,21 @@ impl NavDrawer {
 
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
+        self
+    }
+
+    /// 设置抽屉内的 [`Nav`]。比 `.child(nav)` 多一层作用:抽屉的
+    /// [`tabbable`](Self::tabbable) 会透传给 Nav(Fluent NavDrawer 的
+    /// `tabbable` 正是由 NavDrawer 传给 Nav)。
+    pub fn nav(mut self, nav: Nav) -> Self {
+        self.nav = Some(nav);
+        self
+    }
+
+    /// 是否让 Nav 中每一项都进入 Tab 序。默认 `false`:单一 Tab 停靠点,
+    /// 用方向键在项之间移动(与 Fluent Nav/NavDrawer 一致)。
+    pub fn tabbable(mut self, tabbable: bool) -> Self {
+        self.tabbable = tabbable;
         self
     }
 
@@ -126,6 +146,10 @@ impl RenderOnce for NavDrawer {
         if let Some(handler) = self.on_open_change {
             drawer = drawer.on_open_change(move |open, window, cx| handler(open, window, cx));
         }
-        drawer.children(self.children).into_any_element()
+        let mut children = self.children;
+        if let Some(nav) = self.nav {
+            children.insert(0, nav.tabbable(self.tabbable).into_any_element());
+        }
+        drawer.children(children).into_any_element()
     }
 }

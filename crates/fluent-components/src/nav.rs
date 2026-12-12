@@ -11,7 +11,9 @@
 //!
 //! 选中项:`NeutralBackground1Selected` 底 + 左侧 3px
 //! `CompoundBrandStroke` 指示条 + semibold;hover/pressed 用对应中性底色。
-//! 每项都是 Tab 可达按钮(Enter/Space 激活),分类头用 `aria-expanded`。
+//! 默认 `tabbable(false)`:整个导航只有一个 Tab 停靠点,Up/Down/Left/Right
+//! 在项之间移动并展开/收起分类;`tabbable(true)` 时每项都进入 Tab 序。
+//! 分类头用 `aria-expanded`。
 //! `max_items` 可限制根级条目;`collapse_width` 在窄容器下自动只保留
 //! `narrow_max_items` 个条目,其余进入末尾的 "More" Popover 菜单。
 
@@ -148,6 +150,25 @@ enum NavEntry {
 struct NavState {
     selected: Option<SharedString>,
     expanded: Vec<SharedString>,
+    /// Roving tabindex:当前应进入 Tab 序的项。箭头移动/选择时更新。
+    tab_stop: Option<SharedString>,
+}
+
+/// 箭头导航可落点的类型。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NavFocusKind {
+    Item,
+    Category,
+    Child,
+    Overflow,
+}
+
+#[derive(Clone)]
+struct NavFocusTarget {
+    handle: FocusHandle,
+    value: SharedString,
+    kind: NavFocusKind,
+    parent: Option<SharedString>,
 }
 
 /// Fluent 导航。
@@ -161,6 +182,7 @@ pub struct Nav {
     max_items: Option<usize>,
     collapse_width: Option<f32>,
     narrow_max_items: usize,
+    tabbable: bool,
     on_select: Option<SelectHandler>,
 }
 
@@ -175,6 +197,7 @@ impl Nav {
             max_items: None,
             collapse_width: None,
             narrow_max_items: 3,
+            tabbable: false,
             on_select: None,
         }
     }
@@ -233,6 +256,13 @@ impl Nav {
         self
     }
 
+    /// 是否让每一项都进入 Tab 序。Fluent 默认 `false`(单一 Tab 停靠点 +
+    /// 方向键导航);设为 `true` 时可用 Tab 逐项访问。
+    pub fn tabbable(mut self, tabbable: bool) -> Self {
+        self.tabbable = tabbable;
+        self
+    }
+
     pub fn on_select(
         mut self,
         handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
@@ -278,6 +308,7 @@ impl RenderOnce for Nav {
                     Rc::new(RefCell::new(NavState {
                         selected: self.default_selected_value.clone(),
                         expanded: expanded_default,
+                        tab_stop: self.default_selected_value.clone(),
                     }))
                 },
             )
@@ -293,6 +324,7 @@ impl RenderOnce for Nav {
             let on_select = self.on_select.clone();
             Rc::new(move |value, window, cx| {
                 state.borrow_mut().selected = Some(value.clone());
+                state.borrow_mut().tab_stop = Some(value.clone());
                 if let Some(handler) = on_select.as_ref() {
                     handler(value, window, cx);
                 }
@@ -323,6 +355,20 @@ impl RenderOnce for Nav {
         let hidden_entries = entries.split_off(split);
         let fill_width = collapse_width.is_some();
 
+        // Roving tabindex:优先使用上一次箭头/选择落点,其次当前选中项,
+        // 都不可见时退回第一个可用项。
+        let tabbable = self.tabbable;
+        let tab_stop_value = {
+            let nav_state = state.borrow();
+            let candidate = nav_state
+                .tab_stop
+                .clone()
+                .or_else(|| selected.clone());
+            candidate
+                .filter(|value| nav_value_is_visible(&entries, &nav_state.expanded, value))
+                .or_else(|| first_focusable_value(&entries, &nav_state.expanded))
+        };
+
         let mut root = div()
             .id(ElementId::Name(format!("{}-nav", self.id).into()))
             .debug_selector(|| "nav".into())
@@ -340,13 +386,24 @@ impl RenderOnce for Nav {
             .text_size(px(item_role.size()))
             .line_height(px(item_role.line_height()));
 
+        let mut focus_targets: Vec<NavFocusTarget> = Vec::new();
         for (index, entry) in entries.into_iter().enumerate() {
             match entry {
                 NavEntry::Item(item) => {
                     let value = item.value.clone();
                     let is_selected = selected.as_ref() == Some(&value);
-                    let focus = focus_handle(&self.id, &item.value, window, cx)
-                        .tab_stop(!item.disabled);
+                    let focus = focus_handle(&self.id, &item.value, window, cx).tab_stop(
+                        !item.disabled
+                            && (tabbable || tab_stop_value.as_ref() == Some(&item.value)),
+                    );
+                    if !item.disabled {
+                        focus_targets.push(NavFocusTarget {
+                            handle: focus.clone(),
+                            value: value.clone(),
+                            kind: NavFocusKind::Item,
+                            parent: None,
+                        });
+                    }
                     let handler = {
                         let select = select.clone();
                         let value = item.value.clone();
@@ -377,13 +434,24 @@ impl RenderOnce for Nav {
                 }
                 NavEntry::Category(category) => {
                     let is_expanded = state.borrow().expanded.contains(&category.value);
-                    let focus = focus_handle(&self.id, &category.value, window, cx)
-                        .tab_stop(!category.disabled);
+                    let focus = focus_handle(&self.id, &category.value, window, cx).tab_stop(
+                        !category.disabled
+                            && (tabbable || tab_stop_value.as_ref() == Some(&category.value)),
+                    );
+                    if !category.disabled {
+                        focus_targets.push(NavFocusTarget {
+                            handle: focus.clone(),
+                            value: category.value.clone(),
+                            kind: NavFocusKind::Category,
+                            parent: None,
+                        });
+                    }
                     let toggle = {
                         let state = state.clone();
                         let value = category.value.clone();
                         move |window: &mut Window, _cx: &mut App| {
                             let mut state = state.borrow_mut();
+                            state.tab_stop = Some(value.clone());
                             if let Some(position) =
                                 state.expanded.iter().position(|item| item == &value)
                             {
@@ -426,8 +494,19 @@ impl RenderOnce for Nav {
                         for (sub_index, item) in category.items.into_iter().enumerate() {
                             let value = item.value.clone();
                             let is_selected = selected.as_ref() == Some(&value);
-                            let focus = focus_handle(&self.id, &item.value, window, cx)
-                                .tab_stop(!item.disabled);
+                            let focus = focus_handle(&self.id, &item.value, window, cx).tab_stop(
+                                !item.disabled
+                                    && (tabbable
+                                        || tab_stop_value.as_ref() == Some(&item.value)),
+                            );
+                            if !item.disabled {
+                                focus_targets.push(NavFocusTarget {
+                                    handle: focus.clone(),
+                                    value: value.clone(),
+                                    kind: NavFocusKind::Child,
+                                    parent: Some(category.value.clone()),
+                                });
+                            }
                             // Category 的展开状态依赖 header_value,子项选择走同一 select。
                             let _ = &header_value;
                             let handler = {
@@ -552,6 +631,7 @@ impl RenderOnce for Nav {
                 }
             }
 
+            let more_value: SharedString = format!("{}-nav-overflow", self.id).into();
             let more_focus = window
                 .use_keyed_state(
                     ElementId::Name(format!("{}-nav-overflow-focus", self.id).into()),
@@ -560,7 +640,13 @@ impl RenderOnce for Nav {
                 )
                 .read(cx)
                 .clone()
-                .tab_stop(true);
+                .tab_stop(tabbable || tab_stop_value.as_ref() == Some(&more_value));
+            focus_targets.push(NavFocusTarget {
+                handle: more_focus.clone(),
+                value: more_value.clone(),
+                kind: NavFocusKind::Overflow,
+                parent: None,
+            });
             let focus_for_press = more_focus.clone();
             let open = overflow_open.get();
             let open_for_change = overflow_open.clone();
@@ -573,7 +659,7 @@ impl RenderOnce for Nav {
                 .role(Role::Button)
                 .aria_label("More navigation items")
                 .track_focus(&more_focus)
-                .tab_stop(true)
+                .tab_stop(tabbable || tab_stop_value.as_ref() == Some(&more_value))
                 .flex()
                 .items_center()
                 .cursor_pointer()
@@ -631,6 +717,22 @@ impl RenderOnce for Nav {
             );
         }
 
+        if !focus_targets.is_empty() {
+            let targets = focus_targets;
+            let state_for_keys = state.clone();
+            root = root.on_key_down(move |event, window, cx| {
+                if handle_nav_key(
+                    &targets,
+                    &state_for_keys,
+                    event.keystroke.key.as_str(),
+                    window,
+                    cx,
+                ) {
+                    window.prevent_default();
+                }
+            });
+        }
+
         if let Some(threshold) = collapse_width {
             let narrow_for_measure = narrow_state.clone();
             div()
@@ -652,6 +754,150 @@ impl RenderOnce for Nav {
             root.into_any_element()
         }
     }
+}
+
+fn focus_nav_target(
+    target: &NavFocusTarget,
+    state: &Rc<RefCell<NavState>>,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    state.borrow_mut().tab_stop = Some(target.value.clone());
+    target.handle.focus(window, cx);
+    window.refresh();
+    true
+}
+
+fn handle_nav_key(
+    targets: &[NavFocusTarget],
+    state: &Rc<RefCell<NavState>>,
+    key: &str,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let current = targets
+        .iter()
+        .position(|target| target.handle.is_focused(window));
+    let expanded = |value: &SharedString| state.borrow().expanded.contains(value);
+    match key {
+        "down" => {
+            let next = current.map_or(0, |index| index + 1);
+            targets
+                .get(next)
+                .is_some_and(|target| focus_nav_target(target, state, window, cx))
+        }
+        "up" => current
+            .filter(|index| *index > 0)
+            .and_then(|index| targets.get(index - 1))
+            .is_some_and(|target| focus_nav_target(target, state, window, cx)),
+        "home" => targets
+            .first()
+            .is_some_and(|target| focus_nav_target(target, state, window, cx)),
+        "end" => targets
+            .last()
+            .is_some_and(|target| focus_nav_target(target, state, window, cx)),
+        "right" => {
+            let Some(target) = current.and_then(|index| targets.get(index)) else {
+                return false;
+            };
+            if target.kind != NavFocusKind::Category {
+                return false;
+            }
+            if expanded(&target.value) {
+                let child = targets
+                    .iter()
+                    .find(|candidate| {
+                        candidate.kind == NavFocusKind::Child
+                            && candidate.parent.as_ref() == Some(&target.value)
+                    })
+                    .cloned();
+                child.is_some_and(|child| focus_nav_target(&child, state, window, cx))
+            } else {
+                state
+                    .borrow_mut()
+                    .expanded
+                    .push(target.value.clone());
+                focus_nav_target(target, state, window, cx)
+            }
+        }
+        "left" => {
+            let Some(target) = current.and_then(|index| targets.get(index)) else {
+                return false;
+            };
+            match target.kind {
+                NavFocusKind::Category => {
+                    let position = state
+                        .borrow()
+                        .expanded
+                        .iter()
+                        .position(|value| value == &target.value);
+                    if let Some(position) = position {
+                        state.borrow_mut().expanded.remove(position);
+                        window.refresh();
+                        true
+                    } else {
+                        false
+                    }
+                }
+                NavFocusKind::Child => {
+                    let Some(parent) = target.parent.as_ref() else {
+                        return false;
+                    };
+                    let position = state
+                        .borrow()
+                        .expanded
+                        .iter()
+                        .position(|value| value == parent);
+                    if let Some(position) = position {
+                        state.borrow_mut().expanded.remove(position);
+                    }
+                    let header = targets
+                        .iter()
+                        .find(|candidate| {
+                            candidate.kind == NavFocusKind::Category
+                                && &candidate.value == parent
+                        })
+                        .cloned();
+                    header
+                        .is_some_and(|header| focus_nav_target(&header, state, window, cx))
+                }
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+fn nav_value_is_visible(
+    entries: &[NavEntry],
+    expanded: &[SharedString],
+    value: &SharedString,
+) -> bool {
+    entries.iter().any(|entry| match entry {
+        NavEntry::Item(item) => !item.disabled && &item.value == value,
+        NavEntry::Category(category) => {
+            (!category.disabled && &category.value == value)
+                || (expanded.contains(&category.value)
+                    && category
+                        .items
+                        .iter()
+                        .any(|item| !item.disabled && &item.value == value))
+        }
+        NavEntry::Section(_) | NavEntry::Divider => false,
+    })
+}
+
+fn first_focusable_value(
+    entries: &[NavEntry],
+    _expanded: &[SharedString],
+) -> Option<SharedString> {
+    entries.iter().find_map(|entry| match entry {
+        NavEntry::Item(item) if !item.disabled => Some(item.value.clone()),
+        NavEntry::Category(category) if !category.disabled => {
+            Some(category.value.clone())
+        }
+        _ => None,
+    })
 }
 
 fn focus_handle(

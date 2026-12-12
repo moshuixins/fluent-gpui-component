@@ -1075,6 +1075,7 @@ fn drawer_slides_out_before_unmounting(cx: &mut TestAppContext) {
 
 struct NavHarness {
     selected: Rc<RefCell<Vec<gpui::SharedString>>>,
+    tabbable: bool,
 }
 
 impl Render for NavHarness {
@@ -1083,6 +1084,7 @@ impl Render for NavHarness {
         div().size_full().style_with(|s| s.size.width = Some(px(280.0).into())).child(
             Nav::new("nav-test")
                 .default_selected_value("home")
+                .tabbable(self.tabbable)
                 .item(NavItem::new("home", "Home"))
                 .item(NavItem::new("inbox", "Inbox"))
                 .category(
@@ -1105,6 +1107,7 @@ fn nav_selects_with_keyboard_and_expands_category(cx: &mut TestAppContext) {
     let (_, cx) = cx.add_window_view(move |window, cx| {
         let harness = cx.new(move |_| NavHarness {
             selected: selected_for_view,
+            tabbable: true,
         });
         Root::new(harness, window, cx)
     });
@@ -1137,6 +1140,110 @@ fn nav_selects_with_keyboard_and_expands_category(cx: &mut TestAppContext) {
     assert_eq!(
         selected.borrow().last().map(|value| value.as_ref()),
         Some("recent")
+    );
+}
+
+#[gpui::test]
+fn nav_default_tabbable_false_has_a_single_tab_stop(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(0usize));
+    let clicks_for_view = clicks.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct RovingHarness {
+            clicks: Rc<RefCell<usize>>,
+        }
+        impl Render for RovingHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let clicks = self.clicks.clone();
+                div()
+                    .flex()
+                    .child(
+                        Nav::new("roving-nav")
+                            .default_selected_value("home")
+                            .item(NavItem::new("home", "Home"))
+                            .item(NavItem::new("inbox", "Inbox")),
+                    )
+                    .child(
+                        Button::new("after-nav")
+                            .label("After")
+                            .on_click(move |_, _, _| *clicks.borrow_mut() += 1),
+                    )
+            }
+        }
+        Root::new(
+            cx.new(move |_| RovingHarness {
+                clicks: clicks_for_view,
+            }),
+            window,
+            cx,
+        )
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // 第一个 Tab 停在选中项 Home;第二个 Tab 应直接离开 Nav,而不是去 Inbox。
+    tap_visual(cx, "tab");
+    tap_visual(cx, "tab");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        *clicks.borrow(),
+        1,
+        "with tabbable=false only the active Nav item is in the Tab order"
+    );
+}
+
+#[gpui::test]
+fn nav_arrow_keys_move_roving_focus_and_toggle_categories(cx: &mut TestAppContext) {
+    cx.update(init);
+    let selected = Rc::new(RefCell::new(Vec::new()));
+    let selected_for_view = selected.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(move |_| NavHarness {
+            selected: selected_for_view,
+            tabbable: false,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // 默认 roving tabindex:整个 Nav 只有一个 Tab 停靠点(选中项 Home)。
+    tap_visual(cx, "tab");
+    tap_visual(cx, "down");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        selected.borrow().last().map(|value| value.as_ref()),
+        Some("inbox"),
+        "Down moves focus to Inbox and Enter selects it"
+    );
+
+    tap_visual(cx, "down");
+    tap_visual(cx, "right");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("nav-sub-item").is_some(),
+        "Right expands the focused category"
+    );
+
+    tap_visual(cx, "right");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        selected.borrow().last().map(|value| value.as_ref()),
+        Some("recent"),
+        "Right on an expanded category moves into its first child"
+    );
+
+    tap_visual(cx, "left");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("nav-sub-item").is_none(),
+        "Left from a child collapses its parent category"
+    );
+
+    tap_visual(cx, "home");
+    tap_visual(cx, "enter");
+    assert_eq!(
+        selected.borrow().last().map(|value| value.as_ref()),
+        Some("home"),
+        "Home moves the roving focus back to the first item"
     );
 }
 
@@ -6616,19 +6723,20 @@ fn nav_drawer_renders_nav_with_drawer_behavior(cx: &mut TestAppContext) {
         fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             *self.entity.borrow_mut() = Some(cx.entity());
             let closes = self.closes.clone();
-            let mut drawer = NavDrawer::new("nav-drawer-test").open(self.open);
+            let mut drawer = NavDrawer::new("nav-drawer-test")
+                .open(self.open)
+                .nav(
+                    Nav::new("nav-drawer-nav")
+                        .item(NavItem::new("home", "Home"))
+                        .item(NavItem::new("inbox", "Inbox")),
+                );
             if let Some(size) = self.size {
                 drawer = drawer.size(size);
             }
             div().size_full().child(
                 drawer
                     .aria_label("Navigation")
-                    .on_open_change(move |open, _, _| closes.borrow_mut().push(open))
-                    .child(
-                        Nav::new("nav-drawer-nav")
-                            .item(NavItem::new("home", "Home"))
-                            .item(NavItem::new("inbox", "Inbox")),
-                    ),
+                    .on_open_change(move |open, _, _| closes.borrow_mut().push(open)),
             )
         }
     }

@@ -1605,21 +1605,21 @@ impl Render for Gallery {
                     });
                 }
             })
-            .child(
-                div().size_full().child(
-                    Nav::new("nav-drawer-demo-nav")
-                        .default_selected_value("home")
-                        .section("Workspace")
-                        .item(NavItem::new("home", "Home").icon(div().child("⌂")))
-                        .item(
-                            NavItem::new("inbox", "Inbox")
-                                .icon(div().child("✉"))
-                                .badge(CounterBadge::new(5)),
-                        )
-                        .divider()
-                        .item(NavItem::new("settings", "Settings").icon(div().child("⚙")))
-                        .on_select(|_, _, _| {}),
-                ),
+            .nav(
+                Nav::new("nav-drawer-demo-nav")
+                    .default_selected_value("home")
+                    // 只用来让 Nav 撑满抽屉;宽度不会低于该阈值。
+                    .collapse_width(1.0)
+                    .section("Workspace")
+                    .item(NavItem::new("home", "Home").icon(div().child("⌂")))
+                    .item(
+                        NavItem::new("inbox", "Inbox")
+                            .icon(div().child("✉"))
+                            .badge(CounterBadge::new(5)),
+                    )
+                    .divider()
+                    .item(NavItem::new("settings", "Settings").icon(div().child("⚙")))
+                    .on_select(|_, _, _| {}),
             );
 
         // Toast 宿主放在滚动容器外,否则滚动后 toast 会跟着内容跑出窗口。
