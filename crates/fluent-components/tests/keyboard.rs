@@ -29,7 +29,7 @@ use fluent_components::{
     TimePicker,
     ListSelectionMode,
     Overflow,
-    OverflowAxis, OverflowChange, OverflowDirection, OverflowHandle, OverflowItem, Rating, Select, Table, TableColumn, TableRow, TableSort,
+    OverflowAxis, OverflowChange, OverflowDirection, OverflowHandle, OverflowItem, Rating, RatingDisplay, Select, Table, TableColumn, TableRow, TableSort,
     TeachingPopover, TeachingStep,
     TableSelectionMode, TableSortDirection,
     Slider,
@@ -5390,5 +5390,89 @@ fn tree_drags_and_reorders_nodes(cx: &mut TestAppContext) {
             TreeDropPosition::Before
         )),
         "dropping near the top reports Before"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// RatingDisplay:小数评分按填充比例绘制半星
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn rating_display_renders_fractional_fill(cx: &mut TestAppContext) {
+    cx.update(init);
+    struct DisplayHarness {
+        value: f32,
+        compact: bool,
+        entity: Rc<RefCell<Option<gpui::Entity<DisplayHarness>>>>,
+    }
+    impl Render for DisplayHarness {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            *self.entity.borrow_mut() = Some(cx.entity());
+            div().size_full().child(
+                RatingDisplay::new("rating-display-test", self.value)
+                    .max(5)
+                    .compact(self.compact),
+            )
+        }
+    }
+    let entity_cell = Rc::new(RefCell::new(None));
+    let entity_for_view = entity_cell.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| DisplayHarness {
+            value: 3.5,
+            compact: false,
+            entity: entity_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for selector in [
+        "rating-display-star-0-full",
+        "rating-display-star-1-full",
+        "rating-display-star-2-full",
+    ] {
+        assert!(
+            cx.debug_bounds(selector).is_some(),
+            "star is fully filled: {selector}"
+        );
+    }
+    assert!(
+        cx.debug_bounds("rating-display-star-3-partial").is_some(),
+        "3.5 fills half of the fourth star"
+    );
+    assert!(
+        cx.debug_bounds("rating-display-star-4-empty").is_some(),
+        "the fifth star is empty"
+    );
+
+    let harness = entity_cell.borrow().clone().expect("display harness");
+    harness.update(cx, |this, cx| {
+        this.value = 4.2;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("rating-display-star-3-full").is_some(),
+        "4.2 fully fills the fourth star"
+    );
+    assert!(
+        cx.debug_bounds("rating-display-star-4-partial").is_some(),
+        "4.2 partially fills the fifth star"
+    );
+
+    harness.update(cx, |this, cx| {
+        this.compact = true;
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        cx.debug_bounds("rating-display-star-0-full").is_some(),
+        "compact mode keeps a single filled star"
+    );
+    assert!(
+        cx.debug_bounds("rating-display-star-1-empty").is_none()
+            && cx.debug_bounds("rating-display-star-1-full").is_none(),
+        "compact mode renders only one star"
     );
 }

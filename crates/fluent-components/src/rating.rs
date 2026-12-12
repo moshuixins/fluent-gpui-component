@@ -18,8 +18,10 @@
 use fluent_base::{ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement};
 use fluent_tokens::{Color, TextRole, palette::MARIGOLD};
 use gpui::{
-    App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Bounds, ContentMask, ElementId, Hsla, InteractiveElement, IntoElement,
+    ParentElement,
+    PathBuilder, Pixels, Point, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    Styled, Window, canvas, div, point, prelude::FluentBuilder as _, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -391,7 +393,6 @@ impl RenderOnce for RatingDisplay {
         let muted = theme.colors.neutral_foreground_3;
         let role = self.size.text().style();
         let family = theme.font_family;
-        let filled = self.value.round().clamp(0.0, self.max as f32) as usize;
         let count_text = self.count.map(format_count);
 
         let mut root = div()
@@ -407,15 +408,20 @@ impl RenderOnce for RatingDisplay {
 
         let stars = if self.compact { 1 } else { self.max };
         for index in 0..stars {
-            let is_filled = if self.compact { true } else { index < filled };
-            root = root.child(
-                div()
-                    .flex_none()
-                    .line_height(gpui::relative(1.0))
-                    .text_size(px(star))
-                    .text_color(if is_filled { active } else { empty }.hsla())
-                    .child(if is_filled { "★" } else { "☆" }),
-            );
+            // Fluent RatingDisplay 按每颗星的填充比例渲染;小数部分由 canvas
+            // 裁剪左侧填充区域,而不是取整成整星。
+            let fraction = if self.compact {
+                1.0
+            } else {
+                (self.value - index as f32).clamp(0.0, 1.0)
+            };
+            root = root.child(star_canvas(
+                index,
+                star,
+                fraction,
+                active.hsla(),
+                empty.hsla(),
+            ));
         }
 
         if self.compact {
@@ -437,6 +443,99 @@ impl RenderOnce for RatingDisplay {
 
         root
     }
+}
+
+fn add_star_points(builder: &mut PathBuilder, center: Point<Pixels>, radius: f32) {
+    let inner = radius * 0.382;
+    for index in 0..10 {
+        let r = if index % 2 == 0 { radius } else { inner };
+        let angle =
+            -std::f32::consts::FRAC_PI_2 + index as f32 * std::f32::consts::PI / 5.0;
+        let point = point(
+            center.x + px(r * angle.cos()),
+            center.y + px(r * angle.sin()),
+        );
+        if index == 0 {
+            builder.move_to(point);
+        } else {
+            builder.line_to(point);
+        }
+    }
+    builder.close();
+}
+
+fn star_fill_path(bounds: Bounds<Pixels>) -> Option<gpui::Path> {
+    let center = bounds.center();
+    let radius = bounds.size.width.min(bounds.size.height).as_f32() / 2.0;
+    let mut builder = PathBuilder::fill();
+    add_star_points(&mut builder, center, radius);
+    builder.build().ok()
+}
+
+/// 空心星:外轮廓 + 内轮廓,用 EvenOdd 填充规则挖空。
+fn star_outline_path(bounds: Bounds<Pixels>) -> Option<gpui::Path> {
+    let center = bounds.center();
+    let radius = bounds.size.width.min(bounds.size.height).as_f32() / 2.0;
+    let mut builder = PathBuilder::fill();
+    add_star_points(&mut builder, center, radius);
+    add_star_points(&mut builder, center, (radius - 1.0).max(0.5));
+    builder.build().ok()
+}
+
+fn star_canvas(
+    index: usize,
+    star_size: f32,
+    fraction: f32,
+    active: Hsla,
+    empty: Hsla,
+) -> AnyElement {
+    let fill = fraction.clamp(0.0, 1.0);
+    let state = if fill >= 1.0 {
+        "full"
+    } else if fill <= 0.0 {
+        "empty"
+    } else {
+        "partial"
+    };
+    let selector = format!("rating-display-star-{index}-{state}");
+    let canvas_element = canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            if fill <= 0.0 {
+                if let Some(path) = star_outline_path(bounds) {
+                    window.paint_path(path, empty);
+                }
+            } else if fill >= 1.0 {
+                if let Some(path) = star_fill_path(bounds) {
+                    window.paint_path(path, active);
+                }
+            } else {
+                if let Some(path) = star_outline_path(bounds) {
+                    window.paint_path(path, empty);
+                }
+                let mask = ContentMask {
+                    bounds: Bounds::new(
+                        bounds.origin,
+                        size(bounds.size.width * fill, bounds.size.height),
+                    ),
+                };
+                window.with_content_mask(Some(mask), |window| {
+                    if let Some(path) = star_fill_path(bounds) {
+                        window.paint_path(path, active);
+                    }
+                });
+            }
+        },
+    )
+    .style_with(move |s| {
+        s.size.width = Some(px(star_size).into());
+        s.size.height = Some(px(star_size).into());
+    });
+    div()
+        .debug_selector(move || selector)
+        .flex_none()
+        .child(canvas_element)
+        .into_any_element()
 }
 
 fn format_count(count: usize) -> SharedString {

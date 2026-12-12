@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 91 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 92 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -102,7 +102,7 @@
 | `InteractionTag` / `TagGroup` | ✅ | primary/secondary 区域、appearance × size × shape、selected/disabled、onClick/onDismiss | 两段 hover/pressed 独立 | Tab/Enter/Space | 无 |
 | `MessageBar` | ✅ | intent、layout、shape、title/message/content/action(s)/dismissible/onDismiss | 意图底色/边框、图标 | 关闭按钮 | 图标为字形 |
 | `Rating` | ✅ | value/default、max、size、color、readOnly、disabled、onChange | 星形字形、尺寸 | 方向键/点击 | 图标为字形;无半星交互 |
-| `RatingDisplay` | ◐ | value(f32)、max、count、compact、size、color | 星形/数值 | 无 | 半星用字形近似 |
+| `RatingDisplay` | ✅ | value(f32)、max、count、compact、size、color | canvas 五角星:空心为 EvenOdd 内外轮廓,填充按每颗星的 value 小数比例裁剪;数值/评价数 | 无 | 无 |
 | `Badge` | ✅ | appearance、color、shape、size、icon/iconPosition | 6/10/16/20/24/32 | 无 | 图标为字形 |
 | `CounterBadge` | ✅ | count、overflowCount、showZero、dot、appearance/color/shape/size | 同上 | 无 | 无 |
 | `PresenceBadge` | ✅ | 7 状态、6 尺寸 | 状态色 + 背景描边环 | 无 | 图标为字形 |
@@ -153,5 +153,4 @@
 | `List` | 行高固定 | uniform_list 限制 |
 | `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
 | `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |
-| `RatingDisplay` | 半星为字形近似 | 图标集缺失 |
 | `Popover` | 非受控退场已支持淡出,但无位移;关闭期间无 inert | 平台限制 |
