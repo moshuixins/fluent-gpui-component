@@ -154,6 +154,18 @@ pub struct CalendarStrings {
     pub next_years: SharedString,
     pub close: SharedString,
     pub calendar: SharedString,
+    /// 周数格的读屏文本,`{0}` 替换为周数。默认 `"Week number {0}"`。
+    pub week_number_format_string: SharedString,
+    /// 网格中当前选中日期的读屏前缀,`{0}` 替换为格式化日期。
+    pub selected_date_format_string: SharedString,
+    /// 网格中今天日期的读屏前缀,`{0}` 替换为格式化日期。
+    pub today_date_format_string: SharedString,
+    /// 月份视图头部按钮(年份)的读屏文本,`{0}` 替换为年份。
+    pub month_picker_header_aria_label: SharedString,
+    /// 日期视图头部按钮(月+年)的读屏文本,`{0}` 替换为月+年。
+    pub year_picker_header_aria_label: SharedString,
+    /// 标记日期的读屏后缀。默认 `"marked"`。
+    pub day_marked_aria_label: SharedString,
 }
 
 impl Default for CalendarStrings {
@@ -192,8 +204,19 @@ impl Default for CalendarStrings {
             next_years: "Next years".into(),
             close: "Close".into(),
             calendar: "Calendar".into(),
+            week_number_format_string: "Week number {0}".into(),
+            selected_date_format_string: "Selected date {0}".into(),
+            today_date_format_string: "Today's date {0}".into(),
+            month_picker_header_aria_label: "{0}, change year".into(),
+            year_picker_header_aria_label: "{0}, change month".into(),
+            day_marked_aria_label: "marked".into(),
         }
     }
+}
+
+/// Fluent 风格模板:空字符串视为未提供,`{0}` 替换为 `value`。
+fn apply_template(template: &str, value: &str) -> Option<SharedString> {
+    (!template.is_empty()).then(|| template.replace("{0}", value).into())
 }
 
 impl CalendarStrings {
@@ -494,6 +517,7 @@ type NavigateHandler = Rc<dyn Fn(CalendarDate, &mut Window, &mut App)>;
 type ViewChangeHandler = Rc<dyn Fn(CalendarView, &mut Window, &mut App)>;
 type DismissHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 type ActionHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+type MarkedDaysHandler = Rc<dyn Fn(CalendarDate, CalendarDate) -> Vec<CalendarDate>>;
 
 struct CalendarState {
     displayed: CalendarDate,
@@ -526,6 +550,8 @@ struct CalendarCtx {
     on_select: Option<SelectHandler>,
     on_navigate: Option<NavigateHandler>,
     on_view_change: Option<ViewChangeHandler>,
+    /// Fluent `getMarkedDays`:给出当前网格的起止日期,返回要标记的日期。
+    marked_days: MarkedDaysHandler,
 }
 
 impl CalendarCtx {
@@ -861,6 +887,7 @@ fn header_button(button: HeaderButton, theme: &fluent_tokens::Theme) -> AnyEleme
 fn header_label(
     id: &str,
     text: SharedString,
+    aria_label: SharedString,
     focus: FocusHandle,
     theme: &fluent_tokens::Theme,
     clickable: bool,
@@ -879,7 +906,7 @@ fn header_label(
         .track_focus(&focus)
         .tab_stop(clickable)
         .role(if clickable { Role::Button } else { Role::Label })
-        .aria_label(text.clone())
+        .aria_label(aria_label)
         .flex_1()
         .flex()
         .items_center()
@@ -965,6 +992,7 @@ pub struct Calendar {
     all_focusable: bool,
     strings: CalendarStrings,
     formatters: CalendarFormatters,
+    get_marked_days: Option<MarkedDaysHandler>,
     highlight_current_month: bool,
     highlight_selected_month: bool,
     aria_label: Option<SharedString>,
@@ -1007,6 +1035,7 @@ impl Calendar {
             all_focusable: false,
             strings: CalendarStrings::default(),
             formatters: CalendarFormatters::default(),
+            get_marked_days: None,
             highlight_current_month: false,
             highlight_selected_month: false,
             aria_label: None,
@@ -1134,6 +1163,16 @@ impl Calendar {
     /// 日期格式化覆盖(`dateTimeFormatter` / `formatters`)。
     pub fn formatters(mut self, formatters: CalendarFormatters) -> Self {
         self.formatters = formatters;
+        self
+    }
+
+    /// 标记日期。对应 Fluent `getMarkedDays(startingDate, endingDate)`:回调收到
+    /// 当前网格的首尾日期,返回需要显示标记点的日期。
+    pub fn get_marked_days(
+        mut self,
+        handler: impl Fn(CalendarDate, CalendarDate) -> Vec<CalendarDate> + 'static,
+    ) -> Self {
+        self.get_marked_days = Some(Rc::new(handler));
         self
     }
 
@@ -1277,6 +1316,10 @@ impl RenderOnce for Calendar {
             on_select: self.on_select_date.clone(),
             on_navigate: self.on_navigate_date.clone(),
             on_view_change: self.on_view_change.clone(),
+            marked_days: self
+                .get_marked_days
+                .clone()
+                .unwrap_or_else(|| Rc::new(|_, _| Vec::new())),
         };
         let colors = theme.colors;
         let family = theme.font_family;
@@ -1425,12 +1468,31 @@ impl RenderOnce for Calendar {
             (_, CalendarView::Year) => None,
         };
 
+        // Fluent:日期视图头部按钮读作 “{月+年}, change month”;月份视图
+        // 头部按钮读作 “{年}, change year”。不可点击时保留可见文本。
+        let header_aria_label = if header_clickable {
+            match view {
+                CalendarView::Day => apply_template(
+                    &ctx.strings.year_picker_header_aria_label,
+                    &heading,
+                ),
+                CalendarView::Month => apply_template(
+                    &ctx.strings.month_picker_header_aria_label,
+                    &heading,
+                ),
+                CalendarView::Year => None,
+            }
+            .unwrap_or_else(|| heading.clone())
+        } else {
+            heading.clone()
+        };
         let mut header = div()
             .flex()
             .items_center()
             .child(header_label(
                 &format!("{}-calendar-header", self.id),
                 heading,
+                header_aria_label,
                 header_focus,
                 &theme,
                 header_clickable,
@@ -1747,6 +1809,8 @@ fn build_day_grid(
         cells.div_ceil(7)
     };
     let grid_start = first.add_days(-(offset as i64));
+    let grid_end = grid_start.add_days(rows as i64 * 7 - 1);
+    let marked_days = (ctx.marked_days)(grid_start, grid_end);
 
     let day_focus = |date: CalendarDate, window: &mut Window, cx: &mut App| {
         window
@@ -1801,11 +1865,28 @@ fn build_day_grid(
 
     let grid_focus_color = colors.stroke_focus_2;
     let today = ctx.today;
+    // Fluent gridLabel = 月+年 + 选中日期 + 今天日期(后两者来自
+    // selectedDateFormatString / todayDateFormatString)。
+    let mut grid_label = ctx.formatters.month_year(displayed, &ctx.strings);
+    if let Some(selected) = selected
+        && let Some(part) = apply_template(
+            &ctx.strings.selected_date_format_string,
+            &ctx.formatters.month_day_year(selected, &ctx.strings),
+        )
+    {
+        grid_label = format!("{grid_label}, {part}").into();
+    }
+    if let Some(part) = apply_template(
+        &ctx.strings.today_date_format_string,
+        &ctx.formatters.month_day_year(today, &ctx.strings),
+    ) {
+        grid_label = format!("{grid_label}, {part}").into();
+    }
     let mut grid = div()
         .id(ElementId::Name(format!("{id}-calendar-day-grid").into()))
         .debug_selector(|| "calendar-grid".into())
         .role(Role::Grid)
-        .aria_label(ctx.formatters.month_year(displayed, &ctx.strings))
+        .aria_label(grid_label)
         .flex()
         .flex_col()
         .style_with(|s| s.margin.top = Some(px(4.0).into()))
@@ -1823,8 +1904,18 @@ fn build_day_grid(
         if show_week_numbers {
             let week_date = grid_start.add_days((row_index * 7) as i64);
             let week = week_number(week_date, ctx.first_day, ctx.first_week);
+            let week_label = apply_template(
+                &ctx.strings.week_number_format_string,
+                &week.to_string(),
+            )
+            .unwrap_or_else(|| week.to_string().into());
             row = row.child(
                 div()
+                    .id(ElementId::Name(
+                        format!("{id}-calendar-week-{row_index}").into(),
+                    ))
+                    .role(Role::RowHeader)
+                    .aria_label(week_label)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -1851,6 +1942,7 @@ fn build_day_grid(
             let in_range = selected.is_some_and(|selected| ctx.highlight(date, selected));
             let endpoint = selected == Some(date);
             let is_today = date == today;
+            let is_marked = marked_days.contains(&date);
             let is_focus = date == focus_date;
             let focus = day_focus(date, window, cx);
             let focus = focus.tab_stop(is_focus || ctx.all_focusable);
@@ -1901,7 +1993,14 @@ fn build_day_grid(
                             .text_color(text_color.hsla())
                             .child(ctx.formatters.day(date)),
                     );
-                if is_today && !in_range {
+                if is_marked {
+                    // Fluent dayMarker:4px 圆点,底部居中;选中/今天用 on-brand 色。
+                    let marker_color = if in_range || is_today {
+                        colors.neutral_foreground_on_brand
+                    } else {
+                        colors.brand_foreground_2
+                    };
+                    let marker_left = if is_today && !in_range { 8.0 } else { 10.0 };
                     content = content.child(
                         div()
                             .absolute()
@@ -1910,9 +2009,8 @@ fn build_day_grid(
                                 s.size.height = Some(px(4.0).into());
                                 s.corner_radii = corners_refinement(2.0);
                                 s.inset.bottom = Some(px(1.0).into());
-                                s.background = Some(
-                                    colors.neutral_foreground_on_brand.hsla().into(),
-                                );
+                                s.inset.left = Some(px(marker_left).into());
+                                s.background = Some(marker_color.hsla().into());
                             }),
                     );
                 }
@@ -1927,7 +2025,17 @@ fn build_day_grid(
                 .track_focus(&focus)
                 .tab_stop(is_focus || ctx.all_focusable)
                 .role(Role::GridCell)
-                .aria_label(ctx.formatters.month_day_year(date, &ctx.strings))
+                .aria_label({
+                    let mut label = ctx.formatters.month_day_year(date, &ctx.strings);
+                    if is_marked && !ctx.strings.day_marked_aria_label.is_empty() {
+                        label = format!(
+                            "{}, {}",
+                            label, ctx.strings.day_marked_aria_label
+                        )
+                        .into();
+                    }
+                    label
+                })
                 .aria_selected(in_range)
                 .relative()
                 .flex()

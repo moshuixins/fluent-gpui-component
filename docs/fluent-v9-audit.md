@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 109 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 110 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -58,8 +58,8 @@
 
 | 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
 |---|---|---|---|---|---|
-| `Calendar` | ✅ | value/default、displayed/defaultDisplayed、view day/month/year、layout legacy/auto/sideBySide/overlay、dateRangeType、min/max、restricted、workWeekDays、firstDayOfWeek/FirstWeekOfYear、weekNumbers、sixWeeks、today、goToToday、closeButton、highlight*、allFocusable、strings、formatters(formatDay/formatMonth/formatYear/formatMonthDayYear/formatMonthYear) | 220px 面板、28px 日格、40px 月/年格;月份/年份按 min/max 禁用并 aria-disabled;HC 主题适配 | 日/月/年 roving focus、Home/End/PageUp/Down、跨月翻页、side-by-side 分隔线、overlay header 切换、Auto 440px 响应式;goToToday 在已显示今天月份时禁用,点击只导航不改选中 | `CalendarStrings` 少量读屏格式字段未覆盖(见分类表) |
-| `DatePicker` | ✅ | value/default、open/default、placeholder、disabled、invalid、size、appearance、underlined/borderless、width、min/max/restricted、today、initialPickerDate、firstDay/FirstWeek、weekNumbers、goToToday、closeButton、isMonthPickerVisible、allFocusable、strings、allowTextInput、format/parse、required、inlinePopup、openOnClick、disableAutoFocus、positioning、calendarProps、textField | Fluent Input 外观 + 焦点底边;popup surface 0 padding、shadow16 | 输入提交/失焦校验、Popover 退场淡出、inline 面板 | `mountNode` 无 DOM portal 概念,不暴露;`CalendarStrings` 少量读屏格式字段未覆盖(见分类表) |
+| `Calendar` | ✅ | value/default、displayed/defaultDisplayed、view day/month/year、layout legacy/auto/sideBySide/overlay、dateRangeType、min/max、restricted、workWeekDays、firstDayOfWeek/FirstWeekOfYear、weekNumbers、sixWeeks、today、goToToday、closeButton、highlight*、allFocusable、strings(含 weekNumberFormatString / selectedDateFormatString / todayDateFormatString / monthPickerHeaderAriaLabel / yearPickerHeaderAriaLabel / dayMarkedAriaLabel)、getMarkedDays、formatters(formatDay/formatMonth/formatYear/formatMonthDayYear/formatMonthYear) | 220px 面板、28px 日格、40px 月/年格;月份/年份按 min/max 禁用并 aria-disabled;HC 主题适配;标记日期 4px 圆点 | 日/月/年 roving focus、Home/End/PageUp/Down、跨月翻页、side-by-side 分隔线、overlay header 切换、Auto 440px 响应式;goToToday 在已显示今天月份时禁用,点击只导航不改选中;周数格 role=rowheader + 格式化读屏文本;网格读屏文本含选中/今天;日/月头部按钮按视图使用对应 aria 模板;标记日期追加 dayMarkedAriaLabel | 无 |
+| `DatePicker` | ✅ | value/default、open/default、placeholder、disabled、invalid、size、appearance、underlined/borderless、width、min/max/restricted、today、initialPickerDate、firstDay/FirstWeek、weekNumbers、goToToday、closeButton、isMonthPickerVisible、allFocusable、strings、allowTextInput、format/parse、required、inlinePopup、openOnClick、disableAutoFocus、positioning、calendarProps、textField | Fluent Input 外观 + 焦点底边;popup surface 0 padding、shadow16 | 输入提交/失焦校验、Popover 退场淡出、inline 面板;strings 与 getMarkedDays 透传给 Calendar | `mountNode` 无 DOM portal 概念,不暴露 |
 | `TimePicker` | ✅ | value/default、open/default、start/endHour、increment、hourCycle、showSeconds、freeform、clearable、format/parse、onTimeChange/onValidation | 复用 Combobox 输入与下拉;时间文本按 12/24h | Down/Up/Enter、自由输入、越界校验 | `dateAnchor` 不适用(仅时间模型);回调只给 `Option<TimeOfDay>` |
 
 ## 选择与数据
@@ -191,7 +191,6 @@
 |---|---|---|---|
 | `Nav` / `NavDrawer` | `tabbable`(默认 false 的 roving tabindex)与上下方向键 | 可实现 | 当前所有项都在 Tab 序;后续在 Nav 收集句柄做 Up/Down/Left/Right 与单一 tab stop,NavDrawer 透传 `tabbable` |
 | `Toolbar` | 专用 ToolbarButton/ToolbarToggleButton/ToolbarRadioButton 变体 | 可实现 | 在 Toolbar 内提供按钮构造器,复用 Button 的 appearance |
-| `Calendar` / `DatePicker` | `CalendarStrings` 未覆盖 `weekNumberFormatString` / `selectedDateFormatString` / `todayDateFormatString` / `monthPickerHeaderAriaLabel` / `yearPickerHeaderAriaLabel` / `dayMarkedAriaLabel` | 可实现 | 补齐字段并接到周数格、日期格与月/年头部按钮的 aria-label;当前用日期文本充当标签 |
 | `TimePicker` | `onTimeChange` 仅返回 `TimeOfDay` | 可实现(需扩展模型) | 若要携带锚定日期,给 TimeOfDay 增加可选 date 字段或返回结构体 |
 
 > 上表「可实现」项不涉及平台能力缺失,均属于增量 API,不影响现有对齐。

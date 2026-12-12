@@ -22,7 +22,7 @@ use fluent_components::{
     TooltipExt, TooltipOptions,
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavDrawer, NavDrawerSize, NavItem, Radio, RadioGroup,
-    Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarView, Carousel, CarouselGroupSize, DatePickerAlign,
+    Calendar, CalendarDate, CalendarFormatters, CalendarLayout, CalendarStrings, CalendarView, DayOfWeek, FirstWeekOfYear, Carousel, CarouselGroupSize, DatePickerAlign,
     DatePickerPosition,
     DatePickerPositioning, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
     ListGroup, ListItem, Menu, MenuGrid, MenuGridCell, MenuGridGroup, MenuGridItem, MenuGridRow, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
@@ -4069,6 +4069,81 @@ fn calendar_formatters_override_header_and_day_labels(cx: &mut TestAppContext) {
     assert!(
         json.contains("MDY-2026-12-12"),
         "formatMonthDayYear drives day cell labels: {json}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// CalendarStrings:周数、选中/今天、月/年头部与标记日期
+// ---------------------------------------------------------------------------
+
+#[gpui::test]
+fn calendar_strings_drive_week_header_and_day_labels(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct StringsHarness;
+        impl Render for StringsHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let strings = CalendarStrings {
+                    week_number_format_string: "W{0}".into(),
+                    selected_date_format_string: "SEL {0}".into(),
+                    today_date_format_string: "TOD {0}".into(),
+                    month_picker_header_aria_label: "MP {0}".into(),
+                    year_picker_header_aria_label: "YP {0}".into(),
+                    day_marked_aria_label: "MARK".into(),
+                    ..CalendarStrings::default()
+                };
+                div().size_full().child(
+                    Calendar::new("calendar-strings-test")
+                        .today(calendar_date(2026, 12, 12))
+                        .default_displayed_date(calendar_date(2026, 12, 12))
+                        .default_value(calendar_date(2026, 12, 12))
+                        .show_week_numbers(true)
+                        .strings(strings)
+                        .get_marked_days(|_, _| vec![calendar_date(2026, 12, 15)]),
+                )
+            }
+        }
+        Root::new(cx.new(|_| StringsHarness), window, cx)
+    });
+
+    cx.simulate_accessibility_activation();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree is captured");
+
+    let first_week = calendar_date(2026, 11, 29)
+        .week_number(DayOfWeek::Sunday, FirstWeekOfYear::FirstDay);
+    assert!(
+        json.contains(&format!("W{first_week}")),
+        "weekNumberFormatString drives the week header: {json}"
+    );
+    assert!(
+        json.contains("SEL December 12, 2026"),
+        "selectedDateFormatString is part of the grid label: {json}"
+    );
+    assert!(
+        json.contains("TOD December 12, 2026"),
+        "todayDateFormatString is part of the grid label: {json}"
+    );
+    assert!(
+        json.contains("December 15, 2026, MARK"),
+        "dayMarkedAriaLabel is appended to marked day cells: {json}"
+    );
+    assert!(
+        json.contains("YP December 2026"),
+        "yearPickerHeaderAriaLabel labels the day-view header: {json}"
+    );
+
+    let header = cx.debug_bounds("calendar-header").expect("calendar header");
+    cx.simulate_click(header.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let json = cx
+        .update(|window, _| window.debug_a11y_tree_json())
+        .expect("accessibility tree is captured");
+    assert!(
+        json.contains("MP 2026"),
+        "monthPickerHeaderAriaLabel labels the month-view header: {json}"
     );
 }
 
