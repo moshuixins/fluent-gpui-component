@@ -69,7 +69,7 @@
 | `Select` | ✅ | options、value/default、placeholder、appearance、size、disabled、onChange | 输入同源外观、Listbox shadow16 | 点击/方向键/Home/End/字母跳转 | 自绘 Listbox 而非原生 select |
 | `Dropdown` | ✅ | options、单选/多选、groups、clearable、value/default、onOptionSelect | 触发器 + listbox、选中 checkmark | 点击、键盘、清除 | 无 |
 | `Combobox` | ✅ | options、单选/多选、freeform、clearable、open/default、onChange/onOptionSelect | 输入 + listbox、焦点底边 | 输入过滤由 `on_change` 驱动;Down/Up/Enter/Esc/Tab | 无内置过滤(与 React 一致) |
-| `TagPicker` | ✅ | options、selected/default、selectionMode、appearance、size、open/default、placeholder、disabled、invalid、width、group_header/group、menu | Tag 内嵌输入框、分组标题、Popover | 输入过滤、Down/Up/Enter/Backspace/Esc | 无 `TagPickerCell` 等 React 槽类型;分组通过 builder |
+| `TagPicker` | ✅ | options、selected/default、selectionMode、appearance、size、open/default、placeholder、disabled、invalid、width、group_header/group、menu | Tag 内嵌输入框、分组标题、Popover | 输入过滤、Down/Up/Enter/Backspace/Esc | 无 `TagPickerCell` 等 React 槽类型;分组通过 builder(API 模型不适用) |
 | `List` | ✅ | items、ListGroup/group、ListItem::height、selectionMode、selected/default、height、onSelectionChange | Fluent 行、选中/hover;行高由内容测量(最小 40)或显式 height 决定;分组标题 32px、不可选 | 键盘 Up/Down/Home/End/Enter,活动行自动滚入视口并跳过分组标题;内容变化 remeasure | 无 |
 | `Table` / `DataGrid` | ✅ | columns(初始宽度)、rows、selectionMode、selectAll、sort cycle、size、onSelect/onSort、resizableColumns、onColumnResize、reorderableColumns、onColumnReorder | Fluent 表头/行/选中;列右缘 8px 拖拽带、hover 分隔线 | 键盘 active row、表头排序;拖拽列宽(最小 48px)、拖拽表头按最近中心重排,重排不触发排序 | `DataGrid` 为别名 |
 | `Tree` | ✅ | nodes、size、height、selected、selectionMode single/multi、selectedItems、onSelect/onSelectionChange/onExpand、draggable、onMove(dragged,target,Before/After/Inside) | Fluent 行高 32/28、缩进、箭头;多选行 16px 复选框;拖拽浮动预览、2px Before/After 线、Inside 描边;focus ring | Up/Down/Left/Right/Enter、点击展开;多选空格切换;拖拽到行纵向 1/4/3/4 区域得到 Before/After,文件夹中部 Inside;禁止拖入自身子树 | 无 |
@@ -78,7 +78,7 @@
 
 | 组件 | 状态 | 参数 | 样式 / 阴影 | 交互 / 动画 | 差异 |
 |---|---|---|---|---|---|
-| `Tabs` | ✅ | vertical、size、appearance 四档、selected/default、onChange | 指示条 3px compound、胶囊/下划线 | 方向键、300ms spring 指示条 | 无内容面板过渡 |
+| `Tabs` | ✅ | vertical、size、appearance 四档、selected/default、onChange | 指示条 3px compound、胶囊/下划线 | 方向键、300ms spring 指示条 | 无(本库对应 TabList,面板由调用方渲染) |
 | `Breadcrumb` | ✅ | items、size、divider、maxItems、overflowAriaLabel、icon/href/current/disabled/onClick | Fluent 字号/间距、hover 下划线;`…` 省略按钮 24px | Tab/Enter;容器宽度不足或超过 maxItems 时保留首项 + 末尾项,中间项进入 Popover 菜单,宽度恢复自动展开 | 无 |
 | `Accordion` | ✅ | collapsible、multiple、openItems/default、onToggle、appearance、size、iconPosition | Fluent 面板、32/44/56 | 键盘切换;展开/收起先测量内容高度,再以 200ms 高度+透明度过渡并裁剪,收起结束才卸载 | 无 |
 | `Nav` | ✅ | selected/default、item icon/badge/disabled/href、category 展开、section/divider、maxItems、collapseWidth、narrowMaxItems、tabbable | 选中 3px 品牌条、semibold;More 行为导航项样式 | 点击/Enter/Space;tabbable=false(默认)单一 Tab 停靠点 + Up/Down/Home/End 移动、Left/Right 收起/展开分类并进入子项;tabbable=true 每项进入 Tab 序;超出 maxItems 或宽度低于 collapseWidth 时根级条目收进 More Popover 菜单(含分类/分组/分隔线),宽度恢复自动展开 | 无 |
