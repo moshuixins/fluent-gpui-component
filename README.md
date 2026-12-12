@@ -7,6 +7,8 @@ Fluent 2 设计语言的 GPUI 组件库。构建在 [`gpui-fast`](https://crates
 
 组件文档：https://moshuixins.github.io/fluent-gpui-component/
 
+文档站为每个组件提供独立页面，并内嵌按需加载的真实 GPUI WebAssembly 画廊。
+
 逐组件的 Fluent v9 参数/样式/动画/阴影对照与 gpui 平台限制处理，见
 [docs/fluent-v9-audit.md](docs/fluent-v9-audit.md)。
 
