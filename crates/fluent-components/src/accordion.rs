@@ -11,8 +11,10 @@
 //! | `size` | small(32)/ medium(44)/ large(56) 头高 |
 //! | `expand_icon_position` | start / end(默认) |
 //!
-//! 每个头是真正的按钮(Tab 可达,Enter/Space 开合),面板展开时做 200ms
-//! 淡入。gpui 没有高度动画,收起是即时的;这属于已知的动效差异。
+//! 每个头是真正的按钮(Tab 可达,Enter/Space 开合)。面板展开/收起时先
+//! 测量内容高度,再用 200ms `durationNormal` + `curveDecelerateMid` 动画
+//! 过渡高度并裁剪溢出;收起动画结束后才卸载内容(与 Fluent Collapse 的
+//! `unmountOnExit` 一致)。
 
 use fluent_base::{
     A11yDisabledExt as _, ActiveTheme, ColorExt, StyleBuilderExt, gap_refinement,
@@ -149,6 +151,16 @@ impl RenderOnce for AccordionItem {
 #[derive(Default)]
 struct AccordionState {
     open: Vec<SharedString>,
+}
+
+/// 单个面板的高度动画状态。`visible` 在收起动画期间保持为 true,
+/// `measured` 是上一次布局测得的内容(含面板 padding)高度。
+#[derive(Default)]
+struct AccordionPanelState {
+    visible: bool,
+    closing: bool,
+    generation: u64,
+    measured: Option<f32>,
 }
 
 /// Fluent 折叠面板。
@@ -478,32 +490,141 @@ impl RenderOnce for Accordion {
                 })
                 .child(header.a11y_disabled(is_disabled));
 
-            if is_open {
+            let panel_state = window
+                .use_keyed_state(
+                    ElementId::NamedChild(
+                        Arc::new(ElementId::Name(
+                            format!("{id}-accordion").into(),
+                        )),
+                        format!("panel-state-{index}").into(),
+                    ),
+                    cx,
+                    |_, _| Rc::new(RefCell::new(AccordionPanelState::default())),
+                )
+                .read(cx)
+                .clone();
+            let (panel_visible, panel_closing, panel_generation, start_close) = {
+                let mut state = panel_state.borrow_mut();
+                let mut start_close = false;
+                if is_open {
+                    if !state.visible || state.closing {
+                        state.visible = true;
+                        state.closing = false;
+                        state.measured = None;
+                        state.generation = state.generation.wrapping_add(1);
+                    }
+                } else if state.visible && !state.closing {
+                    state.closing = true;
+                    state.generation = state.generation.wrapping_add(1);
+                    start_close = true;
+                }
+                (
+                    state.visible,
+                    state.closing,
+                    state.generation,
+                    start_close,
+                )
+            };
+            if start_close {
+                let handle = window.window_handle();
+                let timer_state = panel_state.clone();
+                cx.spawn(async move |cx| {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(
+                            MotionDuration::Normal.ms(),
+                        ))
+                        .await;
+                    let finished = {
+                        let mut state = timer_state.borrow_mut();
+                        if state.generation == panel_generation && state.closing {
+                            state.visible = false;
+                            state.closing = false;
+                            true
+                        } else {
+                            false
+                        }
+                    };
+                    if finished {
+                        handle
+                            .update(cx, |_, window, _| window.refresh())
+                            .ok();
+                    }
+                })
+                .detach();
+            }
+
+            if panel_visible {
                 let padding = size.padding_h();
                 let panel_id = ElementId::NamedChild(
                     Arc::new(ElementId::Name(format!("{id}-accordion").into())),
                     format!("panel-{index}").into(),
                 );
+                let measured_for_children = panel_state.clone();
+                let measured_for_animation = panel_state.clone();
                 item_wrapper = item_wrapper.child(
                     div()
+                        .on_children_prepainted(move |bounds, window, _cx| {
+                            let Some(bounds) = bounds.first() else {
+                                return;
+                            };
+                            let height = bounds.size.height.as_f32();
+                            let mut state = measured_for_children.borrow_mut();
+                            if state
+                                .measured
+                                .is_none_or(|measured| (measured - height).abs() > 0.5)
+                            {
+                                state.measured = Some(height);
+                                drop(state);
+                                // 也请求一帧:reduce_motion 下 with_animation
+                                // 不会自行续帧,需要主动让视图带上新高度。
+                                window.request_animation_frame();
+                                window.refresh();
+                            }
+                        })
                         .id(panel_id.clone())
                         .debug_selector(|| "accordion-panel".into())
-                        .style_with(move |s| {
-                            s.background = Some(panel_bg.hsla().into());
-                            s.padding.bottom = Some(px(padding).into());
-                            s.padding.left = Some(px(padding).into());
-                            s.padding.right = Some(px(padding).into());
+                        .style_with(|s| {
+                            // 高度动画期间裁剪内容,避免溢出到相邻项。
+                            s.overflow.x = Some(gpui::Overflow::Hidden);
+                            s.overflow.y = Some(gpui::Overflow::Hidden);
                         })
+                        .with_animation(
+                            ElementId::NamedChild(
+                                Arc::new(ElementId::Name(
+                                    format!("{id}-accordion").into(),
+                                )),
+                                format!("panel-motion-{index}-{panel_generation}")
+                                    .into(),
+                            ),
+                            Animation::new(std::time::Duration::from_millis(
+                                MotionDuration::Normal.ms(),
+                            ))
+                            .with_easing(fluent_base::easing(Curve::DecelerateMid)),
+                            move |el, delta| {
+                                let measured = measured_for_animation
+                                    .borrow()
+                                    .measured
+                                    .unwrap_or(0.0);
+                                let progress = if panel_closing {
+                                    1.0 - delta
+                                } else {
+                                    delta
+                                };
+                                el.opacity(progress).style_with(move |s| {
+                                    s.size.height =
+                                        Some(px(measured * progress).into());
+                                })
+                            },
+                        )
                         .child(
                             div()
-                                .with_animation(
-                                    panel_id,
-                                    Animation::new(std::time::Duration::from_millis(
-                                        MotionDuration::Normal.ms(),
-                                    ))
-                                    .with_easing(fluent_base::easing(Curve::DecelerateMid)),
-                                    |el, delta| el.opacity(delta),
-                                )
+                                .flex_none()
+                                .style_with(move |s| {
+                                    s.background = Some(panel_bg.hsla().into());
+                                    s.padding.bottom = Some(px(padding).into());
+                                    s.padding.left = Some(px(padding).into());
+                                    s.padding.right = Some(px(padding).into());
+                                })
                                 .child(item.content),
                         ),
                 );

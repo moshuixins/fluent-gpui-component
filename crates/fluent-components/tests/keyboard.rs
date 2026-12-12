@@ -786,6 +786,7 @@ fn accordion_headers_toggle_with_keyboard(cx: &mut TestAppContext) {
 
     tap_visual(cx, "tab");
     tap_visual(cx, "space");
+    finish_exit(cx);
     assert!(
         cx.debug_bounds("accordion-panel").is_none(),
         "Space collapses the focused header (collapsible)"
@@ -4183,5 +4184,103 @@ fn calendar_go_to_today_navigates_without_selecting(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("calendar-day-2026-12-12").is_some(),
         "today's cell is rendered after navigation"
+    );
+}
+
+#[gpui::test]
+fn accordion_panel_animates_measured_height(cx: &mut TestAppContext) {
+    cx.update(init);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        struct HeightHarness;
+        impl Render for HeightHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().size_full().child(
+                    Accordion::new("acc-height")
+                        .collapsible(true)
+                        .default_open_items(["one"])
+                        .item(AccordionItem::new(
+                            "one",
+                            "One",
+                            div()
+                                .debug_selector(|| "acc-height-content".into())
+                                .style_with(|s| {
+                                    s.size.height = Some(px(80.0).into());
+                                })
+                                .child("Measured content"),
+                        )),
+                )
+            }
+        }
+        Root::new(cx.new(|_| HeightHarness), window, cx)
+    });
+
+    let pump = |cx: &mut VisualTestContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(16));
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    for _ in 0..16 {
+        pump(cx);
+    }
+    let open = cx
+        .debug_bounds("accordion-panel")
+        .expect("open panel is laid out");
+    let open_height = open.size.height.as_f32();
+    assert!(
+        (open_height - 92.0).abs() < 2.0,
+        "panel height includes measured content (80) plus padding (12): {open_height}"
+    );
+
+    tap_visual(cx, "tab");
+    tap_visual(cx, "space");
+    assert!(
+        cx.debug_bounds("accordion-panel").is_some(),
+        "panel stays mounted while collapsing"
+    );
+    for _ in 0..4 {
+        pump(cx);
+    }
+    let mid = cx
+        .debug_bounds("accordion-panel")
+        .expect("panel is still collapsing");
+    let mid_height = mid.size.height.as_f32();
+    assert!(
+        mid_height > 0.0 && mid_height < open_height,
+        "panel height shrinks during the collapse animation: {mid_height} / {open_height}"
+    );
+
+    for _ in 0..12 {
+        pump(cx);
+    }
+    assert!(
+        cx.debug_bounds("accordion-panel").is_none(),
+        "collapsed panel unmounts after the animation"
+    );
+
+    tap_visual(cx, "space");
+    let early = cx
+        .debug_bounds("accordion-panel")
+        .expect("reopened panel is mounted immediately");
+    assert!(
+        early.size.height.as_f32() < 10.0,
+        "reopening starts from zero height: {}",
+        early.size.height.as_f32()
+    );
+
+    for _ in 0..16 {
+        pump(cx);
+    }
+    let reopened = cx
+        .debug_bounds("accordion-panel")
+        .expect("reopened panel");
+    assert!(
+        (reopened.size.height.as_f32() - open_height).abs() < 2.0,
+        "reopened panel returns to the measured height: {}",
+        reopened.size.height.as_f32()
     );
 }

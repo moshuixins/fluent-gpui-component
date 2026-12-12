@@ -314,7 +314,7 @@ Button / CheckBox / TextBox 的 32px 高度、4px 圆角、14px 字号与之一�
 | `Toast` / `ToastHost` | 命令式队列:show(options) / dismiss / dismissAll;intent info/success/warning/error、title/body/action、timeout(默认 5s,None 常驻);320px、shadow8、1px 透明描边、淡入淡出;最多保留 5 条。已知差异:无高度/位移动画,悬停暂停未做 |
 | `Drawer` | open / position start·end·bottom / size 320·592·940·full / title / separator / closable;焦点陷阱、Esc、遮罩关闭与焦点归还复用 gpui-base Sheet;面板 400ms 从停靠侧滑入,关闭时滑出并让遮罩同步淡出,400ms 后卸载(退场期间 BaseSheet 保持挂载) |
 | `TeachingPopover` | target / steps / open·defaultOpen / step·defaultStep / appearance neutral·brand / dontShow;标题+关闭、正文、Don't show again、1 of N、Back/Next(末步 Finish);onOpenChange / onStepChange / onFinish / onDontShow;定位与 Esc/外部关闭复用 Popover |
-| `Accordion` | collapsible / multiple / openItems / defaultOpenItems / onToggle(value, open, openItems);appearance transparent / filled / subtle、size 32/44/56、图标 start/end;面板 200ms 淡入(高度收起为即时,已知动效差异) |
+| `Accordion` | collapsible / multiple / openItems / defaultOpenItems / onToggle(value, open, openItems);appearance transparent / filled / subtle、size 32/44/56、图标 start/end;面板展开/收起先测量内容高度,再做 200ms 高度+透明度过渡并裁剪溢出,收起动画结束才卸载(unmountOnExit) |
 | `Breadcrumb` | size small(24)/ medium(32)/ large(40)、可替换 divider;item 支持 icon / href / current / disabled / on_click;非当前项 Tab 可达并出焦点环,hover 下划线 |
 | `Select` | 与 Input 同源的 appearance × size、invalid / disabled;`value` / `defaultValue` / `onChange`;自绘 Listbox(4px 圆角、shadow16、宽度跟随触发器);Down/Up 打开并移动高亮,Home/End 与字母 typeahead,Enter/Space 提交,Esc 取消并归还焦点 |
 | `RangeSlider` | value·defaultValue `{start,end}` / min·max·step / size small·medium / vertical·length / disabled / onChange;双拇指 role=slider,方向键步进、Home/End、PageUp/Down,拖动按最近拇指拾取并保持 start ≤ end |
@@ -460,7 +460,7 @@ cargo run -p gallery -- --dark  # 以暗色启动,便于对照截图
 | `fluent-components` | **操作**:`Button`(appearance × color × shape × size)、`ToggleButton`、`CompoundButton`、`MenuButton`、`SplitButton`<br>**选择**:`Select`、`Dropdown`(单选/多选/分组/清除)、`Combobox`(可编辑/多选/freeform)、`TagPicker`、`Checkbox`(三态)、`Switch`、`Radio`、`RadioGroup`<br>**输入**:`TextInput`、`SearchBox`、`Textarea`、`NumberInput`、`Slider`、`RangeSlider`、`SpinButton`(NumberInput 别名)、`ColorPicker`、`SwatchPicker`、`OtpInput`、`Calendar`、`DatePicker`、`TimePicker`、`Label`、`InfoLabel`、`Field`、`Link`<br>**导航**:`Tabs`、`Breadcrumb`、`Accordion`、`Toolbar`、`Nav`、`Tree`<br>**展示**:`Text`(六级字号 + wrap)、`Divider`、`Image`、`Avatar`、`AvatarGroup`、`Persona`、`Tag`、`InteractionTag`、`MessageBar`、`Rating`、`List`、`Table`、`Overflow`、`Carousel`、`Badge` / `CounterBadge` / `PresenceBadge`(appearance × color × shape × size)、`Card`、`Progress`、`Spinner`、`Skeleton`<br>**浮层**:`Popover`、`Menu`、`MenuGrid`、`Dialog`、`AlertDialog`、`Drawer`、`TeachingPopover`、`Tooltip`(属性式)、`ToastHost` |
 
 gallery 已验证:light / dark / high-contrast 主题、品牌切换(Web ↔ Teams)、受控状态写回与重绘。
-键盘路径由 `tests/keyboard.rs` 的 75 个集成测试覆盖。
+键盘路径由 `tests/keyboard.rs` 的 76 个集成测试覆盖。
 
 ### 已知限制
 

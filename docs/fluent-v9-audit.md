@@ -14,7 +14,7 @@
 
 验证基线:
 
-- 75 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
+- 76 个集成测试(`crates/fluent-components/tests/keyboard.rs`)
 - 46 个 lib 单测(fluent-base 9 / fluent-components 8 / fluent-tokens 29)
 - `cargo clippy --workspace --all-targets` 无警告
 - gallery 手测 + Windows UIA 无障碍树抽查
@@ -80,7 +80,7 @@
 |---|---|---|---|---|---|
 | `Tabs` | ✅ | vertical、size、appearance 四档、selected/default、onChange | 指示条 3px compound、胶囊/下划线 | 方向键、300ms spring 指示条 | 无内容面板过渡 |
 | `Breadcrumb` | ✅ | items、size、divider、icon/href/current/disabled/onClick | Fluent 字号/间距、hover 下划线 | Tab/Enter | 无溢出折叠 |
-| `Accordion` | ✅ | collapsible、multiple、openItems/default、onToggle、appearance、size、iconPosition | Fluent 面板、32/44/56 | 键盘切换、面板 200ms 淡入 | 高度收起即时,无高度动画 |
+| `Accordion` | ✅ | collapsible、multiple、openItems/default、onToggle、appearance、size、iconPosition | Fluent 面板、32/44/56 | 键盘切换;展开/收起先测量内容高度,再以 200ms 高度+透明度过渡并裁剪,收起结束才卸载 | 无 |
 | `Nav` | ✅ | selected/default、item icon/badge/disabled/href、category 展开、section/divider | 选中 3px 品牌条、semibold | 点击/键盘 | 无 NavDrawer / 溢出菜单 |
 | `Toolbar` | ✅ | vertical、disabled、child、group、divider;复用 gpui-base role=toolbar 与方向键循环 | 1px 描边、4px 圆角、8px 间距 | 方向键循环焦点 | 未暴露 `size`;子项使用通用 Button |
 | `Menu` | ✅ | 普通项、checkbox/radio/switch、link、groupHeader、separator、icon/secondary/subText、submenu、hoverDelay(默认 500ms)、openOnHover(子菜单默认 true) | 4px 面板、138–300、shadow16 | 键盘 roving、子菜单右侧 Popover;悬停 500ms 自动展开、离开 500ms 收回(父项与面板共同判定),点击可切换 | 无 |
@@ -153,7 +153,6 @@
 | `List` | 行高固定 | uniform_list 限制 |
 | `DatePicker` | `mountNode` 不适用;`strings` 不含日期掩码格式 | 已记录 |
 | `TimePicker` | `dateAnchor` 不适用 | 仅时间模型 |
-| `Accordion` | 面板高度收起即时 | 需测量高度+spring |
 | `Toast` | 悬停暂停、堆叠高度动画未做 | 需 hover 暂停计时器 |
 | `RatingDisplay` | 半星为字形近似 | 图标集缺失 |
 | `AvatarGroup` | pie 布局按 stack 近似 | 需真实扇形叠放算法 |
