@@ -20,7 +20,7 @@ use fluent_components::{
     Dropdown,
     DropdownOptionSelect, InfoLabel, InteractionTag, Nav, NavCategory, NavItem, Radio, RadioGroup,
     Calendar, CalendarDate, CalendarLayout, Carousel, CarouselCard, CarouselMotion, CarouselNavLayout, DatePicker, List,
-    ListItem, Menu, MenuGrid, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
+    ListItem, Menu, MenuGrid, MenuGridGroup, MenuGridItem, Popover, RangeSlider, RangeSliderValue, TagPicker, TimeOfDay,
     TimePicker,
     ListSelectionMode,
     Overflow,
@@ -2736,5 +2736,77 @@ fn calendar_overlay_toggles_day_and_month(cx: &mut TestAppContext) {
     assert!(
         cx.debug_bounds("calendar-month-grid").is_none(),
         "second header click returns to the day picker"
+    );
+}
+
+#[gpui::test]
+fn menu_grid_groups_and_submenu(cx: &mut TestAppContext) {
+    cx.update(init);
+    let clicks = Rc::new(RefCell::new(Vec::<gpui::SharedString>::new()));
+    let clicks_for_view = clicks.clone();
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        struct GridHarness {
+            clicks: Rc<RefCell<Vec<gpui::SharedString>>>,
+        }
+        impl Render for GridHarness {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let clicks = self.clicks.clone();
+                div().size_full().child(
+                    MenuGrid::new("menu-grid-group-test")
+                        .group(
+                            MenuGridGroup::new("People")
+                                .item(MenuGridItem::new("Alpha").on_click({
+                                    let clicks = clicks.clone();
+                                    move |_, _, _| clicks.borrow_mut().push("alpha".into())
+                                }))
+                                .item(MenuGridItem::new("Bravo").on_click({
+                                    let clicks = clicks.clone();
+                                    move |_, _, _| clicks.borrow_mut().push("bravo".into())
+                                })),
+                        )
+                        .item(
+                            MenuGridItem::new("Charlie")
+                                .submenu(
+                                    Menu::new("menu-grid-submenu-menu")
+                                        .action("Show profile", |_, _, _| {})
+                                        .action("Remove", |_, _, _| {}),
+                                )
+                                .on_click({
+                                    let clicks = clicks.clone();
+                                    move |_, _, _| clicks.borrow_mut().push("charlie".into())
+                                }),
+                        ),
+                )
+            }
+        }
+        let harness = cx.new(move |_| GridHarness {
+            clicks: clicks_for_view,
+        });
+        Root::new(harness, window, cx)
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("menu-grid-group-header").is_some());
+
+    cx.simulate_keystrokes("tab");
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        clicks.borrow().as_slice(),
+        &[gpui::SharedString::from("charlie")],
+        "group headers are skipped by arrow navigation"
+    );
+
+    clicks.borrow_mut().clear();
+    let submenu = cx
+        .debug_bounds("menu-grid-submenu-trigger")
+        .expect("submenu trigger");
+    cx.simulate_click(submenu.center(), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("menu-grid-submenu").is_some());
+    assert!(
+        clicks.borrow().is_empty(),
+        "opening the submenu does not activate the row"
     );
 }

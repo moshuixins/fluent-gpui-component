@@ -26,7 +26,7 @@ use fluent_components::{
     InteractionTagAppearance, InteractionTagSize, LabelPosition, Link,
     LinkAppearance, List, ListItem, ListSelectionMode, Menu, MenuButton, MenuItem, MessageBar,
     MessageBarIntent, MessageBarLayout,
-    MenuGrid, MenuGridItem, Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow, OverflowItem,
+    MenuGrid, MenuGridGroup, MenuGridItem, Nav, NavCategory, NavItem, NumberInput, OtpInput, Overflow, OverflowItem,
     Persona, Popover, Rating,
     RatingColor,
     RatingDisplay, RatingSize, SelectOption, Tag,
@@ -1746,17 +1746,25 @@ fn display(theme: &Theme) -> impl IntoElement {
         .child(
             Card::new().child(
                 MenuGrid::new("menu-grid-demo")
-                    .item(
-                        MenuGridItem::new("Chat participants")
-                            .icon("◍")
-                            .sub_text("Ada Lovelace")
-                            .on_click(|_, _, _| {}),
-                    )
-                    .item(
-                        MenuGridItem::new("Settings")
-                            .icon("⚙")
-                            .sub_text("Preferences")
-                            .on_click(|_, _, _| {}),
+                    .group(
+                        MenuGridGroup::new("People")
+                            .item(
+                                MenuGridItem::new("Chat participants")
+                                    .icon("◍")
+                                    .sub_text("Ada Lovelace")
+                                    .submenu(
+                                        Menu::new("menu-grid-demo-submenu")
+                                            .action("Show profile", |_, _, _| {})
+                                            .action("Remove", |_, _, _| {}),
+                                    )
+                                    .on_click(|_, _, _| {}),
+                            )
+                            .item(
+                                MenuGridItem::new("Settings")
+                                    .icon("⚙")
+                                    .sub_text("Preferences")
+                                    .on_click(|_, _, _| {}),
+                            ),
                     ),
             ),
         )
