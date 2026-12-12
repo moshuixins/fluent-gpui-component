@@ -1,5 +1,7 @@
 # fluent-gpui-component
 
+[![CI](https://github.com/moshuixins/fluent-gpui-component/actions/workflows/ci.yml/badge.svg)](https://github.com/moshuixins/fluent-gpui-component/actions/workflows/ci.yml)
+
 Fluent 2 设计语言的 GPUI 组件库。构建在 [`gpui-fast`](https://crates.io/crates/gpui-fast) 之上。
 
 逐组件的 Fluent v9 参数/样式/动画/阴影对照与 gpui 平台限制处理，见

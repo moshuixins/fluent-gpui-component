@@ -2,6 +2,7 @@
 name = "fluent-icons"
 description = "Fluent System Icons with on-demand embedding"
 version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

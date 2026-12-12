@@ -2,6 +2,7 @@
 name = "fluent-tokens"
 description = "Fluent 2 design tokens: global palettes, alias semantics, and scales"
 version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

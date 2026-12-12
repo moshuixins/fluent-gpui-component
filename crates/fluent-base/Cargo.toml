@@ -2,6 +2,7 @@
 name = "fluent-base"
 description = "Headless Fluent 2 primitives: theme global, styling bridges, and unstyled control behavior"
 version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true

@@ -2,6 +2,7 @@
 name = "fluent-components"
 description = "Fluent 2 styled components for GPUI"
 version.workspace = true
+repository.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
