@@ -1,13 +1,15 @@
 ---
 title: TimePicker
-description: 时间输入与下拉。
+description: TimePicker 用来选时间，可以直接输入，也可以从下拉列表里选。
 ---
 
 # TimePicker
 
+TimePicker 用来选时间，可以直接输入，也可以从下拉列表里选。
+
 <WasmDemo component="time-picker" />
 
-时间输入与下拉。
+## 用法
 
 ```rust
 use fluent_components::{HourCycle, TimeOfDay, TimePicker};

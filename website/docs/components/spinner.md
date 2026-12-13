@@ -1,17 +1,19 @@
 ---
 title: Spinner
-description: 加载圆环。
+description: Spinner 是加载动画，可以带标签。
 ---
 
 # Spinner
 
+Spinner 是加载动画，可以带标签。
+
 <WasmDemo component="spinner" />
 
-加载圆环。
-
 ::: info 相关
-本页代码片段也包含 Progress, Skeleton 的用法。
+示例里也用到 Progress、Skeleton。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

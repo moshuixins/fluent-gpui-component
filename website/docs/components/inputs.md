@@ -1,11 +1,11 @@
 ---
 title: 输入
-description: 文本、数字、验证码、颜色与表单容器。
+description: 文本、数字、验证码、颜色输入，以及 Label、Field、Link 这些表单零件。
 ---
 
 # 输入
 
-文本、数字、验证码、颜色与表单容器。
+文本、数字、验证码、颜色输入，以及 Label、Field、Link 这些表单零件。
 
 <div class="component-grid">
   <a class="component-card" href="./text-input">

@@ -5,7 +5,7 @@ description: 按操作、输入、选择、日期、导航、数据、展示与�
 
 # 组件目录
 
-组件按用途分组。每组页面包含导入方式、基础用法、关键参数、键盘与无障碍说明。
+每个组件页有一句话说明、可运行的 WebAssembly 示例和 API 用法。
 
 <div class="component-grid">
   <a class="component-card" href="./actions">
@@ -44,12 +44,4 @@ description: 按操作、输入、选择、日期、导航、数据、展示与�
 
 ## 组件数量
 
-`fluent-components` 目前导出 60+ 个组件与辅助类型，覆盖 Fluent UI React v9 的核心组件集：
-
-- 操作与按钮家族
-- 表单输入与选择
-- 日期与时间
-- 导航与结构
-- 数据展示与表格
-- 浮层与反馈
-- 主题、图标与无障碍基础设施
+`fluent-components` 目前导出 60+ 个组件和辅助类型，覆盖 Fluent UI React v9 的常用控件：按钮、表单、日期、导航、数据表格和浮层，也包括主题、图标与无障碍基础设施。

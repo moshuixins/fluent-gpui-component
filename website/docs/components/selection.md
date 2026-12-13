@@ -1,11 +1,11 @@
 ---
 title: 选择
-description: 布尔、单选、下拉、滑块与评分。
+description: 复选框、开关、单选、下拉、滑块和评分。
 ---
 
 # 选择
 
-布尔、单选、下拉、滑块与评分。
+复选框、开关、单选、下拉、滑块和评分。
 
 <div class="component-grid">
   <a class="component-card" href="./checkbox">

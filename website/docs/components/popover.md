@@ -1,13 +1,15 @@
 ---
 title: Popover
-description: 浮层。
+description: Popover 是挂在触发器旁边的浮层，点击或悬停都可以打开。
 ---
 
 # Popover
 
+Popover 是挂在触发器旁边的浮层，点击或悬停都可以打开。
+
 <WasmDemo component="popover" />
 
-浮层。
+## 用法
 
 ```rust
 use fluent_components::{Button, Popover, PopoverAppearance};

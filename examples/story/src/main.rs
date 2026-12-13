@@ -16,6 +16,7 @@ use gpui::{
 
 pub struct StoryRoot {
     pub slug: String,
+    pub embedded: bool,
     pub text_input: Entity<TextInput>,
     pub search_box: Entity<SearchBox>,
     pub textarea: Entity<Textarea>,
@@ -29,7 +30,7 @@ pub struct StoryRoot {
 }
 
 impl StoryRoot {
-    fn new(slug: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(slug: String, embedded: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let text = cx.new(|cx| InputState::new(window, cx).placeholder("Type here"));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
         let textarea = cx.new(|cx| TextareaState::new(window, cx));
@@ -38,6 +39,7 @@ impl StoryRoot {
         let toast = cx.new(|_| ToastHost::new());
         Self {
             slug,
+            embedded,
             text_input: cx.new(|cx| TextInput::new("story-text", text, cx)),
             search_box: cx.new(|cx| SearchBox::new("story-search", search, cx)),
             textarea: cx.new(|cx| Textarea::new("story-textarea", textarea, cx)),
@@ -55,6 +57,16 @@ impl StoryRoot {
 impl Render for StoryRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
+        let viewport_width = window.viewport_size().width;
+        let narrow = viewport_width < px(440.0);
+        let (page_padding, min_width) = if narrow { (12.0, 240.0) } else { (32.0, 320.0) };
+        let mut max_width = viewport_width - px(page_padding * 2.0);
+        if max_width > px(760.0) {
+            max_width = px(760.0);
+        }
+        if max_width < px(min_width) {
+            max_width = px(min_width);
+        }
         let (title, body) = stories::demo(self, window, cx);
         let scroll = div()
             .id("story-scroll")
@@ -67,20 +79,18 @@ impl Render for StoryRoot {
                     .flex()
                     .flex_col()
                     .items_center()
-                    .style_with(|s| {
-                        s.padding = padding_refinement(32.0, 32.0);
+                    .style_with(move |s| {
+                        s.padding = padding_refinement(page_padding, page_padding);
                         s.gap = gap_refinement(16.0, 0.0);
                     })
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .style_with(|s| {
-                                s.min_size.width = Some(px(320.0).into());
-                                s.max_size.width = Some(px(760.0).into());
-                                s.gap = gap_refinement(16.0, 0.0);
-                            })
-                            .child(
+                    .child({
+                        let mut column = div().flex().flex_col().style_with(move |s| {
+                            s.min_size.width = Some(px(min_width).into());
+                            s.max_size.width = Some(max_width.into());
+                            s.gap = gap_refinement(16.0, 0.0);
+                        });
+                        if !self.embedded {
+                            column = column.child(
                                 div()
                                     .flex()
                                     .flex_col()
@@ -91,23 +101,24 @@ impl Render for StoryRoot {
                                             .size(TextSize::S200)
                                             .color(theme.colors.neutral_foreground_3.hsla()),
                                     ),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .style_with(move |s| {
-                                        s.padding = padding_refinement(24.0, 24.0);
-                                        s.gap = gap_refinement(16.0, 0.0);
-                                        s.background =
-                                            Some(theme.colors.neutral_background_1.hsla().into());
-                                        s.corner_radii = corners_refinement(8.0);
-                                        s.border_widths = border_refinement(1.0);
-                                        s.border_color = Some(theme.colors.neutral_stroke_2.hsla());
-                                    })
-                                    .child(body),
-                            ),
-                    ),
+                            );
+                        }
+                        column.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .style_with(move |s| {
+                                    s.padding = padding_refinement(24.0, 24.0);
+                                    s.gap = gap_refinement(16.0, 0.0);
+                                    s.background =
+                                        Some(theme.colors.neutral_background_1.hsla().into());
+                                    s.corner_radii = corners_refinement(8.0);
+                                    s.border_widths = border_refinement(1.0);
+                                    s.border_color = Some(theme.colors.neutral_stroke_2.hsla());
+                                })
+                                .child(body),
+                        )
+                    }),
             );
 
         div()
@@ -128,36 +139,50 @@ pub fn wasm_main() {
 fn run_platform() {
     gpui_platform::web_init();
     let app = gpui_platform::single_threaded_web();
-    std::mem::forget(app.run_embedded(|cx| start_app(cx, slug())));
+    let (slug, embedded) = route();
+    std::mem::forget(app.run_embedded(move |cx| start_app(cx, slug, embedded)));
 }
 
 #[cfg(not(target_family = "wasm"))]
 fn run_platform() {
-    let slug = slug();
-    gpui_platform::application().run(move |cx| start_app(cx, slug));
+    let (slug, embedded) = route();
+    gpui_platform::application().run(move |cx| start_app(cx, slug, embedded));
 }
 
-fn slug() -> String {
+fn route() -> (String, bool) {
     #[cfg(target_family = "wasm")]
     {
+        let mut slug = "button".to_string();
+        let mut embedded = false;
         if let Some(window) = web_sys::window()
             && let Ok(search) = window.location().search()
         {
             for pair in search.trim_start_matches('?').split('&') {
                 let mut parts = pair.splitn(2, '=');
-                if parts.next() == Some("component") {
-                    return parts.next().unwrap_or("button").to_string();
+                match parts.next() {
+                    Some("component") => {
+                        slug = parts.next().unwrap_or("button").to_string();
+                    }
+                    Some("embedded") => {
+                        embedded = parts.next() == Some("1");
+                    }
+                    _ => {}
                 }
             }
         }
+        (slug, embedded)
     }
-    std::env::args()
-        .skip(1)
-        .find(|arg| !arg.starts_with('-'))
-        .unwrap_or_else(|| "button".to_string())
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let slug = std::env::args()
+            .skip(1)
+            .find(|arg| !arg.starts_with('-'))
+            .unwrap_or_else(|| "button".to_string());
+        (slug, false)
+    }
 }
 
-fn start_app(cx: &mut App, slug: String) {
+fn start_app(cx: &mut App, slug: String, embedded: bool) {
     #[cfg(target_family = "wasm")]
     {
         use std::borrow::Cow;
@@ -177,7 +202,7 @@ fn start_app(cx: &mut App, slug: String) {
         theme.numeric_family = "Inter Variable";
     });
     cx.open_window(WindowOptions::default(), move |window, cx| {
-        cx.new(|cx| StoryRoot::new(slug.clone(), window, cx))
+        cx.new(|cx| StoryRoot::new(slug.clone(), embedded, window, cx))
     })
     .detach();
 }

@@ -1,11 +1,11 @@
 ---
 title: 浮层
-description: Popover、Tooltip、Menu、Dialog、Drawer、教学与 Toast。
+description: 浮层、菜单、对话框、抽屉、教学提示和 Toast。
 ---
 
 # 浮层
 
-Popover、Tooltip、Menu、Dialog、Drawer、教学与 Toast。
+浮层、菜单、对话框、抽屉、教学提示和 Toast。
 
 <div class="component-grid">
   <a class="component-card" href="./popover">

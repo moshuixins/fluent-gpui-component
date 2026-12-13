@@ -1,17 +1,19 @@
 ---
 title: RadioGroup
-description: 单选组，方向键循环。
+description: RadioGroup 把一组 Radio 放在一起，保证同时只选中一个。
 ---
 
 # RadioGroup
 
+RadioGroup 把一组 Radio 放在一起，保证同时只选中一个。
+
 <WasmDemo component="radio-group" />
 
-单选组，方向键循环。
-
 ::: info 相关
-本页代码片段也包含 Radio 的用法。
+示例里也用到 Radio。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{Radio, RadioGroup};

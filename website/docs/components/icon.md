@@ -1,13 +1,15 @@
 ---
 title: Icon
-description: Fluent System Icons。
+description: Icon 显示 Fluent System Icons 中的图标，可以按尺寸、线框/实心和颜色选择资源。
 ---
 
 # Icon
 
+Icon 显示 Fluent System Icons 中的图标，可以按尺寸、线框/实心和颜色选择资源。
+
 <WasmDemo component="icon" />
 
-Fluent System Icons。
+## 用法
 
 ```rust
 use fluent_components::{Icon, IconName, IconStyle};

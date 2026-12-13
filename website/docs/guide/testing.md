@@ -24,7 +24,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 - 动画：`advance_clock` + `simulate_next_frame` 推进并断言最终状态
 - 状态写回：受控 Checkbox、Switch、Select、Calendar 等
 
-当前共 **116 个集成测试**。
+目前有 116 个集成测试。
 
 ## 无障碍树
 

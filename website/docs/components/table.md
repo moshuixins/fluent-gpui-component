@@ -1,13 +1,15 @@
 ---
 title: Table
-description: 数据表格；DataGrid 是别名。
+description: Table 是数据表格，支持排序、多选、列宽拖拽和列重排。
 ---
 
 # Table
 
+Table 是数据表格，支持排序、多选、列宽拖拽和列重排。
+
 <WasmDemo component="table" />
 
-数据表格；DataGrid 是别名。
+## 用法
 
 ```rust
 use fluent_components::{Table, TableColumn, TableRow, TableSelectionMode};

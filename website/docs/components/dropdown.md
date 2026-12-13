@@ -1,13 +1,15 @@
 ---
 title: Dropdown
-description: 支持多选、清除与分组的下拉。
+description: Dropdown 是下拉选择，支持多选、清除和分组。
 ---
 
 # Dropdown
 
+Dropdown 是下拉选择，支持多选、清除和分组。
+
 <WasmDemo component="dropdown" />
 
-支持多选、清除与分组的下拉。
+## 用法
 
 ```rust
 use fluent_components::Dropdown;

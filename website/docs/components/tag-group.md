@@ -1,17 +1,19 @@
 ---
 title: TagGroup
-description: 标签容器。
+description: TagGroup 把多个标签排在一起，可以限制显示数量。
 ---
 
 # TagGroup
 
+TagGroup 把多个标签排在一起，可以限制显示数量。
+
 <WasmDemo component="tag-group" />
 
-标签容器。
-
 ::: info 相关
-本页代码片段也包含 Tag, InteractionTag 的用法。
+示例里也用到 Tag、InteractionTag。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

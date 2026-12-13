@@ -1,17 +1,19 @@
 ---
 title: Tag
-description: 标签。
+description: Tag 是短标签，可以带图标、颜色和关闭按钮。
 ---
 
 # Tag
 
+Tag 是短标签，可以带图标、颜色和关闭按钮。
+
 <WasmDemo component="tag" />
 
-标签。
-
 ::: info 相关
-本页代码片段也包含 InteractionTag, TagGroup 的用法。
+示例里也用到 InteractionTag、TagGroup。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

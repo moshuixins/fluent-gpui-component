@@ -1,17 +1,19 @@
 ---
 title: Radio
-description: 单选按钮。
+description: Radio 是单选按钮，通常放在 RadioGroup 里使用。
 ---
 
 # Radio
 
+Radio 是单选按钮，通常放在 RadioGroup 里使用。
+
 <WasmDemo component="radio" />
 
-单选按钮。
-
 ::: info 相关
-本页代码片段也包含 RadioGroup 的用法。
+示例里也用到 RadioGroup。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{Radio, RadioGroup};

@@ -1,13 +1,15 @@
 ---
 title: Accordion
-description: 可折叠内容面板。
+description: Accordion 把几段内容收进可展开的面板里，一次可以只展开一个，也可以同时展开多个。
 ---
 
 # Accordion
 
+Accordion 把几段内容收进可展开的面板里，一次可以只展开一个，也可以同时展开多个。
+
 <WasmDemo component="accordion" />
 
-可折叠内容面板。
+## 用法
 
 ```rust
 use fluent_components::{Accordion, AccordionItem, AccordionSize};

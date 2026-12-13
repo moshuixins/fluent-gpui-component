@@ -1,13 +1,15 @@
 ---
 title: Tabs
-description: 标签页列表。
+description: Tabs 把内容分成几页，一次只显示一页。
 ---
 
 # Tabs
 
+Tabs 把内容分成几页，一次只显示一页。
+
 <WasmDemo component="tabs" />
 
-标签页列表。
+## 用法
 
 ```rust
 use fluent_components::{Tabs, TabSize, TabsAppearance};

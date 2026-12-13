@@ -1,11 +1,11 @@
 ---
 title: 导航
-description: 标签页、面包屑、折叠、导航、工具栏与树。
+description: 标签页、面包屑、折叠面板、侧边导航、工具栏和树。
 ---
 
 # 导航
 
-标签页、面包屑、折叠、导航、工具栏与树。
+标签页、面包屑、折叠面板、侧边导航、工具栏和树。
 
 <div class="component-grid">
   <a class="component-card" href="./tabs">

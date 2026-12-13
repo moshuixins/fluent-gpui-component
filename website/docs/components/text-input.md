@@ -1,13 +1,15 @@
 ---
 title: TextInput
-description: Fluent Input 外观的单行文本输入。
+description: TextInput 是单行文本输入框，外观与 Fluent Input 一致。
 ---
 
 # TextInput
 
+TextInput 是单行文本输入框，外观与 Fluent Input 一致。
+
 <WasmDemo component="text-input" />
 
-Fluent Input 外观的单行文本输入。
+## 用法
 
 输入框由 `InputState`（gpui-base）与 `TextInput` 组件 entity 组成：
 

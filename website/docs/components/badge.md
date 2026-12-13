@@ -1,17 +1,19 @@
 ---
 title: Badge
-description: 徽标。
+description: Badge 是短小的状态标记，可以带颜色，也可以只显示一个圆点。
 ---
 
 # Badge
 
+Badge 是短小的状态标记，可以带颜色，也可以只显示一个圆点。
+
 <WasmDemo component="badge" />
 
-徽标。
-
 ::: info 相关
-本页代码片段也包含 CounterBadge, PresenceBadge 的用法。
+示例里也用到 CounterBadge、PresenceBadge。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

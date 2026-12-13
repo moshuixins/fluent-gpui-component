@@ -1,13 +1,15 @@
 ---
 title: Calendar
-description: Fluent 日历，支持日/月/年与多种布局。
+description: Calendar 是日历，可以在日、月、年三个视图之间切换。
 ---
 
 # Calendar
 
+Calendar 是日历，可以在日、月、年三个视图之间切换。
+
 <WasmDemo component="calendar" />
 
-Fluent 日历，支持日/月/年与多种布局。
+## 用法
 
 ```rust
 use fluent_components::{

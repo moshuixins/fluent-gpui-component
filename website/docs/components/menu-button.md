@@ -1,13 +1,15 @@
 ---
 title: MenuButton
-description: 带下拉指示的按钮。
+description: MenuButton 是带下拉箭头的按钮，点击后打开菜单。
 ---
 
 # MenuButton
 
+MenuButton 是带下拉箭头的按钮，点击后打开菜单。
+
 <WasmDemo component="menu-button" />
 
-带下拉指示的按钮。
+## 用法
 
 ```rust
 use fluent_components::MenuButton;

@@ -1,17 +1,19 @@
 ---
 title: Label
-description: 表单标签。
+description: Label 是表单字段的标签，可以标出必填。
 ---
 
 # Label
 
+Label 是表单字段的标签，可以标出必填。
+
 <WasmDemo component="label" />
 
-表单标签。
-
 ::: info 相关
-本页代码片段也包含 Field 的用法。
+示例里也用到 Field。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{Field, Label, LabelSize};

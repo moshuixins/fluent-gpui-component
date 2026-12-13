@@ -1,13 +1,15 @@
 ---
 title: Persona
-description: 头像 + 多行文本。
+description: Persona 把头像和多行文字放在一起，用来表示一个人。
 ---
 
 # Persona
 
+Persona 把头像和多行文字放在一起，用来表示一个人。
+
 <WasmDemo component="persona" />
 
-头像 + 多行文本。
+## 用法
 
 ```rust
 use fluent_components::Persona;

@@ -1,13 +1,15 @@
 ---
 title: Select
-description: 自绘 Listbox 的下拉选择。
+description: Select 是下拉选择，选项列表由组件自己绘制，不依赖系统菜单。
 ---
 
 # Select
 
+Select 是下拉选择，选项列表由组件自己绘制，不依赖系统菜单。
+
 <WasmDemo component="select" />
 
-自绘 Listbox 的下拉选择。
+## 用法
 
 ```rust
 use fluent_components::{Select, SelectOption};

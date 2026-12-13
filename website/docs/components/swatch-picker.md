@@ -1,17 +1,19 @@
 ---
 title: SwatchPicker
-description: 色块单选组。
+description: SwatchPicker 是一组色块，用来在固定颜色里选一个。
 ---
 
 # SwatchPicker
 
+SwatchPicker 是一组色块，用来在固定颜色里选一个。
+
 <WasmDemo component="swatch-picker" />
 
-色块单选组。
-
 ::: info 相关
-本页代码片段也包含 ColorPicker 的用法。
+示例里也用到 ColorPicker。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{ColorPicker, ColorSwatch, SwatchPicker};

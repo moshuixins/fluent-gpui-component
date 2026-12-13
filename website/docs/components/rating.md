@@ -1,17 +1,19 @@
 ---
 title: Rating
-description: 可交互星级评分。
+description: Rating 是可点击的星级评分，支持整星和半星。
 ---
 
 # Rating
 
+Rating 是可点击的星级评分，支持整星和半星。
+
 <WasmDemo component="rating" />
 
-可交互星级评分。
-
 ::: info 相关
-本页代码片段也包含 RatingDisplay 的用法。
+示例里也用到 RatingDisplay。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{Rating, RatingDisplay, RatingSize};

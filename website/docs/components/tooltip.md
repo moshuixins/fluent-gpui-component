@@ -1,13 +1,15 @@
 ---
 title: Tooltip
-description: 工具提示。
+description: Tooltip 在鼠标停留或键盘聚焦时显示一段说明。
 ---
 
 # Tooltip
 
+Tooltip 在鼠标停留或键盘聚焦时显示一段说明。
+
 <WasmDemo component="tooltip" />
 
-工具提示。
+## 用法
 
 默认浅色气泡（normal），inverted 使用 BackgroundStatic：
 

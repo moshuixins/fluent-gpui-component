@@ -1,13 +1,15 @@
 ---
 title: NavDrawer
-description: 承载 Nav 的 Drawer。
+description: NavDrawer 把 Nav 放进 Drawer，窄屏时从侧边滑出。
 ---
 
 # NavDrawer
 
+NavDrawer 把 Nav 放进 Drawer，窄屏时从侧边滑出。
+
 <WasmDemo component="nav-drawer" />
 
-承载 Nav 的 Drawer。
+## 用法
 
 ```rust
 use fluent_components::{NavDrawer, NavDrawerSize, Nav};

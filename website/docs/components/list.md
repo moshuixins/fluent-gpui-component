@@ -1,13 +1,15 @@
 ---
 title: List
-description: 虚拟化列表与分组。
+description: List 是列表，可以带副文本、分组和不同行高。
 ---
 
 # List
 
+List 是列表，可以带副文本、分组和不同行高。
+
 <WasmDemo component="list" />
 
-虚拟化列表与分组。
+## 用法
 
 ```rust
 use fluent_components::{List, ListGroup, ListItem, ListSelectionMode};

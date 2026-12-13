@@ -1,11 +1,11 @@
 ---
 title: 展示
-description: 文本、图标、头像、标签、徽标、卡片与加载状态。
+description: 文本、图标、头像、标签、徽标、卡片和加载状态。
 ---
 
 # 展示
 
-文本、图标、头像、标签、徽标、卡片与加载状态。
+文本、图标、头像、标签、徽标、卡片和加载状态。
 
 <div class="component-grid">
   <a class="component-card" href="./text">

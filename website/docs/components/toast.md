@@ -1,13 +1,15 @@
 ---
 title: Toast / ToastHost
-description: Toast 队列与宿主。
+description: Toast 是短暂的提示，出现在窗口角落里，可以自动消失。
 ---
 
 # Toast / ToastHost
 
+Toast 是短暂的提示，出现在窗口角落里，可以自动消失。
+
 <WasmDemo component="toast" />
 
-Toast 队列与宿主。
+## 用法
 
 ```rust
 use fluent_components::{ToastHost, ToastIntent, ToastOptions};

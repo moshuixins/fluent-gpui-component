@@ -1,11 +1,11 @@
 ---
 title: 操作
-description: 按钮家族与操作控件。
+description: 按钮，以及 MenuButton、SplitButton 这类和按钮组合使用的控件。
 ---
 
 # 操作
 
-按钮家族与操作控件。
+按钮，以及 MenuButton、SplitButton 这类和按钮组合使用的控件。
 
 <div class="component-grid">
   <a class="component-card" href="./button">

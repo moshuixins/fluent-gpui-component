@@ -1,13 +1,15 @@
 ---
 title: Carousel
-description: 轮播与拖拽翻页。
+description: Carousel 是轮播。可以按页切换，也可以拖动卡片翻页。
 ---
 
 # Carousel
 
+Carousel 是轮播。可以按页切换，也可以拖动卡片翻页。
+
 <WasmDemo component="carousel" />
 
-轮播与拖拽翻页。
+## 用法
 
 ```rust
 use fluent_components::{

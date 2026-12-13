@@ -1,11 +1,11 @@
 ---
 title: 数据
-description: 列表、表格、溢出、轮播与菜单网格。
+description: 列表、表格、溢出收纳、轮播和网格菜单。
 ---
 
 # 数据
 
-列表、表格、溢出、轮播与菜单网格。
+列表、表格、溢出收纳、轮播和网格菜单。
 
 <div class="component-grid">
   <a class="component-card" href="./list">

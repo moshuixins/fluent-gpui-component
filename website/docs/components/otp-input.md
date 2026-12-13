@@ -1,13 +1,15 @@
 ---
 title: OtpInput
-description: 一次性验证码输入。
+description: OtpInput 把验证码拆成固定数量的单字符输入格。
 ---
 
 # OtpInput
 
+OtpInput 把验证码拆成固定数量的单字符输入格。
+
 <WasmDemo component="otp-input" />
 
-一次性验证码输入。
+## 用法
 
 ```rust
 use fluent_base::OtpState;

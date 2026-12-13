@@ -1,13 +1,15 @@
 ---
 title: SearchBox
-description: 带搜索与清除图标的输入框。
+description: SearchBox 在输入框里放了搜索图标和清除按钮。
 ---
 
 # SearchBox
 
+SearchBox 在输入框里放了搜索图标和清除按钮。
+
 <WasmDemo component="search-box" />
 
-带搜索与清除图标的输入框。
+## 用法
 
 ```rust
 let search = cx.new(|cx| SearchBox::new("search", state, cx));

@@ -5,7 +5,7 @@ description: 安装 Fluent GPUI、初始化主题并渲染第一个组件。
 
 # 快速开始
 
-Fluent GPUI 由四个 crate 组成：
+Fluent GPUI 分成四个 crate。按下面的顺序接入：装依赖、初始化主题、渲染组件。
 
 | crate | 作用 |
 |---|---|

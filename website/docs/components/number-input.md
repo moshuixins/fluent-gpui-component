@@ -1,13 +1,15 @@
 ---
 title: NumberInput
-description: 带步进按钮的数字输入，SpinButton 为别名。
+description: NumberInput 是带加减按钮的数字输入框。
 ---
 
 # NumberInput
 
+NumberInput 是带加减按钮的数字输入框。
+
 <WasmDemo component="number-input" />
 
-带步进按钮的数字输入，SpinButton 为别名。
+## 用法
 
 ```rust
 use fluent_components::NumberInput;

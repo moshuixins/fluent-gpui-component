@@ -5,7 +5,7 @@ description: Fluent 2 主题、品牌色阶、局部 token 覆盖与组件级基
 
 # 主题
 
-主题是 GPUI 的 App global。`set_theme` 会整体替换主题、同步投影到 gpui-base 的通用 token，并刷新窗口。
+主题是 GPUI 的 App global。`set_theme` 替换主题、把颜色和尺寸同步到 gpui-base，并刷新窗口。
 
 ## 内置主题
 

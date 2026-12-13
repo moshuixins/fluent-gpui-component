@@ -1,17 +1,19 @@
 ---
 title: InteractionTag
-description: 可交互标签。
+description: InteractionTag 是可以点击或关闭的标签。
 ---
 
 # InteractionTag
 
+InteractionTag 是可以点击或关闭的标签。
+
 <WasmDemo component="interaction-tag" />
 
-可交互标签。
-
 ::: info 相关
-本页代码片段也包含 Tag, TagGroup 的用法。
+示例里也用到 Tag、TagGroup。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

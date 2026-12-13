@@ -1,13 +1,15 @@
 ---
 title: TagPicker
-description: 以 Tag 展示选中项的选择器。
+description: TagPicker 用 Tag 显示已选项，适合选多个人或标签。
 ---
 
 # TagPicker
 
+TagPicker 用 Tag 显示已选项，适合选多个人或标签。
+
 <WasmDemo component="tag-picker" />
 
-以 Tag 展示选中项的选择器。
+## 用法
 
 ```rust
 use fluent_components::{TagPicker, TagPickerSelectionMode};

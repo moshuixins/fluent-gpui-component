@@ -1,13 +1,15 @@
 ---
 title: Drawer
-description: 停靠侧抽屉。
+description: Drawer 从窗口边缘滑出，用来放设置或次要内容。
 ---
 
 # Drawer
 
+Drawer 从窗口边缘滑出，用来放设置或次要内容。
+
 <WasmDemo component="drawer" />
 
-停靠侧抽屉。
+## 用法
 
 ```rust
 use fluent_components::{Drawer, DrawerPosition, DrawerSize};

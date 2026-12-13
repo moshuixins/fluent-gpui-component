@@ -1,13 +1,15 @@
 ---
 title: Tree
-description: 树形结构、多选与拖拽。
+description: Tree 显示树形结构，支持展开、多选和拖拽排序。
 ---
 
 # Tree
 
+Tree 显示树形结构，支持展开、多选和拖拽排序。
+
 <WasmDemo component="tree" />
 
-树形结构、多选与拖拽。
+## 用法
 
 ```rust
 use fluent_components::{Tree, TreeNode, TreeSelectionMode, TreeSize};

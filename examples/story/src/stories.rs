@@ -32,6 +32,7 @@ pub fn demo(
     let element = match slug.as_str() {
         "button" => div()
             .flex()
+            .flex_wrap()
             .gap_2()
             .child(Button::new("s1").label("Secondary"))
             .child(Button::new("s2").label("Primary").primary())
@@ -101,12 +102,14 @@ pub fn demo(
             .into_any_element(),
         "switch" => div()
             .flex()
+            .flex_wrap()
             .gap_4()
             .child(Switch::new("s1").label("Off"))
             .child(Switch::new("s2").label("On").checked(true))
             .into_any_element(),
         "radio" => div()
             .flex()
+            .flex_wrap()
             .gap_4()
             .child(Radio::new("s1").value("a").label("Option A").checked(true))
             .child(Radio::new("s2").value("b").label("Option B"))
@@ -351,6 +354,7 @@ pub fn demo(
             .into_any_element(),
         "icon" => div()
             .flex()
+            .flex_wrap()
             .gap_4()
             .child(Icon::new(IconName::Checkmark).size(24.0))
             .child(Icon::new(IconName::Dismiss).size(24.0))
@@ -369,6 +373,7 @@ pub fn demo(
             .into_any_element(),
         "avatar" => div()
             .flex()
+            .flex_wrap()
             .gap_4()
             .child(
                 Avatar::new("a1")
@@ -423,6 +428,7 @@ pub fn demo(
             .into_any_element(),
         "tag" => div()
             .flex()
+            .flex_wrap()
             .gap_2()
             .child(Tag::new("t1", "Design"))
             .child(Tag::new("t2", "Engineering").appearance(TagAppearance::Brand))
@@ -464,6 +470,7 @@ pub fn demo(
             .into_any_element(),
         "badge" => div()
             .flex()
+            .flex_wrap()
             .gap_2()
             .child(Badge::new("Default"))
             .child(Badge::new("Brand").color(BadgeColor::Brand))
@@ -471,6 +478,7 @@ pub fn demo(
             .into_any_element(),
         "counter-badge" => div()
             .flex()
+            .flex_wrap()
             .gap_2()
             .child(CounterBadge::new(3))
             .child(CounterBadge::new(120).overflow_count(99))
@@ -478,6 +486,7 @@ pub fn demo(
             .into_any_element(),
         "presence-badge" => div()
             .flex()
+            .flex_wrap()
             .gap_2()
             .child(PresenceBadge::new(PresenceStatus::Available))
             .child(PresenceBadge::new(PresenceStatus::Away))

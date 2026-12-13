@@ -1,17 +1,19 @@
 ---
 title: RangeSlider
-description: 双拇指区间滑块。
+description: RangeSlider 有两个滑块，用来选择一个区间。
 ---
 
 # RangeSlider
 
+RangeSlider 有两个滑块，用来选择一个区间。
+
 <WasmDemo component="range-slider" />
 
-双拇指区间滑块。
-
 ::: info 相关
-本页代码片段也包含 Slider 的用法。
+示例里也用到 Slider。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{RangeSlider, RangeSliderValue, Slider, SliderSize};

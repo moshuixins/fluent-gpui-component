@@ -1,13 +1,15 @@
 ---
 title: Card / CardHeader / CardPreview / CardFooter
-description: 卡片与三列 CardHeader。
+description: Card 是卡片容器，由 CardHeader、CardPreview 和 CardFooter 三部分组成。
 ---
 
 # Card / CardHeader / CardPreview / CardFooter
 
+Card 是卡片容器，由 CardHeader、CardPreview 和 CardFooter 三部分组成。
+
 <WasmDemo component="card" />
 
-卡片与三列 CardHeader。
+## 用法
 
 ```rust
 use fluent_components::{Card, CardHeader, CardPreview, CardFooter, Button};

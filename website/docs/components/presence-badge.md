@@ -1,17 +1,19 @@
 ---
 title: PresenceBadge
-description: 在线状态徽标。
+description: PresenceBadge 显示在线状态，比如可用、离开、忙碌和离线。
 ---
 
 # PresenceBadge
 
+PresenceBadge 显示在线状态，比如可用、离开、忙碌和离线。
+
 <WasmDemo component="presence-badge" />
 
-在线状态徽标。
-
 ::: info 相关
-本页代码片段也包含 Badge, CounterBadge 的用法。
+示例里也用到 Badge、CounterBadge。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

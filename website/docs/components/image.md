@@ -1,13 +1,15 @@
 ---
 title: Image
-description: 带 fit/shape 的图片。
+description: Image 显示图片，可以设置裁剪方式、圆角、描边和阴影。
 ---
 
 # Image
 
+Image 显示图片，可以设置裁剪方式、圆角、描边和阴影。
+
 <WasmDemo component="image" />
 
-带 fit/shape 的图片。
+## 用法
 
 ```rust
 use fluent_components::{Image, ImageFit, ImageShape};

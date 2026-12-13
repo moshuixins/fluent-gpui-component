@@ -1,13 +1,15 @@
 ---
 title: Menu
-description: 菜单、子菜单与分组。
+description: Menu 是菜单，支持分组、分隔线、子菜单和快捷键提示。
 ---
 
 # Menu
 
+Menu 是菜单，支持分组、分隔线、子菜单和快捷键提示。
+
 <WasmDemo component="menu" />
 
-菜单、子菜单与分组。
+## 用法
 
 ```rust
 use fluent_components::{Menu, MenuItem};

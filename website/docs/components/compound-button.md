@@ -1,13 +1,15 @@
 ---
 title: CompoundButton
-description: 双行文本按钮。
+description: CompoundButton 在按钮里放两行字：主标签在上，补充说明在下。
 ---
 
 # CompoundButton
 
+CompoundButton 在按钮里放两行字：主标签在上，补充说明在下。
+
 <WasmDemo component="compound-button" />
 
-双行文本按钮。
+## 用法
 
 双行按钮，主文字 + 第二行说明：
 

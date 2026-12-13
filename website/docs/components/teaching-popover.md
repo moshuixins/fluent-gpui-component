@@ -1,13 +1,15 @@
 ---
 title: TeachingPopover
-description: 分步教学浮层。
+description: TeachingPopover 分步骤介绍界面，可以上一步、下一步，也可以跳过。
 ---
 
 # TeachingPopover
 
+TeachingPopover 分步骤介绍界面，可以上一步、下一步，也可以跳过。
+
 <WasmDemo component="teaching-popover" />
 
-分步教学浮层。
+## 用法
 
 ```rust
 use fluent_components::{TeachingPopover, TeachingStep};

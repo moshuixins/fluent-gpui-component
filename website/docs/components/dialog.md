@@ -1,17 +1,19 @@
 ---
 title: Dialog
-description: 模态对话框。
+description: Dialog 是模态对话框。打开时会挡住后面的内容，并把焦点留在对话框里。
 ---
 
 # Dialog
 
+Dialog 是模态对话框。打开时会挡住后面的内容，并把焦点留在对话框里。
+
 <WasmDemo component="dialog" />
 
-模态对话框。
-
 ::: info 相关
-本页代码片段也包含 AlertDialog 的用法。
+示例里也用到 AlertDialog。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{Dialog, AlertDialog, Button};

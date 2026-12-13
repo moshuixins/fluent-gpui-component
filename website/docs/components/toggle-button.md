@@ -1,13 +1,15 @@
 ---
 title: ToggleButton
-description: 带 checked 状态的切换按钮。
+description: ToggleButton 是带选中状态的按钮，按一下保持选中，再按一下取消。
 ---
 
 # ToggleButton
 
+ToggleButton 是带选中状态的按钮，按一下保持选中，再按一下取消。
+
 <WasmDemo component="toggle-button" />
 
-带 checked 状态的切换按钮。
+## 用法
 
 ```rust
 use fluent_components::ToggleButton;

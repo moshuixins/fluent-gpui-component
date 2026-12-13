@@ -1,17 +1,19 @@
 ---
 title: Slider
-description: 单值滑块。
+description: Slider 是单值滑块。
 ---
 
 # Slider
 
+Slider 是单值滑块。
+
 <WasmDemo component="slider" />
 
-单值滑块。
-
 ::: info 相关
-本页代码片段也包含 RangeSlider 的用法。
+示例里也用到 RangeSlider。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{RangeSlider, RangeSliderValue, Slider, SliderSize};

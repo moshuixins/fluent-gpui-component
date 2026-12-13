@@ -1,13 +1,15 @@
 ---
 title: Text
-description: Fluent 字阶文本。
+description: Text 按 Fluent 的字阶显示文本。
 ---
 
 # Text
 
+Text 按 Fluent 的字阶显示文本。
+
 <WasmDemo component="text" />
 
-Fluent 字阶文本。
+## 用法
 
 ```rust
 use fluent_components::{Text, TextAlign, TextFont, TextSize, TextWeight};

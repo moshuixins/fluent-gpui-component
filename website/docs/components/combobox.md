@@ -1,13 +1,15 @@
 ---
 title: Combobox
-description: 可编辑、可过滤的下拉。
+description: Combobox 把输入框和选项列表放在一起。输入文字可以过滤选项，也可以直接提交自由文本。
 ---
 
 # Combobox
 
+Combobox 把输入框和选项列表放在一起。输入文字可以过滤选项，也可以直接提交自由文本。
+
 <WasmDemo component="combobox" />
 
-可编辑、可过滤的下拉。
+## 用法
 
 可编辑输入 + Listbox：
 

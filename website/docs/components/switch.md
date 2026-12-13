@@ -1,13 +1,15 @@
 ---
 title: Switch
-description: 开关。
+description: Switch 是开关，用来切换一个立即生效的选项。
 ---
 
 # Switch
 
+Switch 是开关，用来切换一个立即生效的选项。
+
 <WasmDemo component="switch" />
 
-开关。
+## 用法
 
 ```rust
 use fluent_components::{Switch, SwitchSize};

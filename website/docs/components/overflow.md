@@ -1,13 +1,15 @@
 ---
 title: Overflow
-description: 自动收纳溢出的项。
+description: Overflow 把一行放不下的项收进末尾的更多菜单。
 ---
 
 # Overflow
 
+Overflow 把一行放不下的项收进末尾的更多菜单。
+
 <WasmDemo component="overflow" />
 
-自动收纳溢出的项。
+## 用法
 
 ```rust
 use fluent_components::{Overflow, OverflowAxis, OverflowItem};

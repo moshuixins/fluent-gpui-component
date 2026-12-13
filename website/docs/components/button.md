@@ -1,13 +1,15 @@
 ---
 title: Button
-description: 支持 appearance × color × shape × size 的按钮。
+description: Button 是按钮。appearance、color、shape 和 size 分开设置，也可以只放一个图标。
 ---
 
 # Button
 
+Button 是按钮。appearance、color、shape 和 size 分开设置，也可以只放一个图标。
+
 <WasmDemo component="button" />
 
-支持 appearance × color × shape × size 的按钮。
+## 用法
 
 ```rust
 use fluent_components::{Button, ButtonColor, ButtonShape};

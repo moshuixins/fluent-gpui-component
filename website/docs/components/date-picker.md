@@ -1,13 +1,15 @@
 ---
 title: DatePicker
-description: 带输入框与弹出日历的日期选择。
+description: DatePicker 由输入框和日历弹层组成，用来选择日期。
 ---
 
 # DatePicker
 
+DatePicker 由输入框和日历弹层组成，用来选择日期。
+
 <WasmDemo component="date-picker" />
 
-带输入框与弹出日历的日期选择。
+## 用法
 
 ```rust
 use fluent_components::{DatePicker, DatePickerPosition, CalendarDate};

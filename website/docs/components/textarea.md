@@ -1,13 +1,15 @@
 ---
 title: Textarea
-description: 多行文本输入。
+description: Textarea 是多行文本输入。
 ---
 
 # Textarea
 
+Textarea 是多行文本输入。
+
 <WasmDemo component="textarea" />
 
-多行文本输入。
+## 用法
 
 ```rust
 use fluent_base::TextareaState;

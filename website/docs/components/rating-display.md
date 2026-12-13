@@ -1,17 +1,19 @@
 ---
 title: RatingDisplay
-description: 只读星级展示。
+description: RatingDisplay 只显示星级和评价人数，不接收点击。
 ---
 
 # RatingDisplay
 
+RatingDisplay 只显示星级和评价人数，不接收点击。
+
 <WasmDemo component="rating-display" />
 
-只读星级展示。
-
 ::: info 相关
-本页代码片段也包含 Rating 的用法。
+示例里也用到 Rating。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{Rating, RatingDisplay, RatingSize};

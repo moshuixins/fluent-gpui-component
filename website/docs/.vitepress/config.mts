@@ -9,14 +9,17 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   head: [
-    ['link', { rel: 'icon', href: '/fluent-gpui-component/logo.svg' }],
+    ['link', { rel: 'icon', href: '/fluent-gpui-component/logo-light.svg' }],
   ],
   markdown: {
-    lineNumbers: true,
-    theme: { light: 'github-light', dark: 'github-dark' },
+    lineNumbers: false,
+    theme: { light: 'min-light', dark: 'min-dark' },
   },
   themeConfig: {
-    logo: '/logo.svg',
+    logo: {
+      light: '/logo-light.svg',
+      dark: '/logo-dark.svg',
+    },
     siteTitle: 'Fluent GPUI',
     nav: [
       { text: '指南', link: '/guide/getting-started' },

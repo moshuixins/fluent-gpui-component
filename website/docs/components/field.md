@@ -1,17 +1,19 @@
 ---
 title: Field
-description: 标签、提示与校验消息的表单容器。
+description: Field 把标签、提示和校验消息包在输入控件外面。
 ---
 
 # Field
 
+Field 把标签、提示和校验消息包在输入控件外面。
+
 <WasmDemo component="field" />
 
-标签、提示与校验消息的表单容器。
-
 ::: info 相关
-本页代码片段也包含 Label 的用法。
+示例里也用到 Label。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{Field, Label, LabelSize};

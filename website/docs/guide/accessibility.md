@@ -5,7 +5,7 @@ description: Fluent GPUI 的 role、aria 语义、键盘路径与高对比支持
 
 # 无障碍
 
-组件输出 Fluent 对应的可访问性语义，并复用 gpui-base 的焦点与键盘基础设施。
+组件的 role、状态和键盘行为按 Fluent 写，焦点与浮层基础设施复用 gpui-base。
 
 ## 语义
 

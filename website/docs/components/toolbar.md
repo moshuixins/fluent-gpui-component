@@ -1,13 +1,15 @@
 ---
 title: Toolbar
-description: 工具栏、分组与专用按钮。
+description: Toolbar 把一组操作排成一行，可以分组、加分隔线和放切换按钮。
 ---
 
 # Toolbar
 
+Toolbar 把一组操作排成一行，可以分组、加分隔线和放切换按钮。
+
 <WasmDemo component="toolbar" />
 
-工具栏、分组与专用按钮。
+## 用法
 
 ```rust
 use fluent_components::{

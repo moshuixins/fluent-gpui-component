@@ -1,13 +1,15 @@
 ---
 title: AvatarGroup
-description: 头像叠放、平铺与饼图。
+description: AvatarGroup 把多个头像叠放在一起，超出数量的成员收进末尾的计数里。
 ---
 
 # AvatarGroup
 
+AvatarGroup 把多个头像叠放在一起，超出数量的成员收进末尾的计数里。
+
 <WasmDemo component="avatar-group" />
 
-头像叠放、平铺与饼图。
+## 用法
 
 ```rust
 use fluent_components::{AvatarGroup, AvatarGroupLayout};

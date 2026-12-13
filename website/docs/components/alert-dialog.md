@@ -1,17 +1,19 @@
 ---
 title: AlertDialog
-description: 警告对话框。
+description: AlertDialog 是要用户确认的对话框。删除、覆盖这类不能撤销的操作适合用它。
 ---
 
 # AlertDialog
 
+AlertDialog 是要用户确认的对话框。删除、覆盖这类不能撤销的操作适合用它。
+
 <WasmDemo component="alert-dialog" />
 
-警告对话框。
-
 ::: info 相关
-本页代码片段也包含 Dialog 的用法。
+示例里也用到 Dialog。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{Dialog, AlertDialog, Button};

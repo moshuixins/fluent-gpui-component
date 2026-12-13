@@ -1,17 +1,19 @@
 ---
 title: CounterBadge
-description: 数量徽标。
+description: CounterBadge 是显示数字的徽标，超过上限时显示 99+。
 ---
 
 # CounterBadge
 
+CounterBadge 是显示数字的徽标，超过上限时显示 99+。
+
 <WasmDemo component="counter-badge" />
 
-数量徽标。
-
 ::: info 相关
-本页代码片段也包含 Badge, PresenceBadge 的用法。
+示例里也用到 Badge、PresenceBadge。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

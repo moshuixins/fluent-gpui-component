@@ -1,13 +1,15 @@
 ---
 title: Checkbox
-description: 三态复选框。
+description: Checkbox 是复选框，有未选、已选和半选三种状态。
 ---
 
 # Checkbox
 
+Checkbox 是复选框，有未选、已选和半选三种状态。
+
 <WasmDemo component="checkbox" />
 
-三态复选框。
+## 用法
 
 ```rust
 use fluent_components::{Checkbox, Checked, CheckboxSize};

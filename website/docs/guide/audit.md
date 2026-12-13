@@ -5,12 +5,12 @@ description: 逐组件对照 Fluent UI React v9 的参数、样式、交互与�
 
 # Fluent v9 审计
 
-完整清单维护在仓库：
+完整清单在仓库里维护：
 
 - [docs/fluent-v9-audit.md](https://github.com/moshuixins/fluent-gpui-component/blob/main/docs/fluent-v9-audit.md)
 - [docs/fluent-v9-audit.md 原始 Markdown](https://raw.githubusercontent.com/moshuixins/fluent-gpui-component/main/docs/fluent-v9-audit.md)
 
-审计覆盖：
+审计内容包括：
 
 - 每个组件的公开参数与方法
 - Fluent token、尺寸、圆角、阴影
@@ -34,10 +34,10 @@ description: 逐组件对照 Fluent UI React v9 的参数、样式、交互与�
 - 无 DOM portal：不暴露 `mountNode`
 - 无 `inert`：Carousel 不可见页、关闭中的 Popover 无法从可访问性树移除
 - 无 `aria-live`：Calendar / Carousel 读屏播报不可实现
-- 无图标集？——已内置完整 Fluent System Icons，不再是差异
+- 图标集已内置 Fluent System Icons，不再算差异
 - 无 `Img` alt、无 text-justify
 
-## 验证基线
+## 验证结果
 
 - 116 个 GPUI 集成测试
 - 58 个默认单测（启用 serde 后 61）

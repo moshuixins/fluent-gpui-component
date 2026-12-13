@@ -1,13 +1,15 @@
 ---
 title: Breadcrumb
-description: 面包屑与溢出菜单。
+description: Breadcrumb 显示当前页在层级里的位置，窄容器下会把中间的项收进省略菜单。
 ---
 
 # Breadcrumb
 
+Breadcrumb 显示当前页在层级里的位置，窄容器下会把中间的项收进省略菜单。
+
 <WasmDemo component="breadcrumb" />
 
-面包屑与溢出菜单。
+## 用法
 
 ```rust
 use fluent_components::{Breadcrumb, BreadcrumbItem};

@@ -1,13 +1,15 @@
 ---
 title: Avatar
-description: 用户头像。
+description: Avatar 显示用户头像。没有图片时，按姓名首字母或图标回退。
 ---
 
 # Avatar
 
+Avatar 显示用户头像。没有图片时，按姓名首字母或图标回退。
+
 <WasmDemo component="avatar" />
 
-用户头像。
+## 用法
 
 ```rust
 use fluent_components::{Avatar, AvatarColor, AvatarShape, AvatarSize};

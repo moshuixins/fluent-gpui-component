@@ -1,13 +1,15 @@
 ---
 title: MenuGrid
-description: 网格菜单与非对称行。
+description: MenuGrid 用网格排列菜单项，同一行里的单元格可以宽度不同。
 ---
 
 # MenuGrid
 
+MenuGrid 用网格排列菜单项，同一行里的单元格可以宽度不同。
+
 <WasmDemo component="menu-grid" />
 
-网格菜单与非对称行。
+## 用法
 
 ```rust
 use fluent_components::{

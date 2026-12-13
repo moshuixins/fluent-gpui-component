@@ -1,13 +1,15 @@
 ---
 title: Nav
-description: Fluent 导航与分类。
+description: Nav 是侧边导航，支持分组、展开和选中状态。
 ---
 
 # Nav
 
+Nav 是侧边导航，支持分组、展开和选中状态。
+
 <WasmDemo component="nav" />
 
-Fluent 导航与分类。
+## 用法
 
 ```rust
 use fluent_components::{Nav, NavCategory, NavItem};

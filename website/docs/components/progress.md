@@ -1,17 +1,19 @@
 ---
 title: Progress
-description: 进度条。
+description: Progress 是进度条，可以显示确定进度，也可以显示不确定进度。
 ---
 
 # Progress
 
+Progress 是进度条，可以显示确定进度，也可以显示不确定进度。
+
 <WasmDemo component="progress" />
 
-进度条。
-
 ::: info 相关
-本页代码片段也包含 Spinner, Skeleton 的用法。
+示例里也用到 Spinner、Skeleton。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

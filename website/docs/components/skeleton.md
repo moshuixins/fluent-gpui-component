@@ -1,17 +1,19 @@
 ---
 title: Skeleton
-description: 骨架占位。
+description: Skeleton 是加载占位块，用灰条表示还没加载出来的内容。
 ---
 
 # Skeleton
 
+Skeleton 是加载占位块，用灰条表示还没加载出来的内容。
+
 <WasmDemo component="skeleton" />
 
-骨架占位。
-
 ::: info 相关
-本页代码片段也包含 Progress, Spinner 的用法。
+示例里也用到 Progress、Spinner。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{

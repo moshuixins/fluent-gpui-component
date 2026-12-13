@@ -1,13 +1,15 @@
 ---
 title: Divider
-description: 分隔线。
+description: Divider 是分隔线，可以在中间放一段文字。
 ---
 
 # Divider
 
+Divider 是分隔线，可以在中间放一段文字。
+
 <WasmDemo component="divider" />
 
-分隔线。
+## 用法
 
 ```rust
 use fluent_components::{Divider, DividerAlignContent};

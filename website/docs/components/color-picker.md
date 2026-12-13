@@ -1,17 +1,19 @@
 ---
 title: ColorPicker
-description: 颜色选择器与弹出面板。
+description: ColorPicker 用来选颜色，点开色块后显示可选的色板和滑块。
 ---
 
 # ColorPicker
 
+ColorPicker 用来选颜色，点开色块后显示可选的色板和滑块。
+
 <WasmDemo component="color-picker" />
 
-颜色选择器与弹出面板。
-
 ::: info 相关
-本页代码片段也包含 SwatchPicker 的用法。
+示例里也用到 SwatchPicker。
 :::
+
+## 用法
 
 ```rust
 use fluent_components::{ColorPicker, ColorSwatch, SwatchPicker};

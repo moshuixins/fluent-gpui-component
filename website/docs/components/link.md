@@ -1,13 +1,15 @@
 ---
 title: Link
-description: Fluent 链接。
+description: Link 是文本链接，可以带下划线，也可以做成轻量样式。
 ---
 
 # Link
 
+Link 是文本链接，可以带下划线，也可以做成轻量样式。
+
 <WasmDemo component="link" />
 
-Fluent 链接。
+## 用法
 
 ```rust
 use fluent_components::Link;

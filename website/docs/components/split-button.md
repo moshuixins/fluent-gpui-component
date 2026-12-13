@@ -1,13 +1,15 @@
 ---
 title: SplitButton
-description: 主操作与菜单两段式按钮。
+description: SplitButton 把主动作和菜单分成两段：左边执行默认操作，右边展开更多操作。
 ---
 
 # SplitButton
 
+SplitButton 把主动作和菜单分成两段：左边执行默认操作，右边展开更多操作。
+
 <WasmDemo component="split-button" />
 
-主操作与菜单两段式按钮。
+## 用法
 
 ```rust
 use fluent_components::SplitButton;
