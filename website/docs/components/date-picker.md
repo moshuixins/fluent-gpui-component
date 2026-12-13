@@ -85,7 +85,7 @@ DatePicker::new("birthday")
 
 | 方法 | 参数 | 说明 |
 |---|---|---|
-| `anchor` | — | 设置浮层锚点。 |
+| `anchor -> gpui::Anchor` | — | 设置浮层锚点。 |
 
 ### 类型
 

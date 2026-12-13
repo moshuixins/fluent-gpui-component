@@ -67,14 +67,14 @@ TimePicker::new("alarm")
 
 | 方法 | 参数 | 说明 |
 |---|---|---|
-| `new` | `hour: u32`<br>`minute: u32` | 创建 TimeOfDay。 |
-| `new_with_seconds` | `hour: u32`<br>`minute: u32`<br>`second: u32` | 创建包含秒的时间。 |
-| `hour` | — | 获取小时。 |
-| `minute` | — | 获取分钟。 |
-| `second` | — | 获取秒。 |
-| `total_minutes` | — | 转换为当天总分钟数。 |
-| `from_total_minutes` | `minutes: u32` | 从当天总分钟数创建时间。 |
-| `format_time` | `cycle: HourCycle`<br>`show_seconds: bool` | 按 12/24 小时制格式化;show_seconds 决定是否带秒。 |
+| `new -> Option<Self>` | `hour: u32`<br>`minute: u32` | 创建 TimeOfDay。 |
+| `new_with_seconds -> Option<Self>` | `hour: u32`<br>`minute: u32`<br>`second: u32` | 创建包含秒的时间。 |
+| `hour -> u32` | — | 获取小时。 |
+| `minute -> u32` | — | 获取分钟。 |
+| `second -> u32` | — | 获取秒。 |
+| `total_minutes -> u32` | — | 转换为当天总分钟数。 |
+| `from_total_minutes -> Option<Self>` | `minutes: u32` | 从当天总分钟数创建时间。 |
+| `format_time -> String` | `cycle: HourCycle`<br>`show_seconds: bool` | 按 12/24 小时制格式化;show_seconds 决定是否带秒。 |
 
 ### 参数
 

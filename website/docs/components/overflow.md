@@ -79,8 +79,8 @@ Overflow::new("toolbar-overflow")
 
 | 方法 | 参数 | 说明 |
 |---|---|---|
-| `is_visible` | `id: &str` | 当前项是否可见。 |
-| `is_group_visible` | `id: &str` | 当前分组是否可见。 |
+| `is_visible -> bool` | `id: &str` | 当前项是否可见。 |
+| `is_group_visible -> bool` | `id: &str` | 当前分组是否可见。 |
 
 ### 类型
 

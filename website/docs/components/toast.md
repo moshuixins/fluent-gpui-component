@@ -44,7 +44,7 @@ toast_host.update(cx, |host, cx| {
 |---|---|---|
 | `new` | — | 创建 ToastHost。 |
 | `position` | `position: ToastPosition` | 设置 Toast 停靠的窗口角落。 |
-| `show` | `options: ToastOptions`<br>`cx: &mut Context<Self>` | 追加一条 toast,返回它的 id。超过 5 条时移除最旧的一条。 |
+| `show -> u64` | `options: ToastOptions`<br>`cx: &mut Context<Self>` | 追加一条 toast,返回它的 id。超过 5 条时移除最旧的一条。 |
 | `dismiss` | `id: u64`<br>`cx: &mut Context<Self>` | 开始关闭(100ms 高度+透明度退场后移除)。 |
 | `dismiss_all` | `cx: &mut Context<Self>` | 关闭全部 Toast。 |
 
