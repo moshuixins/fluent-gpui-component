@@ -217,8 +217,9 @@ body {
   font-weight: 600;
 }
 
-.VPSidebarItem.is-active > .item > .indicator {
-  display: none;
+.VPSidebarItem.is-active > .item > .indicator,
+.VPSidebarItem .indicator {
+  display: none !important;
 }
 
 /* Documentation layout */
@@ -234,7 +235,7 @@ body {
 }
 
 .VPDoc {
-  padding: 40px 24px 96px;
+  padding: 40px 24px 96px 56px;
 }
 
 .VPDocAside {
