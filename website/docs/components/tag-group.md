@@ -28,3 +28,16 @@ TagGroup::new("tags").child(tag);
 ```
 
 Tag 的关闭按钮可聚焦；InteractionTag 主区域与关闭段独立 hover/pressed。
+
+## API
+
+下面列出公开的构造方法、builder 方法和可配置的参数类型。未显式设置的参数使用 Fluent 默认值；枚举的默认项在表里标出。
+
+### 方法
+
+#### TagGroup
+
+| 方法 | 参数 | 说明 |
+|---|---|---|
+| `new` | `id: impl Into<SharedString>` | 创建 TagGroup。 |
+| `aria_label` | `label: impl Into<SharedString>` | 设置读屏名称。 |

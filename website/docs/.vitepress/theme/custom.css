@@ -412,6 +412,35 @@ body {
   border-bottom: 1px solid var(--vp-c-divider);
 }
 
+.vp-doc td code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.vp-doc h2#api ~ table {
+  table-layout: fixed;
+  font-size: 12.5px;
+}
+
+.vp-doc h2#api ~ table th:first-child,
+.vp-doc h2#api ~ table td:first-child {
+  width: 27%;
+}
+
+.vp-doc h2#api ~ table td:first-child code {
+  white-space: nowrap;
+}
+
+.vp-doc h2#api ~ table th:nth-child(2),
+.vp-doc h2#api ~ table td:nth-child(2) {
+  width: 40%;
+}
+
+.vp-doc h2#api ~ table th,
+.vp-doc h2#api ~ table td {
+  vertical-align: top;
+}
+
 .vp-doc tr {
   border: 0;
   background: transparent;
@@ -772,5 +801,43 @@ body {
 
   .VPHome .vp-doc {
     padding: 0 20px;
+  }
+}
+
+@media (max-width: 767px) {
+  .vp-doc h2#api ~ table {
+    display: block;
+    font-size: 12.5px;
+  }
+
+  .vp-doc h2#api ~ table thead {
+    display: none;
+  }
+
+  .vp-doc h2#api ~ table tbody,
+  .vp-doc h2#api ~ table tr,
+  .vp-doc h2#api ~ table td {
+    display: block;
+    width: auto;
+  }
+
+  .vp-doc h2#api ~ table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--vp-c-divider);
+  }
+
+  .vp-doc h2#api ~ table td {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .vp-doc h2#api ~ table td:first-child,
+  .vp-doc h2#api ~ table td:nth-child(2) {
+    width: auto;
+  }
+
+  .vp-doc h2#api ~ table td:first-child code {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

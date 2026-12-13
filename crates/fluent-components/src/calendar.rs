@@ -503,7 +503,7 @@ pub enum CalendarLayout {
     /// 兼容层布局:day 网格 + 可切换的 month/year 视图。
     #[default]
     Legacy,
-    /// 自动:窗口宽度允许时 side-by-side(本实现无响应式测量,等价 side-by-side)。
+    /// 自动:宽度 ≥ 440px 时 side-by-side,窄于 440px 时退化为 overlay。
     Auto,
     /// day 与 month 两个选择器并排,中间分隔线。
     SideBySide,

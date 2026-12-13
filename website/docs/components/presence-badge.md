@@ -26,3 +26,46 @@ PresenceBadge::new(PresenceStatus::Available);
 ```
 
 CounterBadge 支持 `dot` / `showZero`；PresenceBadge 7 种状态、6 档尺寸。
+
+## API
+
+下面列出公开的构造方法、builder 方法和可配置的参数类型。未显式设置的参数使用 Fluent 默认值；枚举的默认项在表里标出。
+
+### 方法
+
+#### PresenceBadge
+
+| 方法 | 参数 | 说明 |
+|---|---|---|
+| `new` | `status: PresenceStatus` | 创建 PresenceBadge。 |
+| `status` | `status: PresenceStatus` | 设置在线状态。 |
+| `size` | `size: PresenceSize` | 设置尺寸。 |
+
+### 参数
+
+#### PresenceStatus
+
+在线状态。对应 Fluent 的 PresenceBadge.status。
+
+| 取值 | 说明 |
+|---|---|
+| `Available`（默认） | 可用。 |
+| `Away` | 离开。 |
+| `Busy` | 忙碌。 |
+| `DoNotDisturb` | 勿扰。 |
+| `Offline` | 离线。 |
+| `OutOfOffice` | 外出。 |
+| `Unknown` | 未知。 |
+
+#### PresenceSize
+
+在线徽标尺寸。对应 Fluent 的 size。
+
+| 取值 | 说明 |
+|---|---|
+| `Tiny` | 小号尺寸。 |
+| `ExtraSmall` | 更小尺寸。 |
+| `Small` | 小尺寸。 |
+| `Medium`（默认） | 中尺寸。 |
+| `Large` | 大尺寸。 |
+| `ExtraLarge` | 更大尺寸。 |
